@@ -17,6 +17,13 @@ import {
     type EspaceDisque
 } from './services/dataService';
 import { notifier, notifierErreur, confirmer } from './services/notifications';
+import {
+    chargerDemonstration,
+    deroulerDemonstration,
+    acheverDemonstration,
+    DemonstrationInterrompue,
+    type PiloteDemonstration,
+} from './services/demonstration';
 
 import FileUpload from './components/FileUpload';
 import CharacterReview from './components/CharacterReview';
@@ -152,6 +159,28 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   // Etape en cours de l'analyse, alimentee par la fonction d'arriere-plan.
   const [progression, setProgression] = useState<string>("");
+
+  /* Demonstration : un recit deja analyse, rejoue sur les vrais ecrans. */
+  const [demonstrationEnCours, setDemonstrationEnCours] = useState(false);
+  const demonstrationArretRef = useRef<AbortController | null>(null);
+  const demonstrationProjetRef = useRef<ProjetEnregistre | null>(null);
+
+  /**
+   * Les setters que la demonstration a le droit de piloter.
+   *
+   * Memorise, et sans dependance : les setters de `useState` sont stables pour
+   * toute la vie du composant. Reconstruire cet objet a chaque rendu ferait
+   * repartir le rejeu a chaque changement d'etat, donc a chaque etape qu'il
+   * pose lui-meme.
+   */
+  const piloteDemonstration = useMemo<PiloteDemonstration>(() => ({
+    setTitre, setFullText, setCharacters, setEnvironments, setScenes,
+    setStylePrompt, setStep, setProgression,
+  }), []);
+
+  // Une demonstration ne doit pas continuer a poser des etapes sur un ecran
+  // demonte : sans cet arret, le rejeu ecrirait dans le vide jusqu'a sa fin.
+  useEffect(() => () => demonstrationArretRef.current?.abort(), []);
 
   /**
    * Réglages d'image. La proportion n'est plus saisie : elle découle du format
@@ -435,9 +464,76 @@ const App: React.FC = () => {
       setStep(data.currentStep ?? AppStep.REVIEW_CHARS);
   };
 
+  /**
+   * Lance la demonstration : un recit deja analyse, rejoue etape par etape.
+   *
+   * Elle ouvre un recit a part entiere, avec son identifiant, exactement comme
+   * un import. Le visiteur peut donc le garder, le rouvrir et le modifier apres
+   * coup au lieu d'assister a quelque chose qui s'evapore.
+   *
+   * Aucun appel au modele : tout est deja calcule. Voir
+   * `services/demonstration.ts` pour le pourquoi de ce choix.
+   */
+  const lancerDemonstration = async () => {
+      arreterGeneration();
+      arreterDemonstration();
+
+      const id = creerIdProjet();
+      setProjetId(id);
+      projetIdRef.current = id;
+      setError(null);
+      setEcran('travail');
+      setLoading(true);
+
+      try {
+          const projet = await chargerDemonstration();
+          demonstrationProjetRef.current = projet;
+
+          // Le format decide des proportions du livre : le poser apres coup
+          // ferait recalculer toutes les images deja affichees.
+          if (projet.formatId) handleFormatChange(projet.formatId);
+          if (projet.cadrage) setCadrage(projet.cadrage);
+          if (projet.resolution) setResolution(projet.resolution);
+
+          const arret = new AbortController();
+          demonstrationArretRef.current = arret;
+          setDemonstrationEnCours(true);
+          setLoading(false);
+
+          await deroulerDemonstration(projet, piloteDemonstration, arret.signal);
+      } catch (err) {
+          // Une interruption n'est pas une panne : le visiteur a simplement
+          // repris la main, il n'a pas a lire un message d'erreur.
+          if (!(err instanceof DemonstrationInterrompue)) {
+              notifierErreur("Démonstration indisponible.", err);
+              setEcran('accueil');
+          }
+      } finally {
+          setLoading(false);
+          setDemonstrationEnCours(false);
+          demonstrationArretRef.current = null;
+      }
+  };
+
+  /** Coupe le rejeu en cours, sans rien effacer de ce qui est deja pose. */
+  const arreterDemonstration = () => {
+      demonstrationArretRef.current?.abort();
+      demonstrationArretRef.current = null;
+      setDemonstrationEnCours(false);
+      setProgression("");
+  };
+
+  /** Saute au livre fini, pour qui ne veut pas regarder la fabrication. */
+  const allerAuLivre = () => {
+      const projet = demonstrationProjetRef.current;
+      arreterDemonstration();
+      if (projet) acheverDemonstration(projet, piloteDemonstration);
+  };
+
   /** Vide l'ecran et prend un identifiant neuf, sans rien detruire. */
   const nouveauProjet = () => {
       arreterGeneration();
+      arreterDemonstration();
       const id = creerIdProjet();
       setProjetId(id);
       // L'enregistrement automatique lit la reference, pas l'etat : sans cette
@@ -1302,6 +1398,7 @@ const App: React.FC = () => {
           onOuvrir={ouvrirProjet}
           onNouveau={nouveauProjet}
           onImporter={handleImportClick}
+          onDemonstration={() => { void lancerDemonstration(); }}
           onAide={() => setShowHelpModal(true)}
           onSupprimer={effacerProjet}
           libelleEtape={(valeur) => navItems.find(item => item.value === valeur)?.label ?? 'Analyse'}
@@ -1469,7 +1566,31 @@ const App: React.FC = () => {
       {showHelpModal && <HelpModal onClose={() => setShowHelpModal(false)} />}
       {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} onConfirm={handleStartSceneExtraction} onCancel={() => setShowSceneAnalysisConfig(false)} />}
       {editingImage && <ImageEditorModal imageUrl={editingImage.url} onClose={() => setEditingImage(null)} onSave={handleSaveEditedImage} />}
-      {ecran === 'travail' && <OnboardingTour step={step} />}
+      {/* Pendant la demonstration, le visiteur doit pouvoir reprendre la main a
+          tout moment. Sans ces deux boutons, il regarde defiler des ecrans sans
+          savoir si l'application lui repond encore, ce qui est exactement la
+          sensation qu'on cherche a lui epargner. Le guide d'accueil se tait
+          pendant ce temps : deux voix qui commentent le meme ecran s'annulent. */}
+      {demonstrationEnCours ? (
+        <div className="demo-bandeau" role="status" aria-live="polite">
+          <span className="demo-bandeau__texte">
+            <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+            Démonstration, sur un récit déjà analysé
+          </span>
+          <button type="button" className="demo-bandeau__bouton" onClick={allerAuLivre}>
+            Aller au livre
+          </button>
+          <button
+            type="button"
+            className="demo-bandeau__bouton demo-bandeau__bouton--discret"
+            onClick={arreterDemonstration}
+          >
+            Arrêter
+          </button>
+        </div>
+      ) : (
+        ecran === 'travail' && <OnboardingTour step={step} />
+      )}
       </div>
     </div>
   );

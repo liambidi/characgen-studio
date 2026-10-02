@@ -8,6 +8,7 @@ interface AccueilProps {
   onOuvrir: (id: string) => void;
   onNouveau: () => void;
   onImporter: () => void;
+  onDemonstration: () => void;
   onAide: () => void;
   onSupprimer: (id: string) => void;
   libelleEtape: (etape: AppStep) => string;
@@ -34,6 +35,25 @@ const ActionNouvelle: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   </button>
 );
 
+/**
+ * L'entree en matiere d'un visiteur qui ne connait pas l'outil.
+ *
+ * Elle est posee AVANT « Nouveau récit », et c'est le point : importer un
+ * manuscrit puis attendre plusieurs minutes est une demande enorme faite a
+ * quelqu'un qui ne sait pas encore ce qu'il obtiendra. La demonstration inverse
+ * l'ordre, montrer d'abord, demander ensuite.
+ *
+ * La duree est annoncee parce qu'elle est la vraie promesse : sans elle, le
+ * visiteur ne sait pas s'il s'engage pour quinze secondes ou pour un quart
+ * d'heure, et dans le doute il ne clique pas.
+ */
+const ActionDemonstration: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+  <button onClick={onClick} className="accueil__bouton accueil__bouton--demo">
+    <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+    <span>Voir un exemple <span className="accueil__bouton-duree">15 secondes</span></span>
+  </button>
+);
+
 const RepereParcours: React.FC<{ onAide: () => void }> = ({ onAide }) => (
   <section className="accueil__repere" aria-labelledby="parcours-titre">
     <div className="accueil__repere-intro">
@@ -49,7 +69,7 @@ const RepereParcours: React.FC<{ onAide: () => void }> = ({ onAide }) => (
   </section>
 );
 
-const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onAide, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
+const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onDemonstration, onAide, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
   const [recent, ...autres] = fiches;
   const progression = recent?.nbScenes ? Math.round((recent.nbPlanches / recent.nbScenes) * 100) : 0;
 
@@ -136,7 +156,9 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
           <div className="accueil__vide-sceau" aria-hidden="true"><i className="fas fa-book-open"></i></div>
           <h1 id="accueil-titre">Du récit au livre illustré</h1>
           <p>Importez un roman ou une nouvelle. CharacGen en tire les personnages, les décors et les scènes, puis les illustre pour composer un livre.</p>
-          <div className="accueil__vide-actions"><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
+          {/* L'exemple passe devant : c'est l'ecran d'un visiteur qui n'a encore
+              rien, donc celui de quelqu'un qui ne sait pas ce qu'il obtiendrait. */}
+          <div className="accueil__vide-actions"><ActionDemonstration onClick={onDemonstration} /><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
           <RepereParcours onAide={onAide} />
           <p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> Vos récits sont enregistrés dans ce navigateur.</p>
         </section>

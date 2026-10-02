@@ -14,3 +14,10 @@ Thumbs.db
 
 # Tables cmaps de pdf.js, recopiees automatiquement par vite.config.ts
 public/cmaps/
+
+# Cache des images de la demonstration : elles sont deja dans le JSON,
+# les garder en double ferait un depot de plusieurs dizaines de Mo.
+scripts/.images-demonstration/
+
+# Captures de travail de l outil de design, pas du code.
+.impeccable/

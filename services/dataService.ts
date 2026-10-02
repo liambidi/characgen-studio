@@ -428,6 +428,43 @@ export const exportProjectToJSON = async (projet: Omit<ProjetEnregistre, "misAJo
   saveAs(blob, nomFichier);
 };
 
+/**
+ * Lit un projet depuis la forme d'echange, `{ version, timestamp, project }`.
+ *
+ * Extrait de `importProjectFromJSON` le 2026-09-06, quand la demonstration a eu
+ * besoin de lire exactement le meme format depuis le reseau plutot que depuis un
+ * fichier choisi par l'utilisateur. La difference entre les deux se limite a la
+ * provenance du texte : tout ce qui suit, la decompression comprise, doit rester
+ * commun. Un projet de demonstration lu par un second decodeur finirait par ne
+ * plus etre lisible par le premier, sans que rien ne le signale.
+ */
+export const projetDepuisJSON = (json: any): ProjetEnregistre => {
+  const projet = json?.project;
+  if (!projet) throw new Error("Ce fichier n'est pas un projet CharacGen.");
+
+  // Le texte a ete compresse en base64 depuis la version 1.1, en UTF16 avant.
+  let texte: string = projet.fullText || "";
+  if (texte) {
+    const essaiBase64 = LZString.decompressFromBase64(texte);
+    const essaiUtf16 = essaiBase64 ? null : LZString.decompressFromUTF16(texte);
+    texte = essaiBase64 || essaiUtf16 || texte;
+  }
+
+  return {
+    titre: projet.titre || "",
+    characters: projet.characters || [],
+    environments: projet.environments || [],
+    scenes: projet.scenes || [],
+    stylePrompt: projet.stylePrompt || "",
+    fullText: texte,
+    currentStep: projet.currentStep ?? AppStep.REVIEW_CHARS,
+    formatId: projet.formatId,
+    cadrage: projet.cadrage,
+    resolution: projet.resolution,
+    misAJourLe: json.timestamp || Date.now(),
+  };
+};
+
 export const importProjectFromJSON = (file: File): Promise<ProjetEnregistre> => {
   return new Promise((resolve, reject) => {
     const lecteur = new FileReader();
@@ -436,32 +473,7 @@ export const importProjectFromJSON = (file: File): Promise<ProjetEnregistre> => 
       try {
         const contenu = event.target?.result as string;
         if (!contenu) throw new Error("Le fichier est vide.");
-
-        const json = JSON.parse(contenu);
-        const projet = json.project;
-        if (!projet) throw new Error("Ce fichier n'est pas un projet CharacGen.");
-
-        // Le texte a ete compresse en base64 depuis la version 1.1, en UTF16 avant.
-        let texte: string = projet.fullText || "";
-        if (texte) {
-          const essaiBase64 = LZString.decompressFromBase64(texte);
-          const essaiUtf16 = essaiBase64 ? null : LZString.decompressFromUTF16(texte);
-          texte = essaiBase64 || essaiUtf16 || texte;
-        }
-
-        resolve({
-          titre: projet.titre || "",
-          characters: projet.characters || [],
-          environments: projet.environments || [],
-          scenes: projet.scenes || [],
-          stylePrompt: projet.stylePrompt || "",
-          fullText: texte,
-          currentStep: projet.currentStep ?? AppStep.REVIEW_CHARS,
-          formatId: projet.formatId,
-          cadrage: projet.cadrage,
-          resolution: projet.resolution,
-          misAJourLe: json.timestamp || Date.now(),
-        });
+        resolve(projetDepuisJSON(JSON.parse(contenu)));
       } catch (e: any) {
         console.error("Import impossible", e);
         reject(new Error(e?.message || "Fichier corrompu ou illisible."));
