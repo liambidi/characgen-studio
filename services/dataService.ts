@@ -1,5 +1,5 @@
 import LZString from "lz-string";
-import { Character, Scene, Environment, AppStep, Cadrage, GenConfig } from "../types";
+import { Character, Scene, Environment, AppStep, GenConfig } from "../types";
 
 /**
  * Sauvegarde du projet.
@@ -24,17 +24,13 @@ export interface ProjetEnregistre {
   stylePrompt: string;
   fullText: string;
   currentStep: AppStep;
-  formatId?: string;
   /**
-   * Cadrage et résolution, enregistrés depuis le 2026-08-26.
+   * Résolution des images, enregistrée depuis le 2026-08-26.
    *
-   * Seul `formatId` était conservé, alors qu'il ne suffit plus à décrire ce
-   * qu'on demande à Gemini : la proportion vient du couple format plus cadrage,
-   * et la résolution est devenue réglable. Un projet rouvert repartait donc en
-   * pleine page 1K sans le dire. Les deux champs restent optionnels, pour que
-   * les sauvegardes faites avant cette date se rechargent sans erreur.
+   * Le format et le cadrage étaient aussi enregistrés ici. Ils ont disparu le
+   * 2026-12-10 : le livre n'a plus qu'un format, 16 x 24 cm. Un ancien fichier
+   * qui les contient encore s'ouvre normalement, ces champs sont ignorés.
    */
-  cadrage?: Cadrage;
   resolution?: GenConfig['resolution'];
   misAJourLe: number;
 }
@@ -458,8 +454,6 @@ export const projetDepuisJSON = (json: any): ProjetEnregistre => {
     stylePrompt: projet.stylePrompt || "",
     fullText: texte,
     currentStep: projet.currentStep ?? AppStep.REVIEW_CHARS,
-    formatId: projet.formatId,
-    cadrage: projet.cadrage,
     resolution: projet.resolution,
     misAJourLe: json.timestamp || Date.now(),
   };

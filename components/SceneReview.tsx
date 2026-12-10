@@ -642,7 +642,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                        </span>
                    </button>
                    <p className="text-[10px] text-slate-400 text-center max-w-[200px]">
-                       Le format et le cadrage réglés ci-dessus s'appliquent à toutes les images.
+                       Toutes les images sortent en 2:3, au format du livre, avec la finesse réglée ci-dessus.
                    </p>
                 </div>
             </div>

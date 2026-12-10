@@ -42,9 +42,9 @@ import ChoixFormat from './components/ChoixFormat';
 import Rail from './components/Rail';
 import Accueil from './components/Accueil';
 
-import { AppStep, Character, Environment, Scene, AnalysisResult, GenConfig, Cadrage } from './types';
+import { AppStep, Character, Environment, Scene, AnalysisResult, GenConfig } from './types';
 import { extractTextFromFile } from './services/pdfService';
-import { BOOK_FORMATS, FORMAT_LISEUR_ID, formatParId, ratioPourCadrage } from './services/formats';
+import { RATIO_ILLUSTRATION } from './services/formats';
 import {
   analyzeStory,
   generateCharacterImage,
@@ -61,11 +61,8 @@ import {
 } from './services/geminiService';
 
 /**
- * Le catalogue des formats a quitté ce fichier le 2026-08-26 pour
- * `services/formats.ts`. Il y portait un ratio d'image écrit à la main par
- * format, faux dans neuf cas sur dix, et identique pour quatre formats sur
- * cinq : dix boutons ne produisaient que quatre images différentes. La
- * proportion se calcule désormais à partir des millimètres.
+ * Le livre n'a plus qu'un format depuis le 2026-12-10 : 16 x 24 cm, avec des
+ * illustrations en 2:3. Voir `services/formats.ts`.
  */
 
 /**
@@ -183,25 +180,9 @@ const App: React.FC = () => {
   useEffect(() => () => demonstrationArretRef.current?.abort(), []);
 
   /**
-   * Réglages d'image. La proportion n'est plus saisie : elle découle du format
-   * choisi et du cadrage demandé, et se recalcule dès que l'un des deux bouge.
-   * La résolution, elle, était figée à 1K sans que rien ne permette d'en
-   * changer, y compris pour un A4 destiné à l'impression.
+   * Réglage d'image. Seule la résolution se choisit encore : la proportion est
+   * celle du livre, fixe, voir `RATIO_ILLUSTRATION`.
    */
-  /*
-    Le format propose par defaut est celui du liseur.
-
-    C'etait 'a4_l', l'A4 a l'italienne. Ce reglage ne pouvait pas rester : le
-    liseur ouvre deux pages cote a cote, et deux A4 italiennes ouvertes font un
-    bandeau de 2,83 pour 1, ou plus rien ne se lit. Moyen, 16 x 24 cm, donne une
-    double page de 4:3 et tombe exactement sur le 2:3 que Gemini sait produire,
-    donc aucune marge et aucun rognage. Voir services/formats.ts pour la mesure.
-
-    Les projets deja enregistres gardent leur propre format : ce defaut ne
-    s'applique qu'aux nouveaux.
-  */
-  const [currentFormatId, setCurrentFormatId] = useState<string>(FORMAT_LISEUR_ID);
-  const [cadrage, setCadrage] = useState<Cadrage>('pleine-page');
   const [resolution, setResolution] = useState<GenConfig['resolution']>('1K');
 
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -243,22 +224,19 @@ const App: React.FC = () => {
   }, []);
 
 
-  const format = formatParId(currentFormatId);
-
   /**
-   * La configuration envoyée à Gemini, déduite et non saisie.
+   * La configuration envoyée à Gemini pour les décors et les scènes.
    *
-   * C'est ce qui empêche le décalage d'autrefois : le format était choisi à
-   * l'écran des scènes, mais les décors étaient déjà générés avec la valeur par
-   * défaut. Le calcul étant ici, tout écran qui génère une image utilise la même
-   * proportion, quel que soit le moment où le réglage a été touché.
+   * La proportion est toujours celle de la page du livre, 2:3, pour que le
+   * PDF, le liseur et l'EPUB montrent l'illustration entière. La planche à
+   * trois vues remplace cette proportion par `RATIO_PLANCHE`.
    */
   const genConfig: GenConfig = useMemo(
-    () => ({ resolution, aspectRatio: ratioPourCadrage(format, cadrage) }),
-    [resolution, format, cadrage]
+    () => ({ resolution, aspectRatio: RATIO_ILLUSTRATION }),
+    [resolution]
   );
 
-  /** Sert à prévenir avant un changement de format qui ne reprendra rien. */
+  /** Sert à prévenir avant un changement de résolution qui ne reprendra rien. */
   const imagesDejaGenerees =
     characters.filter(c => c.status === 'completed').length +
     environments.filter(e => e.status === 'completed').length +
@@ -291,7 +269,7 @@ const App: React.FC = () => {
   // plus récent, même si elle a été mise en attente.
   const projetRef = useRef<ProjetASauvegarder | null>(null);
   useEffect(() => {
-    projetRef.current = { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, formatId: currentFormatId, cadrage, resolution };
+    projetRef.current = { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution };
   });
 
   // Verrou d'écriture. Une sauvegarde recopie TOUT le projet, images comprises,
@@ -339,7 +317,7 @@ const App: React.FC = () => {
     const minuterie = setTimeout(() => { void enregistrerProjet(); }, delai);
 
     return () => clearTimeout(minuterie);
-  }, [titre, characters, environments, scenes, stylePrompt, fullText, step, currentFormatId, projetVide, generationEnCours, enregistrerProjet]);
+  }, [titre, characters, environments, scenes, stylePrompt, fullText, step, resolution, projetVide, generationEnCours, enregistrerProjet]);
 
   // Filet de sécurité : prévenir avant de fermer pendant une génération.
   useEffect(() => {
@@ -361,20 +339,12 @@ const App: React.FC = () => {
     return () => { window.removeEventListener('keydown', auClavier); window.removeEventListener('mousedown', auClic); };
   }, [showSaveMenu]);
 
-  /**
-   * Ne fait plus que retenir le format. La proportion d'image en découle, elle
-   * n'est plus recopiée dans un état parallèle qui pouvait diverger.
-   */
-  const handleFormatChange = (formatId: string) => {
-      if (BOOK_FORMATS.some(item => item.id === formatId)) setCurrentFormatId(formatId);
-  };
-
   // --- Sauvegarde et fichiers -------------------------------------------------
 
   const handleSaveLocal = async () => {
     if (projetVide) { notifier("Il n'y a rien à sauvegarder pour l'instant.", 'info'); return; }
     try {
-        await ecrireProjet(projetId, { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, formatId: currentFormatId, cadrage, resolution });
+        await ecrireProjet(projetId, { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution });
         rafraichirFiches();
         notifier("Projet sauvegardé dans ce navigateur.");
         setShowSaveMenu(false);
@@ -386,7 +356,7 @@ const App: React.FC = () => {
   const handleExportJSON = async () => {
       if (projetVide) { notifier("Il n'y a rien à exporter pour l'instant.", 'info'); return; }
       try {
-        await exportProjectToJSON({ titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, formatId: currentFormatId, cadrage, resolution });
+        await exportProjectToJSON({ titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution });
         const poids = estimerPoidsProjet(characters, environments, scenes, fullText);
         notifier(`Fichier projet téléchargé (${formaterOctets(poids)} environ).`);
         setShowSaveMenu(false);
@@ -456,10 +426,7 @@ const App: React.FC = () => {
       setEnvironments(data.environments || []);
       setStylePrompt(data.stylePrompt || "");
       setFullText(data.fullText || "");
-      if (data.formatId) handleFormatChange(data.formatId);
-      // Cadrage et resolution suivent le format : sans eux, un projet rouvert
-      // repartait en pleine page 1K sans le signaler.
-      if (data.cadrage) setCadrage(data.cadrage);
+      // Sans cette ligne, un projet rouvert repartait en 1K sans le signaler.
       if (data.resolution) setResolution(data.resolution);
       setStep(data.currentStep ?? AppStep.REVIEW_CHARS);
   };
@@ -489,10 +456,6 @@ const App: React.FC = () => {
           const projet = await chargerDemonstration();
           demonstrationProjetRef.current = projet;
 
-          // Le format decide des proportions du livre : le poser apres coup
-          // ferait recalculer toutes les images deja affichees.
-          if (projet.formatId) handleFormatChange(projet.formatId);
-          if (projet.cadrage) setCadrage(projet.cadrage);
           if (projet.resolution) setResolution(projet.resolution);
 
           const arret = new AbortController();
@@ -1444,20 +1407,13 @@ const App: React.FC = () => {
             </div>
           ) : step === AppStep.REVIEW_ENVIRONMENTS ? (
             <div className="py-8 flex flex-col gap-8">
-                {/* Le format se choisit ICI, et non plus deux écrans plus loin.
-                    C'est le dernier moment avant la première image : les décors
-                    partaient jusqu'ici en 4:3 par défaut, puis le format était
-                    demandé après coup, sans que rien ne signale la contradiction. */}
+                {/* La résolution se choisit ICI, dernier moment avant la
+                    première image : les décors sont générés à l'écran suivant. */}
                 <ChoixFormat
-                    formats={BOOK_FORMATS}
-                    formatId={currentFormatId}
-                    cadrage={cadrage}
                     resolution={resolution}
-                    onFormatChange={handleFormatChange}
-                    onCadrageChange={setCadrage}
                     onResolutionChange={setResolution}
                     imagesDejaGenerees={imagesDejaGenerees}
-                    sousTitre="À fixer maintenant : la génération commence à l'écran suivant, et une image déjà produite garde son cadrage."
+                    sousTitre="À fixer maintenant : la génération commence à l'écran suivant, et une image déjà produite garde sa finesse."
                 />
                 <EnvironmentReview
                     environments={environments}
@@ -1518,15 +1474,10 @@ const App: React.FC = () => {
                         onUpdateEnvironment={handleUpdateEnvironment}
                         reglagesFormat={
                             <ChoixFormat
-                                formats={BOOK_FORMATS}
-                                formatId={currentFormatId}
-                                cadrage={cadrage}
                                 resolution={resolution}
-                                onFormatChange={handleFormatChange}
-                                onCadrageChange={setCadrage}
                                 onResolutionChange={setResolution}
                                 imagesDejaGenerees={imagesDejaGenerees}
-                                titre="Format du livre, dernière vérification"
+                                titre="Finesse des images, dernière vérification"
                                 sousTitre="Le réglage est celui choisi avant les décors. Le changer ici ne touchera que les images qui restent à produire."
                             />
                         }
@@ -1539,8 +1490,6 @@ const App: React.FC = () => {
                     scenes={scenes}
                     titre={titre}
                     onTitreChange={setTitre}
-                    format={format}
-                    cadrage={cadrage}
                     onRestart={handleRestart}
                 />
              </div>

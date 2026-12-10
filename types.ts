@@ -135,16 +135,6 @@ export interface GenConfig {
  */
 export type RatioImage = '1:1' | '2:3' | '3:2' | '3:4' | '4:3' | '9:16' | '16:9' | '21:9';
 
-/**
- * Ce que l'illustration occupe dans la page, indépendamment de la taille du livre.
- *
- * Ces deux notions étaient confondues : chaque format de livre portait un ratio
- * d'image figé, si bien que quatre tailles différentes produisaient exactement
- * la même image. Elles sont désormais séparées, le format décide de la page, le
- * cadrage décide de l'illustration.
- */
-export type Cadrage = 'pleine-page' | 'portrait' | 'carre' | 'paysage';
-
 // Types pour le Chatbot
 export interface ChatMessage {
   id: string;
@@ -157,11 +147,8 @@ export interface ChatMessage {
 /**
  * Un format de livre, c'est-à-dire une page physique et rien d'autre.
  *
- * Le champ `ratio` a disparu le 2026-08-26. Il figeait une proportion d'image
- * par format, choisie à la main et fausse : l'A4 vaut 0,707 et était annoncé
- * 0,750. Surtout, quatre formats portaient la même valeur, donc produisaient la
- * même image. La proportion se calcule maintenant à partir des millimètres, qui
- * sont la seule donnée vraie du catalogue.
+ * Depuis le 2026-12-10, il n'en existe plus qu'un, `FORMAT_LIVRE` dans
+ * `services/formats.ts`. Le type reste pour décrire cette page aux exports.
  */
 export interface BookFormat {
   id: string;
@@ -169,7 +156,6 @@ export interface BookFormat {
   nom: string;
   /** Dimensions lisibles, par exemple « 21 x 29,7 cm ». */
   dimensions: string;
-  famille: 'portrait' | 'paysage';
   /** Largeur et hauteur en millimètres, pour fabriquer un PDF au bon format. */
   largeurMm: number;
   hauteurMm: number;
