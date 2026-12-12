@@ -39,6 +39,9 @@ interface BarreVueProps {
   nom: string;
   /** Ce qu'on tape dans le champ, adapte a l'etape. */
   exemple: string;
+  libelleRecherche?: string;
+  libelleCartes?: string;
+  masquerTotal?: boolean;
   /**
    * Sans une seule image produite, le mur de planches n'a rien a montrer :
    * le bouton reste visible mais desactive, plutot que d'apparaitre plus tard
@@ -54,7 +57,8 @@ interface BarreVueProps {
 
 const BarreVue: React.FC<BarreVueProps> = ({
   recherche, onRecherche, etat, onEtat, densite, onDensite,
-  comptes, visibles, nom, exemple, planchesPossibles = true, sansEtat = false,
+  comptes, visibles, nom, exemple, libelleRecherche, libelleCartes, masquerTotal = false,
+  planchesPossibles = true, sansEtat = false,
 }) => {
   const compteDe = (valeur: EtatVue): number =>
     valeur === 'tous' ? comptes.total
@@ -73,7 +77,7 @@ const BarreVue: React.FC<BarreVueProps> = ({
           value={recherche}
           onChange={(e) => onRecherche(e.target.value)}
           placeholder={exemple}
-          aria-label={`Chercher un ${nom} par son nom`}
+          aria-label={libelleRecherche ?? `Chercher un ${nom} par son nom`}
         />
         {recherche && (
           <button
@@ -120,10 +124,10 @@ const BarreVue: React.FC<BarreVueProps> = ({
               aria-pressed={densite === choix.valeur}
               disabled={bloquee}
               onClick={() => onDensite(choix.valeur)}
-              title={bloquee ? 'Aucune image produite pour l instant' : choix.aide}
+              title={bloquee ? 'Aucune image produite pour l instant' : choix.valeur === 'cartes' ? libelleCartes ?? choix.aide : choix.aide}
             >
               <i className={`fas ${choix.icone}`} aria-hidden="true"></i>
-              <span>{choix.libelle}</span>
+              <span>{choix.valeur === 'cartes' ? libelleCartes ?? choix.libelle : choix.libelle}</span>
             </button>
           );
         })}
@@ -131,7 +135,7 @@ const BarreVue: React.FC<BarreVueProps> = ({
 
       {/* L'annonce du resultat est en aria-live : sans elle, taper dans le champ
           ne produit aucun retour audible, la liste change en silence. */}
-      <p className="barre-vue__resultat" aria-live="polite">
+      <p className={masquerTotal && !filtre ? 'sr-only' : 'barre-vue__resultat'} aria-live="polite">
         {filtre
           ? `${visibles} ${nom}${visibles > 1 ? 's' : ''} sur ${comptes.total}`
           : `${comptes.total} ${nom}${comptes.total > 1 ? 's' : ''}`}

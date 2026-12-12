@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useId, useRef, useState } from 'react';
 import { Scene } from '../types';
 import { notifier, notifierErreur } from '../services/notifications';
 import { libelleFormat } from '../services/formats';
@@ -49,7 +49,8 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
   const [exportEnCours, setExportEnCours] = useState(false);
   const [progression, setProgression] = useState(0);
   const [editionTitre, setEditionTitre] = useState(false);
-  const [autresSorties, setAutresSorties] = useState(false);
+  const dialogueExport = useRef<HTMLDialogElement>(null);
+  const titreExportId = useId();
 
   const titreAffiche = titre.trim() || "Sans titre";
 
@@ -60,6 +61,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
     reussite: string
   ) => {
     if (completedScenes.length === 0 || exportEnCours) return;
+    dialogueExport.current?.close();
     setExportEnCours(true);
     setProgression(0);
     try {
@@ -82,6 +84,12 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
   const handleDownloadEpub = () =>
     lancerExport('EPUB', () => exporterEpub(completedScenes, titre), 'EPUB téléchargé, prêt pour une liseuse.');
 
+  const sorties = [
+    { nom: 'PDF', description: `Mise en page fixe au format ${libelleFormat()}.`, icone: 'fa-file-pdf', lancer: handleDownloadPDF },
+    { nom: 'EPUB', description: 'Le texte s’adapte à l’écran de la liseuse.', icone: 'fa-tablet-screen-button', lancer: handleDownloadEpub },
+    { nom: 'Web', description: 'Archive ZIP avec une page HTML lisible hors connexion.', icone: 'fa-file-code', lancer: handleDownloadWeb },
+  ];
+
   if (completedScenes.length === 0) {
     return (
       <div className="text-center text-slate-300 mt-20">
@@ -93,7 +101,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
   }
 
   return (
-    <div className="w-full animate-fade-in pb-16">
+    <div className="w-full pb-16">
 
       {/* --- En-tête ---------------------------------------------------- */}
 
@@ -129,60 +137,51 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
           </p>
         </div>
 
-        <div className="relative flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button onClick={onRestart} className="px-4 py-2.5 min-h-[44px] bg-transparent border border-white/10 hover:bg-white/5 text-slate-300 rounded-lg text-sm font-medium transition">
             Nouveau projet
           </button>
 
-          <button
-            onClick={handleDownloadPDF}
-            disabled={exportEnCours}
-            className="px-5 py-2.5 min-h-[44px] bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-bold shadow-lg shadow-primary/20 flex items-center gap-2 transition disabled:opacity-60 disabled:cursor-not-allowed"
-          >
-            {exportEnCours
-              ? <><i className="fas fa-circle-notch fa-spin" aria-hidden="true"></i> {progression > 0 ? `${progression}%` : 'Préparation'}</>
-              : <><i className="fas fa-file-pdf" aria-hidden="true"></i> Télécharger en PDF</>}
-          </button>
-
-          <div className="lg:relative">
+          <div className="action-fixe-mobile">
             <button
-              onClick={() => setAutresSorties(o => !o)}
-              aria-expanded={autresSorties}
-              className="w-11 h-11 flex items-center justify-center bg-transparent border border-white/10 hover:bg-white/5 text-slate-300 rounded-lg transition"
-              aria-label="Autres façons de sortir le livre"
+              type="button"
+              onClick={() => dialogueExport.current?.showModal()}
+              aria-haspopup="dialog"
+              disabled={exportEnCours}
+              className="min-h-11 rounded-lg bg-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/20 transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-75"
             >
-              <i className="fas fa-ellipsis" aria-hidden="true"></i>
+              <i className={`fas mr-2 ${exportEnCours ? 'fa-circle-notch fa-spin' : 'fa-download'}`} aria-hidden="true"></i>
+              {exportEnCours ? (progression > 0 ? `Export en cours · ${progression} %` : 'Export en cours') : 'Exporter le livre'}
             </button>
-
-            {autresSorties && (
-              <div className="absolute right-0 top-full mt-2 z-40 w-64 max-w-full lg:max-w-none bg-surface border border-white/10 rounded-xl shadow-2xl p-1.5 animate-fade-in">
-                <button
-                  onClick={() => { setAutresSorties(false); handleDownloadEpub(); }}
-                  disabled={exportEnCours}
-                  className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5 transition flex items-start gap-3 disabled:opacity-60"
-                >
-                  <i className="fas fa-tablet-screen-button text-slate-400 mt-1 w-4 text-center" aria-hidden="true"></i>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-white">EPUB, pour liseuse</span>
-                    <span className="block text-[11px] text-slate-400 leading-snug">Le texte s'adapte à l'écran de la liseuse.</span>
-                  </span>
-                </button>
-                <button
-                  onClick={() => { setAutresSorties(false); handleDownloadWeb(); }}
-                  disabled={exportEnCours}
-                  className="w-full text-left px-3 py-2.5 rounded-lg hover:bg-white/5 transition flex items-start gap-3 disabled:opacity-60"
-                >
-                  <i className="fas fa-file-code text-slate-400 mt-1 w-4 text-center" aria-hidden="true"></i>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold text-white">Page Web</span>
-                    <span className="block text-[11px] text-slate-400 leading-snug">Archive ZIP, images à part, lisible hors connexion.</span>
-                  </span>
-                </button>
-              </div>
-            )}
+            <span className="sr-only" role="status">{exportEnCours ? 'Préparation du livre en cours.' : ''}</span>
           </div>
         </div>
       </div>
+
+      <dialog ref={dialogueExport} aria-labelledby={titreExportId}
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-xl border border-slate-600 bg-surface p-4 text-slate-200 shadow-2xl backdrop:bg-black/80">
+        <form method="dialog" className="mb-2 flex items-center justify-between gap-3">
+          <h3 id={titreExportId} className="text-xl font-heading font-bold text-white">Exporter le livre</h3>
+          <button type="submit" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10" aria-label="Fermer les formats d’export">
+            <i className="fas fa-xmark" aria-hidden="true"></i>
+          </button>
+        </form>
+        <ul className="space-y-2">
+          {sorties.map(sortie => (
+            <li key={sortie.nom}>
+              <button type="button" onClick={sortie.lancer}
+                className="flex min-h-14 w-full items-center gap-3 rounded-lg border border-white/10 px-3 py-2.5 text-left hover:bg-white/5">
+                <i className={`fas ${sortie.icone} w-5 shrink-0 text-center text-indigo-300`} aria-hidden="true"></i>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-white">{sortie.nom}</span>
+                  <span className="block text-xs leading-snug text-slate-300">{sortie.description}</span>
+                </span>
+                <i className="fas fa-download text-slate-400" aria-hidden="true"></i>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </dialog>
 
       {/* --- Le liseur --------------------------------------------------- */}
 

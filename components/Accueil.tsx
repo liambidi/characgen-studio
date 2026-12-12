@@ -54,7 +54,7 @@ const ActionNouvelle: React.FC<{ onClick: () => void }> = ({ onClick }) => (
  * d'heure, et dans le doute il ne clique pas.
  */
 const ActionDemonstration: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <button onClick={onClick} className="accueil__bouton accueil__bouton--demo">
+  <button type="button" onClick={onClick} className="accueil__bouton accueil__bouton--demo">
     <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
     <span>Voir un exemple <span className="accueil__bouton-duree">15 secondes</span></span>
   </button>
@@ -115,8 +115,6 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
       )}
       {recent ? (
         <>
-          <RepereParcours onAide={onAide} />
-
           <section className="accueil__introduction" aria-labelledby="accueil-titre">
             <div><h1 id="accueil-titre">Reprendre votre récit</h1><p>Retrouvez son avancement et les éléments déjà créés.</p></div>
             <span className="accueil__compteur">{pluriel(fiches.length, 'récit')}</span>
@@ -165,21 +163,43 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
 
             <footer className="accueil__pied">
               <div><h2>Un récit de plus ?</h2><p>Commencez avec un nouveau texte ou reprenez une sauvegarde exportée.</p><p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> {stockage}</p></div>
-              <div className="accueil__pied-actions"><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
+              <div className="accueil__pied-actions"><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Ouvrir une sauvegarde</button></div>
             </footer>
           </div>
         </>
       ) : (
-        <section className="accueil__vide" aria-labelledby="accueil-titre">
-          <div className="accueil__vide-sceau" aria-hidden="true"><i className="fas fa-book-open"></i></div>
-          <h1 id="accueil-titre">Du récit au livre illustré</h1>
-          <p>Importez un roman ou une nouvelle. CharacGen en tire les personnages, les décors et les scènes, puis les illustre pour composer un livre.</p>
-          {/* L'exemple passe devant : c'est l'ecran d'un visiteur qui n'a encore
-              rien, donc celui de quelqu'un qui ne sait pas ce qu'il obtiendrait. */}
-          <div className="accueil__vide-actions"><ActionDemonstration onClick={onDemonstration} /><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
+        <>
+          <section className="accueil__vide" aria-labelledby="accueil-titre">
+            <div className="accueil__vide-intro">
+              <h1 id="accueil-titre">Du récit au livre illustré</h1>
+              <p>Importez votre manuscrit, vérifiez les personnages et les scènes, puis composez votre livre.</p>
+              <div className="accueil__vide-actions">
+                <button type="button" onClick={onNouveau} className="accueil__bouton accueil__bouton--nouveau">
+                  <i className="fas fa-file-arrow-up" aria-hidden="true"></i> Importer un manuscrit
+                </button>
+                <button type="button" onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire">Ouvrir une sauvegarde</button>
+              </div>
+              <p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> {stockage}</p>
+            </div>
+            <section className="accueil__apercu" aria-labelledby="titre-demonstration">
+              <img
+                className="accueil__apercu-image"
+                src={`${import.meta.env.BASE_URL}apercu-demonstration.webp`}
+                alt="Deux personnages sur une jetée devant un phare dans le brouillard."
+                width="960"
+                height="644"
+              />
+              <div className="accueil__apercu-legende">
+                <div>
+                  <h2 id="titre-demonstration">La maison de la douane</h2>
+                  <p>Récit de démonstration</p>
+                </div>
+                <ActionDemonstration onClick={onDemonstration} />
+              </div>
+            </section>
+          </section>
           <RepereParcours onAide={onAide} />
-          <p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> {stockage}</p>
-        </section>
+        </>
       )}
     </main>
   );

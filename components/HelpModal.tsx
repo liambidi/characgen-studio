@@ -54,12 +54,12 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     {
       icon: "fa-film",
       title: "6. Storyboard",
-      desc: "Chaque scène est illustrée, en combinant les visages de l'étape 4 et l'action du script. Une illustration peut être régénérée ou retouchée à la baguette."
+      desc: "Sélectionnez une scène pour comparer son illustration au texte source. Vous pouvez agrandir, télécharger, régénérer ou retoucher la planche."
     },
     {
       icon: "fa-book-open",
       title: "7. Livre",
-      desc: `Feuilletez le livre illustré et téléchargez-le en PDF au format ${FORMAT_LIVRE.dimensions}. Le menu « Autres façons de sortir le livre » propose aussi un EPUB et une page Web.`
+      desc: `Feuilletez le livre illustré, puis choisissez « Exporter le livre » pour obtenir un PDF au format ${FORMAT_LIVRE.dimensions}, un EPUB ou une archive Web.`
     }
   ];
 

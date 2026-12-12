@@ -124,6 +124,7 @@
 
 /* --- Les sept etapes ----------------------------------------------------- */
 
+.rail__etapes-mobile { display: none; }
 .rail__nav { flex: 1; display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto; }
 .rail__nav::-webkit-scrollbar { width: 4px; }
 
@@ -258,27 +259,19 @@
 
 /* =========================================================================
    SOUS 900 PIXELS
-   La colonne ne peut pas retrecir indefiniment : en dessous de cette largeur
-   elle rendrait la zone de travail inutilisable. Elle bascule donc en barre
-   basse, ou les sept etapes deviennent sept reperes numerotes que le pouce
-   atteint. C'etait le point laisse ouvert dans la maquette.
+   Le menu garde les libellés complets et laisse la place à l'action de l'écran.
    ========================================================================= */
 
 @media (max-width: 900px) {
-  .rail {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: auto;
-    width: auto;
+  .rail, .rail--replie {
+    position: sticky;
+    top: 0;
+    width: 100%;
     height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 4px;
-    padding: 7px 10px calc(7px + env(safe-area-inset-bottom, 0px));
+    display: block;
+    padding: .45rem 4.65rem .45rem 1.25rem;
     border-right: 0;
-    border-top: 1px solid var(--rail-trait);
+    border-bottom: 1px solid var(--rail-trait);
     background: rgba(8, 12, 20, 0.94);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
@@ -289,27 +282,42 @@
   .rail__pied,
   .rail__sous,
   .rail__replier { display: none; }
-  .rail__nav { flex-direction: row; gap: 2px; overflow-x: auto; overflow-y: hidden; }
-  .rail__etape {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    gap: 3px;
-    min-width: 46px;
-    min-height: 46px;
-    padding: 5px 4px;
-    border-left: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 8px;
+  .rail__etapes-mobile {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .7rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .4rem .75rem;
+    border: 1px solid var(--rail-trait-fort);
+    border-radius: .55rem;
+    background: #0f172a;
+    color: #e2e8f0;
+    font-size: .875rem;
+    font-weight: 600;
+    text-align: left;
   }
-  .rail__etape.est-courante { border-left-color: transparent; border-bottom-color: #6366f1; }
-  .rail__libelle { display: none; }
-  .rail__compte { font-size: 9px; padding: 1px 4px; }
-  .rail__rang { font-size: 12px; }
-}
-
-/* La zone de travail doit rendre la place que la barre basse lui prend. */
-@media (max-width: 900px) {
-  .coquille__contenu { padding-bottom: 76px; }
+  .rail__etapes-mobile i { color: #a5b4fc; }
+  .rail__etapes-mobile[aria-expanded="false"] + .rail__nav { display: none; }
+  .rail__nav {
+    position: absolute;
+    top: calc(100% + .2rem);
+    inset-inline: 1.25rem;
+    max-height: calc(100dvh - 4.5rem);
+    border: 1px solid var(--rail-trait-fort);
+    border-radius: .7rem;
+    background: #0f172a;
+    box-shadow: 0 .75rem 2rem rgba(0, 0, 0, .4);
+    padding: .35rem;
+  }
+  .rail .rail__etape {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    justify-items: stretch;
+    min-height: 44px;
+    padding: 7px 9px;
+  }
+  .rail .rail__libelle, .rail .rail__compte { display: inline; }
 }
 
 /* =========================================================================
@@ -321,9 +329,23 @@
 .actions-projet-mobile { display: none; }
 
 @media (max-width: 900px) {
-  .coquille { display: block; }
-  .actions-projet-mobile { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.25rem 0; }
-  .actions-projet-mobile button { min-height: 44px; color: #b6c4df; font-size: 0.8rem; }
+  .coquille { --espace-action-mobile: 0px; --espace-rejeu-mobile: 0px; display: block; }
+  .coquille--action-mobile { --espace-action-mobile: calc(4rem + env(safe-area-inset-bottom, 0px)); }
+  .coquille--demonstration { --espace-rejeu-mobile: 6rem; }
+  .coquille__contenu { padding-bottom: calc(var(--espace-action-mobile) + var(--espace-rejeu-mobile)); }
+  .actions-projet-mobile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding-block: .15rem; }
+  .actions-projet-mobile button { max-width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; color: #b6c4df; font-size: .8rem; }
+  .actions-projet-mobile button:first-child { display: flex; align-items: center; gap: .45rem; flex: 1 1 8rem; min-width: 0; }
+  .actions-projet-mobile button:first-child span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .action-fixe-mobile {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+    padding: .55rem 1.25rem calc(.55rem + env(safe-area-inset-bottom, 0px));
+    background: #0f172a;
+    border-top: 1px solid rgba(148, 178, 235, .18);
+  }
+  .action-fixe-mobile > button { width: 100%; }
 }
 
 /* L'entete d'etape, ramenee dans le flux du contenu maintenant qu'il n'y a
@@ -347,14 +369,12 @@
 /* Le mot disparait quand le rail est replie : seule l icone reste. */
 .rail--replie .rail-mot { display: none; }
 
-/* La bulle de l'assistant vit en bas a droite. Sous 900 pixels, la barre
-   d'etapes occupe justement ce coin : la bulle recouvrait la septieme etape.
-   Le selecteur porte body pour passer devant la classe utilitaire bottom-6
-   sans avoir recours a !important, dont l'ordre de chargement des feuilles
-   ne garantissait pas l'issue. */
 @media (max-width: 900px) {
-  body .assistant-flottant { bottom: 88px; }
-  body .assistant-panneau { bottom: 152px; max-height: calc(100dvh - 168px); }
+  .coquille .assistant-flottant { inset: .45rem 1.25rem auto auto; width: 2.75rem; height: 2.75rem; }
+  .coquille--accueil .assistant-flottant { position: absolute; top: clamp(1rem, 2.2vw, 2rem); }
+  .coquille .assistant-panneau { top: 3.8rem; bottom: auto; max-height: calc(100dvh - 5rem - var(--espace-action-mobile) - var(--espace-rejeu-mobile)); }
+  .coquille .conseil-flottant { bottom: calc(1rem + var(--espace-action-mobile)); right: 1rem; width: min(24rem, calc(100% - 2rem)); }
+  .coquille .demo-bandeau { bottom: calc(.5rem + var(--espace-action-mobile)); }
 }
 
 /* =========================================================================
@@ -368,7 +388,6 @@
   padding: clamp(1rem, 2.2vw, 2rem) clamp(1.25rem, 3vw, 3rem);
   background: radial-gradient(70rem 35rem at 18% -15%, rgba(79, 70, 229, 0.18), transparent 56%), radial-gradient(38rem 25rem at 95% 15%, rgba(124, 58, 237, 0.10), transparent 62%);
 }
-.accueil--avec-recits, .accueil--vide { height: 100dvh; overflow: hidden; }
 .accueil__entete, .accueil__introduction, .accueil__section-titre, .accueil__pied, .accueil__avancement-ligne, .accueil__actions-recits, .accueil__pied-actions, .accueil__vide-actions, .accueil__faits { display: flex; align-items: center; }
 .accueil__entete { justify-content: space-between; min-height: 2.75rem; }
 .accueil__entete-actions { display: flex; align-items: center; gap: 0.55rem; }
@@ -378,14 +397,14 @@
 }
 .accueil__marque { display: flex; align-items: center; gap: 0.65rem; color: #f2f5ff; font-family: 'Outfit Variable', Outfit, system-ui, sans-serif; font-size: 1rem; font-weight: 720; letter-spacing: -0.02em; }
 .accueil__marque em { color: #9ba1ff; font-style: normal; }
-.accueil__sceau, .accueil__vide-sceau { display: grid; place-items: center; color: #dcdeff; background: linear-gradient(145deg, #4f46e5, #7c3aed); box-shadow: 0 10px 24px rgba(67, 56, 202, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.accueil__sceau { display: grid; place-items: center; color: #dcdeff; background: linear-gradient(145deg, #4f46e5, #7c3aed); box-shadow: 0 10px 24px rgba(67, 56, 202, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
 .accueil__sceau { width: 2rem; height: 2rem; border-radius: 0.6rem; font-size: 0.88rem; }
 .accueil__introduction { justify-content: space-between; gap: 1.5rem; margin: clamp(1.1rem, 2.4vh, 1.8rem) 0 0.8rem; }
 .accueil h1, .accueil h2, .accueil h3, .accueil p { margin: 0; }
 .accueil h1 { max-width: 20ch; color: #fff; font-size: clamp(1.85rem, 3.25vw, 3.2rem); font-weight: 720; line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; }
 .accueil__introduction p, .accueil__pied p { max-width: 43rem; margin-top: 0.35rem; color: var(--accueil-texte-doux); font-size: 0.84rem; line-height: 1.48; }
 .accueil__compteur, .accueil__section-titre > span { flex: none; color: #9aa7c0; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
-.accueil__tableau { min-height: 0; height: calc(100dvh - 23rem); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 0.85fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0.75rem 1rem; }
+.accueil__tableau { min-height: min(32rem, 62dvh); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(19rem, 0.85fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1rem; }
 .accueil__recit-principal { min-height: 0; display: grid; grid-template-columns: minmax(11rem, 0.7fr) minmax(0, 1.3fr); overflow: hidden; border: 1px solid var(--accueil-trait); border-radius: 1rem; background: linear-gradient(135deg, rgba(25, 35, 59, 0.86), rgba(12, 18, 34, 0.92)); box-shadow: 0 28px 56px -34px rgba(0, 0, 0, 0.85); }
 .accueil__image-principale { position: relative; min-height: 0; overflow: hidden; background: #10182a; }
 .accueil__image { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -469,15 +488,15 @@
 .accueil__parcours i { flex: none; margin-top: 0.12rem; color: #9298ff; font-size: 0.75rem; }
 .accueil__parcours strong { display: block; color: #e5e9f8; font-size: 0.67rem; }
 .accueil__repere .accueil__lien-aide { margin-top: 0.55rem; }
-.accueil--avec-recits > .accueil__repere { padding: clamp(0.9rem, 1.8vh, 1.35rem) 0; }
-.accueil--avec-recits > .accueil__repere h2 { font-size: clamp(1.1rem, 1.4vw, 1.3rem); font-weight: 700; }
-.accueil--avec-recits > .accueil__repere p { max-width: 67ch; margin-top: 0.38rem; font-size: 1rem; font-weight: 500; line-height: 1.55; }
-.accueil--avec-recits > .accueil__repere .accueil__parcours { max-width: 67rem; gap: 1rem; margin-top: 0.85rem; }
-.accueil--avec-recits > .accueil__repere .accueil__parcours li { gap: 0.5rem; font-size: 0.875rem; line-height: 1.45; }
-.accueil--avec-recits > .accueil__repere .accueil__parcours i { font-size: 0.9rem; }
-.accueil--avec-recits > .accueil__repere .accueil__parcours strong { font-size: 0.9rem; }
-.accueil--avec-recits > .accueil__repere .accueil__lien-aide { margin-top: 0.7rem; font-size: 0.875rem; }
-.accueil--avec-recits .accueil__introduction { margin-top: 0.85rem; margin-bottom: 0.65rem; }
+.accueil--vide > .accueil__repere { max-width: 71rem; margin-inline: auto; padding: 1.25rem 0 0; border-top: 1px solid var(--accueil-trait); border-bottom: 0; }
+.accueil--vide > .accueil__repere h2 { font-size: 1.125rem; }
+.accueil--vide > .accueil__repere p { margin-top: .35rem; font-size: .875rem; line-height: 1.5; }
+.accueil--vide > .accueil__repere .accueil__parcours { gap: .75rem; margin-top: .85rem; }
+.accueil--vide > .accueil__repere .accueil__parcours li { gap: .5rem; font-size: .825rem; line-height: 1.45; }
+.accueil--vide > .accueil__repere .accueil__parcours i { font-size: .9rem; }
+.accueil--vide > .accueil__repere .accueil__parcours strong { font-size: .9rem; }
+.accueil--vide > .accueil__repere .accueil__lien-aide { min-height: 2.75rem; }
+.accueil--avec-recits .accueil__introduction { margin-top: clamp(1.5rem, 5vh, 3rem); margin-bottom: 1rem; }
 .accueil--avec-recits .accueil__introduction h1 { font-size: clamp(1.45rem, 2.4vw, 2.3rem); }
 .accueil__tableau--sans-colonne { grid-template-columns: minmax(0, 1fr); }
 .accueil__section-titre { justify-content: space-between; gap: 1rem; padding-bottom: 0.55rem; border-bottom: 1px solid var(--accueil-trait); }
@@ -499,27 +518,33 @@
 .accueil__stockage { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.3rem !important; color: #7e8ba5 !important; font-size: 0.68rem !important; }
 .accueil__stockage i { color: #8d95f8; }
 .accueil__pied-actions, .accueil__vide-actions { flex-wrap: wrap; gap: 0.65rem; }
-.accueil__vide { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(19rem, 1.1fr); grid-template-areas: "sceau parcours" "titre parcours" "texte parcours" "actions parcours" "stockage parcours"; column-gap: clamp(2rem, 7vw, 8rem); align-content: center; height: calc(100dvh - 5.75rem); max-width: 66rem; margin: 0 auto; text-align: left; }
-.accueil__vide-sceau { grid-area: sceau; width: 3.25rem; height: 3.25rem; margin-bottom: 1rem; border-radius: 0.95rem; font-size: 1.2rem; }
-.accueil__vide h1 { grid-area: titre; max-width: 11ch; font-size: clamp(2.1rem, 4vw, 3.75rem); }
-.accueil__vide > p { grid-area: texte; max-width: 34rem; margin-top: 0.9rem; color: #aab5ca; font-size: 0.92rem; line-height: 1.62; text-wrap: balance; }
-.accueil__vide-actions { grid-area: actions; margin-top: 1.4rem; }
-.accueil__vide .accueil__repere { grid-area: parcours; grid-template-columns: 1fr; align-content: center; gap: 1.1rem; width: 100%; padding: 1rem 0; text-align: left; }
-.accueil__vide .accueil__parcours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.accueil__vide .accueil__lien-aide { justify-self: start; }
-.accueil__vide .accueil__stockage { grid-area: stockage; }
+.accueil__vide { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: center; gap: clamp(1.5rem, 5vw, 5rem); max-width: 71rem; margin: clamp(1.75rem, 6vh, 4.5rem) auto 1.5rem; }
+.accueil__vide h1 { max-width: 12ch; font-size: clamp(2.15rem, 4.35vw, 4.25rem); }
+.accueil__vide-intro > p:not(.accueil__stockage) { max-width: 35ch; margin-top: 1rem; color: #aab5ca; font-size: 1rem; line-height: 1.6; }
+.accueil__vide-actions { margin-top: 1.35rem; }
+.accueil__vide .accueil__stockage { margin-top: .9rem !important; color: #aab5ca !important; font-size: .75rem; }
+.accueil__apercu { overflow: hidden; border: 1px solid var(--accueil-trait); border-radius: 1rem; background: #0f172a; box-shadow: 0 26px 56px -32px rgba(0, 0, 0, .85); }
+.accueil__apercu-image { display: block; width: 100%; height: auto; }
+.accueil__apercu-legende { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: clamp(.85rem, 1.8vw, 1.25rem); }
+.accueil__apercu-legende h2 { color: #f2f5ff; font-size: clamp(1.1rem, 1.6vw, 1.35rem); font-weight: 650; }
+.accueil__apercu-legende p { font-size: .82rem; color: #aab5ca; }
 @media (max-width: 900px), (max-height: 640px) {
-  .accueil, .accueil--avec-recits, .accueil--vide { height: auto; min-height: 100vh; overflow: visible; padding-bottom: 4rem; }
-  .accueil__tableau { height: auto; display: grid; grid-template-columns: 1fr; grid-template-rows: auto; }
+  .accueil { padding-bottom: 4rem; }
+  .accueil__tableau { min-height: 0; grid-template-columns: 1fr; grid-template-rows: auto; }
   .accueil__recit-principal { min-height: 25rem; }
   .accueil__colonne-laterale { min-height: auto; }
   .accueil__bibliotheque { min-height: auto; }
   .accueil__grille { max-height: none; overflow: visible; }
   .accueil__pied { grid-column: auto; }
-  .accueil__vide { display: flex; flex-direction: column; align-items: center; height: auto; min-height: calc(100vh - 7rem); padding: 3.5rem 0 0; text-align: center; }
-  .accueil__vide-actions { justify-content: center; }
-  .accueil__vide .accueil__repere { margin-top: 2.5rem; text-align: left; }
-  .accueil__vide .accueil__lien-aide { justify-self: center; }
 }
-@media (max-width: 600px) { .accueil__entete .accueil__bouton { padding-right: 0.75rem; padding-left: 0.75rem; } .accueil__entete .accueil__bouton span { display: none; } .accueil__introduction, .accueil__pied { align-items: flex-start; flex-direction: column; } .accueil__recit-principal { grid-template-columns: 1fr; } .accueil__image-principale { min-height: 12rem; } .accueil__repere, .accueil__vide .accueil__repere { grid-template-columns: 1fr; gap: 1rem; } .accueil__grille, .accueil__vide .accueil__parcours { grid-template-columns: 1fr; } .accueil__carte-ouverture, .accueil__carte-image { min-height: 5.5rem; } .accueil__pied-actions { width: 100%; } }
+@media (max-width: 900px) {
+  .accueil__entete { padding-right: 3.35rem; }
+}
+@media (max-width: 680px) {
+  .accueil__vide { grid-template-columns: minmax(0, 1fr); }
+  .accueil__vide h1 { max-width: 16ch; }
+  .accueil__vide .accueil__bouton { width: 100%; }
+  .accueil--vide > .accueil__repere .accueil__parcours { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) { .accueil__entete .accueil__bouton { padding-right: 0.75rem; padding-left: 0.75rem; } .accueil__entete .accueil__bouton span { display: none; } .accueil__introduction, .accueil__pied { align-items: flex-start; flex-direction: column; } .accueil__recit-principal { grid-template-columns: 1fr; } .accueil__image-principale { min-height: 12rem; } .accueil__grille { grid-template-columns: 1fr; } .accueil__carte-ouverture, .accueil__carte-image { min-height: 5.5rem; } .accueil__pied-actions { width: 100%; } }
 @media (max-width: 460px) { .accueil h1 { font-size: 2.25rem; } .accueil__recit-corps { padding: 1.25rem; } .accueil__actions-recits { align-items: flex-start; flex-direction: column; } }

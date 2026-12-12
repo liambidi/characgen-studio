@@ -47,7 +47,7 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
   },
   [AppStep.FINAL_BOOK]: {
     title: "Votre livre",
-    content: `Feuilletez le livre et téléchargez-le en PDF au format ${FORMAT_LIVRE.dimensions}. Le menu « Autres façons de sortir le livre » propose aussi un EPUB et une page Web.`,
+    content: `Feuilletez le livre, puis choisissez « Exporter le livre » pour obtenir un PDF au format ${FORMAT_LIVRE.dimensions}, un EPUB ou une archive Web.`,
     icon: "fa-book-open",
     stepNumber: 7
   }
@@ -83,7 +83,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
   if (!isVisible || !currentContent) return null;
 
   return (
-    <div className="fixed bottom-8 right-8 z-[100] max-w-sm animate-blob-bounce">
+    <div className="conseil-flottant fixed bottom-8 right-8 z-[100] max-w-sm animate-blob-bounce">
         <div className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden group hover:border-primary/50 transition-colors">
             
             {/* Header / Progress */}

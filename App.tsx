@@ -1226,6 +1226,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   // --- Navigation -------------------------------------------------------------
 
+  const livreDisponible = scenes.some(scene => scene.status === 'completed' && scene.imageUrl);
+
   const isStepAccessible = (targetStep: AppStep) => {
       if (loading) return false;
       if (targetStep === AppStep.UPLOAD) return true;
@@ -1234,7 +1236,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       if (targetStep === AppStep.GENERATION_HUB) return characters.length > 0;
       if (targetStep === AppStep.SCENE_REVIEW) return scenes.length > 0;
       if (targetStep === AppStep.SCENE_GALLERY) return scenes.some(s => s.status !== 'pending');
-      if (targetStep === AppStep.FINAL_BOOK) return scenes.some(s => s.status === 'completed');
+      if (targetStep === AppStep.FINAL_BOOK) return livreDisponible;
       return false;
   };
 
@@ -1248,8 +1250,19 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     { label: "Livre", value: AppStep.FINAL_BOOK, icon: "fa-book-open" },
   ];
 
-  const etapeCourante = navItems.find(item => item.value === step)?.label || "";
-  const indexEtape = navItems.findIndex(item => item.value === step);
+  const etapeRailCourante = step === AppStep.ANALYZING ? AppStep.UPLOAD
+    : step === AppStep.EXTRACTING_SCENES ? AppStep.SCENE_REVIEW
+    : step === AppStep.GENERATING_SCENES ? AppStep.SCENE_GALLERY : step;
+  const indexEtape = navItems.findIndex(item => item.value === etapeRailCourante);
+  const etapeCourante = navItems[indexEtape]?.label ?? '';
+  const actionMobile = ecran === 'travail' && livreDisponible && (
+    step === AppStep.FINAL_BOOK || (step === AppStep.SCENE_GALLERY && !generationEnCours)
+  );
+  const changerEtapeDepuisNavigation = (suivante: AppStep) => {
+    if (step === suivante) return;
+    setStep(suivante);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
   /*
     Ce que le rail affiche en plus d'un simple libelle : ce qui est fait, et
@@ -1334,7 +1347,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   return (
-    <div className="coquille bg-dark font-sans text-slate-200">
+    <div className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}${demonstrationEnCours ? ' coquille--demonstration' : ''}`}>
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
         Aller au contenu
       </a>
@@ -1342,8 +1355,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       {ecran === 'travail' && (
         <Rail
           etapes={etapesRail}
-          courante={step}
-          onEtape={setStep}
+          courante={etapeRailCourante}
+          onEtape={changerEtapeDepuisNavigation}
           titreProjet={titre}
           sousTitre={`Étape ${indexEtape + 1} sur ${navItems.length} · ${etapeCourante}`}
           onAccueil={() => { void revenirAccueil(); }}
@@ -1480,10 +1493,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       ) : (
       <main id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
           <nav className="actions-projet-mobile" aria-label="Actions du récit">
-            <button type="button" onClick={() => { void revenirAccueil(); }}>
-              <i className="fas fa-arrow-left mr-1" aria-hidden="true"></i> Tous mes récits
+            <button type="button" onClick={() => { void revenirAccueil(); }}
+              aria-label={titre.trim() ? `${titre}, revenir à tous mes récits` : undefined}>
+              <i className="fas fa-arrow-left" aria-hidden="true"></i>
+              <span>{titre.trim() || 'Tous mes récits'}</span>
             </button>
-            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>Exporter</button>}
+            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>Exporter le projet</button>}
             {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>Mon compte</button>}
           </nav>
           {sauvegardeAuto === 'echec' && (
@@ -1616,7 +1631,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 </div>
               )
           ) : step === AppStep.FINAL_BOOK ? (
-             <div className="py-8">
+             <div className="py-4 sm:py-8">
                 <BookViewer
                     scenes={scenes}
                     titre={titre}
@@ -1625,13 +1640,13 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 />
              </div>
           ) : (
-             <div className="py-8">
+             <div className="py-4 sm:py-8">
                 <SceneGallery
                     scenes={scenes}
                     ratioImage={genConfig.aspectRatio}
                     onRestart={handleRestart}
                     onRetry={handleRetryScene}
-                    onNextStep={() => setStep(AppStep.FINAL_BOOK)}
+                    onNextStep={() => changerEtapeDepuisNavigation(AppStep.FINAL_BOOK)}
                     isGenerating={generationEnCours}
                     onStop={handleArretDemande}
                     onEditImage={(id) => handleEditImageRequest(scenes.find(s => s.id === id)?.imageUrl || '', 'scene', id)}

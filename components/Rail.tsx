@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AppStep } from '../types';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import '../styles/rail.css';
@@ -58,6 +58,13 @@ const Rail: React.FC<RailProps> = ({
   etapes, courante, onEtape, titreProjet, sousTitre, onAccueil, sousActions, pied,
 }) => {
   const [replie, setReplie] = useState(() => lirePreference(CLE_REPLI) === 'oui');
+  const [mobileOuvert, setMobileOuvert] = useState(false);
+  const boutonEtapes = useRef<HTMLButtonElement>(null);
+  const navigationId = useId();
+  const fermerEtapes = () => {
+    setMobileOuvert(false);
+    boutonEtapes.current?.focus();
+  };
 
   const basculerRepli = useCallback(() => {
     setReplie(prec => {
@@ -103,10 +110,15 @@ const Rail: React.FC<RailProps> = ({
   }, [etapes, courante, onEtape, basculerRepli]);
 
   return (
-    /* Pas de style en ligne ici : il l'emporterait sur la requete de media qui
-       transforme la colonne en barre basse sous 900 pixels. Le position:sticky
-       declare dans rail.css suffit a ancrer le bouton de repli. */
-    <div className={`rail${replie ? ' rail--replie' : ''}`}>
+    <div
+      className={`rail${replie ? ' rail--replie' : ''}`}
+      onBlur={(event) => {
+        if (mobileOuvert && !event.currentTarget.contains(event.relatedTarget)) setMobileOuvert(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && mobileOuvert) fermerEtapes();
+      }}
+    >
       <button
         type="button"
         className="rail__replier"
@@ -136,7 +148,19 @@ const Rail: React.FC<RailProps> = ({
         <small>{sousTitre}</small>
       </button>
 
-      <nav className="rail__nav" aria-label="Etapes du projet">
+      <button
+        ref={boutonEtapes}
+        type="button"
+        className="rail__etapes-mobile"
+        aria-expanded={mobileOuvert}
+        aria-controls={navigationId}
+        onClick={() => setMobileOuvert(ouvert => !ouvert)}
+      >
+        <i className="fas fa-list-ol" aria-hidden="true"></i>
+        <span>{sousTitre}</span>
+        <i className={`fas ${mobileOuvert ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true"></i>
+      </button>
+      <nav id={navigationId} className="rail__nav" aria-label="Étapes du projet">
         {etapes.map((etape, i) => {
           const courant = etape.value === courante;
           const etat = !etape.accessible
@@ -147,7 +171,10 @@ const Rail: React.FC<RailProps> = ({
               <button
                 type="button"
                 className={`rail__etape${courant ? ' est-courante' : ''}${etape.faite && !courant ? ' est-faite' : ''}`}
-                onClick={() => etape.accessible && onEtape(etape.value)}
+                onClick={() => {
+                  if (mobileOuvert) fermerEtapes();
+                  onEtape(etape.value);
+                }}
                 disabled={!etape.accessible}
                 aria-current={courant ? 'step' : undefined}
                 aria-label={`${etape.label}, etape ${i + 1} sur ${etapes.length}${etat}${etape.compte ? `, ${etape.compte}` : ''}`}
