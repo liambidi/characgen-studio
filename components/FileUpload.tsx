@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { verifierFichierRecit, EXTENSIONS_RECIT } from '../services/fichiers';
 import { notifierErreur } from '../services/notifications';
 
@@ -20,6 +20,7 @@ interface FileUploadProps {
 
 const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progression }) => {
   const [isDragging, setIsDragging] = useState(false);
+  const champFichier = useRef<HTMLInputElement>(null);
   /**
    * Vrai pendant la lecture du fichier. La verification n'est plus instantanee
    * depuis qu'elle lit reellement les octets : sans cet indicateur, un double
@@ -93,6 +94,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
         `}
       >
         <input
+          ref={champFichier}
           type="file"
           id="file-upload"
           className="hidden"
@@ -132,13 +134,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
               : <>Glissez-déposez votre PDF ou fichier texte ici. <br/>Notre IA se chargera d'extraire le casting et les lieux.</>}
           </p>
           
-          <label
-            htmlFor="file-upload"
-            className="px-8 py-3.5 bg-white hover:bg-slate-200 text-dark font-bold rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg shadow-white/5 flex items-center gap-2 cursor-pointer"
+          <button
+            type="button"
+            disabled={occupe}
+            onClick={() => champFichier.current?.click()}
+            className="px-8 py-3.5 bg-white hover:bg-slate-200 text-dark font-bold rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg shadow-white/5 flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-dark"
           >
             <i className="fas fa-plus" aria-hidden="true"></i>
             Sélectionner un fichier
-          </label>
+          </button>
         </div>
       </div>
     </div>

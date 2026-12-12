@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import {
-    listerProjets,
-    chargerProjet,
-    enregistrerProjet as ecrireProjet,
-    supprimerProjet,
     creerIdProjet,
     type FicheProjet,
     type ProjetEnregistre,
@@ -33,6 +29,11 @@ import SceneReview from './components/SceneReview';
 import SceneGallery from './components/SceneGallery';
 import BookViewer from './components/BookViewer';
 import HelpModal from './components/HelpModal';
+import AccesGeminiModal from './components/AccesGeminiModal';
+import CompteModal, { type LienCompte } from './components/CompteModal';
+import { ouvrirAccesGemini } from './services/accesGemini';
+import { ErreurServiceCompte, type EtatCompte } from './services/compteService';
+import { projetsDuCompte, projetsLocaux } from './services/projetsCompte';
 import OnboardingTour from './components/OnboardingTour';
 import AnalysisConfigModal from './components/AnalysisConfigModal';
 import ChatAssistant from './components/ChatAssistant';
@@ -80,7 +81,10 @@ const messageDe = (e: unknown): string =>
     e instanceof Error ? e.message : typeof e === 'string' ? e : 'Erreur inconnue';
 
 /** Ce qu'une sauvegarde enregistre, sans la date, ajoutée au moment de l'écriture. */
-type ProjetASauvegarder = Parameters<typeof ecrireProjet>[1];
+type ProjetASauvegarder = Parameters<typeof projetsLocaux.enregistrerProjet>[1];
+
+const reprendreElements = <T extends { status: string }>(elements: T[]): T[] =>
+  elements.map((element) => element.status === 'generating' ? { ...element, status: 'pending' } : element);
 
 /**
  * Nombre d'images générées de front.
@@ -129,23 +133,31 @@ const DELAI_SAUVEGARDE_MS = 1_500;
 /** Le même, pendant une génération : l'état change à chaque image terminée. */
 const DELAI_SAUVEGARDE_GENERATION_MS = 8_000;
 
-const App: React.FC = () => {
+type Props = {
+  etatCompte: EtatCompte;
+  lienCompte: LienCompte | null;
+  onConsommerLien: () => void;
+  onChangerCompte: (etat: EtatCompte) => void;
+};
+
+const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChangerCompte }) => {
   const [step, setStep] = useState<AppStep>(AppStep.UPLOAD);
+  const compteId = etatCompte.compte?.id;
+  const fournisseurIA = etatCompte.openai ? 'OpenAI' : 'Gemini';
+  const espaceCompte = useMemo(() => compteId ? projetsDuCompte(compteId) : null, [compteId]);
+  const { listerProjets, chargerProjet, enregistrerProjet: ecrireProjet, supprimerProjet } = espaceCompte ?? projetsLocaux;
+  const [compteOuvert, setCompteOuvert] = useState(!!lienCompte);
 
   /* Quel ecran est a l'affiche, et quel recit est ouvert. */
   const [ecran, setEcran] = useState<'accueil' | 'travail'>('accueil');
   const [projetId, setProjetId] = useState<string>(creerIdProjet);
   const [fiches, setFiches] = useState<FicheProjet[]>([]);
-
-  // L'enregistrement automatique lit l'identifiant ici plutot que de le
-  // capturer : sa fonction est memorisee une fois pour toutes, et repartirait
-  // sinon sur le projet ouvert au premier rendu.
-  const projetIdRef = useRef(projetId);
-  useEffect(() => { projetIdRef.current = projetId; }, [projetId]);
+  const [erreurListe, setErreurListe] = useState("");
 
   const rafraichirFiches = useCallback(() => {
-    listerProjets().then(setFiches).catch(() => {});
-  }, []);
+    listerProjets().then((liste) => { setFiches(liste); setErreurListe(""); })
+      .catch(() => setErreurListe("Vos récits en ligne n’ont pas pu être chargés."));
+  }, [listerProjets]);
   const [titre, setTitre] = useState<string>("");
   const [fullText, setFullText] = useState<string>("");
   const [characters, setCharacters] = useState<Character[]>([]);
@@ -188,7 +200,8 @@ const App: React.FC = () => {
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showSaveMenu, setShowSaveMenu] = useState(false);
   const [espace, setEspace] = useState<EspaceDisque | null>(null);
-  const [sauvegardeAuto, setSauvegardeAuto] = useState<'inactive' | 'en-cours' | 'faite'>('inactive');
+  const [sauvegardeAuto, setSauvegardeAuto] = useState<'inactive' | 'en-cours' | 'faite' | 'echec'>('inactive');
+  const [erreurSauvegarde, setErreurSauvegarde] = useState("");
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuSauvegardeRef = useRef<HTMLDivElement>(null);
@@ -200,6 +213,7 @@ const App: React.FC = () => {
   const [generationEnCours, setGenerationEnCours] = useState(false);
   const arretDemandeRef = useRef(false);
   const controleurRef = useRef<AbortController | null>(null);
+  useEffect(() => () => controleurRef.current?.abort(), []);
   /**
    * Suivi du decoupage en scenes pendant qu'il arrive au fil de l'eau.
    *
@@ -243,71 +257,80 @@ const App: React.FC = () => {
     scenes.filter(s => s.status === 'completed').length;
 
   useEffect(() => {
-    listerProjets()
-      .then(liste => {
-        setFiches(liste);
-        if (liste.length > 0) {
-          setEcran('accueil');
-          // Le projet le plus recent devient la cible par defaut : sans cela,
-          // le premier enregistrement automatique ecrirait sous l'identifiant
-          // neuf tire au demarrage et creerait un doublon vide.
-          setProjetId(liste[0].id);
-        }
-      })
-      .catch(() => {});
-    mesurerEspace().then(setEspace).catch(() => setEspace(null));
-  }, []);
+    rafraichirFiches();
+    if (!espaceCompte) mesurerEspace().then(setEspace).catch(() => setEspace(null));
+  }, [espaceCompte, rafraichirFiches]);
 
   // --- Sauvegarde automatique -------------------------------------------------
   // Le travail était perdu au moindre rechargement : plus rien n'était enregistré
   // pendant les quinze minutes que dure une génération complète.
 
-  const projetVide = step === AppStep.UPLOAD && characters.length === 0 && scenes.length === 0;
+  const projetVide = step === AppStep.UPLOAD && !fullText && characters.length === 0 && environments.length === 0 && scenes.length === 0;
 
   // Photographie du projet, tenue à jour après chaque rendu. L'écriture s'en sert
   // au lieu de capturer les variables : elle repart ainsi toujours de l'état le
   // plus récent, même si elle a été mise en attente.
-  const projetRef = useRef<ProjetASauvegarder | null>(null);
+  const projetASauvegarder = useMemo<ProjetASauvegarder>(
+    () => ({ titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution }),
+    [titre, characters, environments, scenes, stylePrompt, fullText, step, resolution],
+  );
+  const projetRef = useRef({ id: projetId, donnees: projetASauvegarder });
   useEffect(() => {
-    projetRef.current = { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution };
-  });
+    projetRef.current = { id: projetId, donnees: projetASauvegarder };
+  }, [projetId, projetASauvegarder]);
 
   // Verrou d'écriture. Une sauvegarde recopie TOUT le projet, images comprises,
   // ce qui représente plusieurs dizaines de mégaoctets en fin de parcours. Sans
   // ce verrou, une génération qui enchaîne les images empilait autant d'écritures
   // concurrentes dans IndexedDB, chacune plus lourde que la précédente.
-  const ecritureEnCoursRef = useRef(false);
+  //
+  // Le verrou garde la promesse de l'écriture en cours, et pas un simple
+  // booléen : qui doit savoir que le projet est vraiment écrit, comme le retour
+  // à l'accueil, peut ainsi l'attendre, y compris quand une autre écriture
+  // tournait déjà au moment de sa demande.
+  const ecritureEnCoursRef = useRef<Promise<boolean> | null>(null);
   const ecritureADemanderRef = useRef(false);
+  const dernierInstantane = useRef<typeof projetRef.current | null>(null);
 
-  const enregistrerProjet = useCallback(async () => {
+  /** Écrit le projet ouvert. Répond true une fois l'état le plus récent écrit, false en cas d'échec. */
+  const enregistrerProjet = useCallback((): Promise<boolean> => {
     if (ecritureEnCoursRef.current) {
-      // Une écriture tourne déjà : elle reprendra la photographie à jour en sortant.
+      // Une écriture tourne déjà : elle reprendra la photographie à jour en
+      // sortant, et sa promesse ne se résout qu'après ce dernier passage.
       ecritureADemanderRef.current = true;
-      return;
+      return ecritureEnCoursRef.current;
     }
+    if (projetRef.current === dernierInstantane.current) return Promise.resolve(true);
 
-    ecritureEnCoursRef.current = true;
-    try {
-      do {
-        ecritureADemanderRef.current = false;
-        const instantane = projetRef.current;
-        if (!instantane) break;
-        await ecrireProjet(projetIdRef.current, instantane);
-      } while (ecritureADemanderRef.current);
+    const boucle = (async () => {
+      try {
+        do {
+          ecritureADemanderRef.current = false;
+          const instantane = projetRef.current;
+          if (instantane === dernierInstantane.current) break;
+          await ecrireProjet(instantane.id, instantane.donnees);
+          dernierInstantane.current = instantane;
+        } while (ecritureADemanderRef.current);
 
-      setSauvegardeAuto('faite');
-      rafraichirFiches();
-      mesurerEspace().then(setEspace).catch(() => {});
-    } catch (e) {
-      setSauvegardeAuto('inactive');
-      console.error("Sauvegarde automatique impossible", e);
-    } finally {
-      ecritureEnCoursRef.current = false;
-    }
-  }, [rafraichirFiches]);
+        setSauvegardeAuto('faite');
+        setErreurSauvegarde("");
+        rafraichirFiches();
+        if (!espaceCompte) mesurerEspace().then(setEspace).catch(() => {});
+        return true;
+      } catch (e) {
+        setSauvegardeAuto('echec');
+        setErreurSauvegarde(e instanceof Error && !(e instanceof TypeError) ? e.message : "La sauvegarde a échoué. Vérifiez votre connexion.");
+        return false;
+      } finally {
+        ecritureEnCoursRef.current = null;
+      }
+    })();
+    ecritureEnCoursRef.current = boucle;
+    return boucle;
+  }, [ecrireProjet, espaceCompte, rafraichirFiches]);
 
   useEffect(() => {
-    if (projetVide) return;
+    if (projetVide || projetRef.current === dernierInstantane.current) return;
 
     setSauvegardeAuto('en-cours');
     // Pendant une génération, l'état change à chaque image terminée. On espace
@@ -317,15 +340,15 @@ const App: React.FC = () => {
     const minuterie = setTimeout(() => { void enregistrerProjet(); }, delai);
 
     return () => clearTimeout(minuterie);
-  }, [titre, characters, environments, scenes, stylePrompt, fullText, step, resolution, projetVide, generationEnCours, enregistrerProjet]);
+  }, [projetASauvegarder, projetVide, generationEnCours, enregistrerProjet]);
 
   // Filet de sécurité : prévenir avant de fermer pendant une génération.
   useEffect(() => {
-    if (!generationEnCours) return;
+    if (!generationEnCours && (projetVide || !espaceCompte || !['en-cours', 'echec'].includes(sauvegardeAuto))) return;
     const avantFermeture = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avantFermeture);
     return () => window.removeEventListener('beforeunload', avantFermeture);
-  }, [generationEnCours]);
+  }, [generationEnCours, espaceCompte, projetVide, sauvegardeAuto]);
 
   // Fermeture du menu de sauvegarde à la touche Échap et au clic extérieur.
   useEffect(() => {
@@ -343,13 +366,9 @@ const App: React.FC = () => {
 
   const handleSaveLocal = async () => {
     if (projetVide) { notifier("Il n'y a rien à sauvegarder pour l'instant.", 'info'); return; }
-    try {
-        await ecrireProjet(projetId, { titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution });
-        rafraichirFiches();
-        notifier("Projet sauvegardé dans ce navigateur.");
+    if (await enregistrerProjet()) {
+        notifier(espaceCompte ? "Projet sauvegardé dans votre compte." : "Projet sauvegardé dans ce navigateur.");
         setShowSaveMenu(false);
-    } catch (e) {
-        notifierErreur("Sauvegarde impossible.", e);
     }
   };
 
@@ -395,12 +414,12 @@ const App: React.FC = () => {
 
       setLoading(true);
       try {
+          if (ecran === 'travail' && !projetVide && !await enregistrerProjet()) return;
           const data = await importProjectFromJSON(file);
           // Un fichier importe devient un recit a part entiere, avec son
           // identifiant : il ne remplace plus celui qui etait ouvert.
           const id = creerIdProjet();
           setProjetId(id);
-          projetIdRef.current = id;
           appliquerProjet(data);
           setEcran('travail');
           notifier("Projet importé.");
@@ -421,14 +440,19 @@ const App: React.FC = () => {
    */
   const appliquerProjet = (data: ProjetEnregistre) => {
       setTitre(data.titre || "");
-      setCharacters(data.characters || []);
-      setScenes(data.scenes || []);
-      setEnvironments(data.environments || []);
+      setCharacters(reprendreElements(data.characters || []));
+      setScenes(reprendreElements(data.scenes || []));
+      setEnvironments(reprendreElements(data.environments || []));
       setStylePrompt(data.stylePrompt || "");
       setFullText(data.fullText || "");
       // Sans cette ligne, un projet rouvert repartait en 1K sans le signaler.
       if (data.resolution) setResolution(data.resolution);
-      setStep(data.currentStep ?? AppStep.REVIEW_CHARS);
+      switch (data.currentStep) {
+          case AppStep.ANALYZING: setStep(AppStep.UPLOAD); break;
+          case AppStep.EXTRACTING_SCENES: setStep(data.scenes?.length ? AppStep.SCENE_REVIEW : AppStep.GENERATION_HUB); break;
+          case AppStep.GENERATING_SCENES: setStep(AppStep.SCENE_GALLERY); break;
+          default: setStep(data.currentStep ?? AppStep.REVIEW_CHARS);
+      }
   };
 
   /**
@@ -447,7 +471,6 @@ const App: React.FC = () => {
 
       const id = creerIdProjet();
       setProjetId(id);
-      projetIdRef.current = id;
       setError(null);
       setEcran('travail');
       setLoading(true);
@@ -499,9 +522,6 @@ const App: React.FC = () => {
       arreterDemonstration();
       const id = creerIdProjet();
       setProjetId(id);
-      // L'enregistrement automatique lit la reference, pas l'etat : sans cette
-      // ligne, la premiere ecriture du recit neuf irait ecraser le precedent.
-      projetIdRef.current = id;
       setTitre("");
       setFullText("");
       setCharacters([]);
@@ -511,6 +531,37 @@ const App: React.FC = () => {
       setError(null);
       setStep(AppStep.UPLOAD);
       setEcran('travail');
+  };
+
+  /**
+   * Revient a la liste des recits en enregistrant d'abord celui qui est ouvert.
+   *
+   * Le logo, le titre du projet et l'entree « Tous mes recits » passent tous
+   * par ici. Avant, ils changeaient d'ecran sans rien ecrire et comptaient sur
+   * la sauvegarde automatique, qui attend 1,5 s d'inactivite (8 s pendant une
+   * generation). Ouvrir un autre recit dans ce delai annulait l'ecriture en
+   * attente, et les dernieres modifications etaient perdues.
+   *
+   * Une generation en cours n'est pas arretee : elle continue en fond et
+   * s'enregistre au fil des images. Une demonstration, elle, s'arrete, et ce
+   * qu'elle a deja pose est garde comme un recit.
+   */
+  const revenirAccueil = async () => {
+      if (demonstrationEnCours) arreterDemonstration();
+
+      if (!projetVide) {
+          const enregistre = await enregistrerProjet();
+          if (!enregistre) {
+              // On reste sur le recit : partir montrerait une fiche perimee
+              // et laisserait croire que le travail est a l'abri.
+              notifier("Enregistrement impossible, le récit reste ouvert pour ne rien perdre.", 'erreur');
+              return;
+          }
+          notifier("Projet enregistré.");
+      }
+
+      rafraichirFiches();
+      setEcran('accueil');
   };
 
   const ouvrirProjet = async (id: string) => {
@@ -525,7 +576,6 @@ const App: React.FC = () => {
           arreterGeneration();
           appliquerProjet(data);
           setProjetId(id);
-          projetIdRef.current = id;
           setEcran('travail');
       } catch (e) {
           notifierErreur("Ouverture impossible.", e);
@@ -568,8 +618,24 @@ const App: React.FC = () => {
           { libelleConfirmer: "Nouveau récit" }
       );
       if (!confirme) return;
+      if (!projetVide && !await enregistrerProjet()) return;
       nouveauProjet();
       notifier("Nouveau récit.", 'info');
+  };
+
+  const quitterSansSauvegarder = async () => {
+    const confirme = await confirmer(
+      "Quitter ce récit ?",
+      "Les modifications qui n’ont pas été sauvegardées seront perdues. Vous pouvez d’abord les exporter.",
+      { libelleConfirmer: "Quitter le récit", dangereux: true }
+    );
+    if (!confirme) return;
+    await ecritureEnCoursRef.current;
+    nouveauProjet();
+    setSauvegardeAuto('inactive');
+    setErreurSauvegarde("");
+    setEcran('accueil');
+    rafraichirFiches();
   };
 
   // --- Import du récit --------------------------------------------------------
@@ -1246,6 +1312,28 @@ const App: React.FC = () => {
       extraitTexte: fullText.slice(0, 4000),
   };
 
+  const fermerCompte = () => {
+    setCompteOuvert(false);
+    onConsommerLien();
+  };
+  const copierProjets = async () => {
+    if (!espaceCompte) return "";
+    let copies = 0;
+    let echecs = 0;
+    for (const { id } of await projetsLocaux.listerProjets()) {
+      try {
+        const projet = await projetsLocaux.chargerProjet(id);
+        if (projet && await espaceCompte.copierProjetLocal(id, projet)) copies++;
+      } catch (e) {
+        if (e instanceof ErreurServiceCompte && e.status === 401) throw e;
+        echecs++;
+      }
+    }
+    rafraichirFiches();
+    return echecs ? `${copies} récit(s) copié(s), ${echecs} transfert(s) en échec. Les originaux sont sur cet appareil.`
+      : copies ? `${copies} récit(s) copié(s) dans votre compte.` : "Aucun nouveau récit local à copier.";
+  };
+
   return (
     <div className="coquille bg-dark font-sans text-slate-200">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
@@ -1259,7 +1347,7 @@ const App: React.FC = () => {
           onEtape={setStep}
           titreProjet={titre}
           sousTitre={`Étape ${indexEtape + 1} sur ${navItems.length} · ${etapeCourante}`}
-          onAccueil={() => { rafraichirFiches(); setEcran('accueil'); }}
+          onAccueil={() => { void revenirAccueil(); }}
           pied={
             <>
               {generationEnCours && (
@@ -1292,20 +1380,27 @@ const App: React.FC = () => {
                      <div role="menu" className="absolute bottom-full left-0 mb-2 w-[min(17rem,calc(100vw-2rem))] bg-surface border border-white/10 rounded-xl shadow-2xl overflow-hidden z-[60] animate-fade-in">
                          <div className="p-3 border-b border-white/5 bg-white/5">
                              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Projet</p>
-                             {sauvegardeAuto !== 'inactive' && (
+                             {sauvegardeAuto === 'echec' ? (
+                                <p className="text-xs text-red-300 mt-1" role="status">{erreurSauvegarde}</p>
+                             ) : sauvegardeAuto !== 'inactive' && (
                                 <p className="text-[11px] text-emerald-400 mt-1">
                                     <i className="fas fa-circle-check mr-1" aria-hidden="true"></i>
-                                    {sauvegardeAuto === 'faite' ? 'Enregistré automatiquement' : 'Enregistrement...'}
+                                    {sauvegardeAuto === 'faite' ? (espaceCompte ? 'Enregistré dans votre compte' : 'Enregistré automatiquement') : 'Enregistrement…'}
                                 </p>
                              )}
                          </div>
                          <button role="menuitem" onClick={handleSaveLocal} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
                              <i className="fas fa-hdd w-5" aria-hidden="true"></i> Enregistrer maintenant
                          </button>
+                         {etatCompte.compte && (
+                            <button role="menuitem" onClick={() => { setShowSaveMenu(false); setCompteOuvert(true); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white">
+                                <i className="fas fa-user w-5" aria-hidden="true"></i> Mon compte
+                            </button>
+                         )}
                          {/* « Restaurer la sauvegarde » a disparu d'ici : il n'y a plus
                              une sauvegarde unique a restaurer mais une liste de recits,
                              et elle a sa propre page. */}
-                         <button role="menuitem" onClick={() => { setShowSaveMenu(false); rafraichirFiches(); setEcran('accueil'); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
+                         <button role="menuitem" onClick={() => { setShowSaveMenu(false); void revenirAccueil(); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
                              <i className="fas fa-layer-group w-5" aria-hidden="true"></i> Tous mes récits
                          </button>
                          <button role="menuitem" onClick={handleExportJSON} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
@@ -1341,6 +1436,15 @@ const App: React.FC = () => {
               </div>
 
               <button
+                type="button"
+                onClick={() => ouvrirAccesGemini()}
+                className="w-[38px] h-[38px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition"
+                aria-label={`Configurer l’accès ${fournisseurIA}`}
+                title={`Accès ${fournisseurIA}`}
+              >
+                <i className="fas fa-key" aria-hidden="true"></i>
+              </button>
+              <button
                 onClick={() => setShowHelpModal(true)}
                 className="w-[38px] h-[38px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition"
                 aria-label="Ouvrir l'aide"
@@ -1363,6 +1467,13 @@ const App: React.FC = () => {
           onImporter={handleImportClick}
           onDemonstration={() => { void lancerDemonstration(); }}
           onAide={() => setShowHelpModal(true)}
+          onAccesGemini={() => ouvrirAccesGemini()}
+          fournisseurIA={fournisseurIA}
+          enLigne={!!espaceCompte}
+          changementCompteBloque={loading || generationEnCours || demonstrationEnCours}
+          onCompte={() => setCompteOuvert(true)}
+          erreurListe={erreurListe}
+          onRecharger={rafraichirFiches}
           onSupprimer={effacerProjet}
           libelleEtape={(valeur) => navItems.find(item => item.value === valeur)?.label ?? 'Analyse'}
           rangEtape={(valeur) => { const i = navItems.findIndex(item => item.value === valeur); return i >= 0 ? i + 1 : 1; }}
@@ -1370,6 +1481,22 @@ const App: React.FC = () => {
         />
       ) : (
       <main id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
+          <nav className="actions-projet-mobile" aria-label="Actions du récit">
+            <button type="button" onClick={() => { void revenirAccueil(); }}>
+              <i className="fas fa-arrow-left mr-1" aria-hidden="true"></i> Tous mes récits
+            </button>
+            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>Exporter</button>}
+            {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>Mon compte</button>}
+          </nav>
+          {sauvegardeAuto === 'echec' && (
+            <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/15 p-3 text-sm text-red-200" role="status">
+              <p>{erreurSauvegarde}</p>
+              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void enregistrerProjet(); }}>Réessayer</button>
+              {espaceCompte && <button type="button" className="mr-3 min-h-11 underline" onClick={() => setCompteOuvert(true)}>Renouveler la connexion</button>}
+              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void handleExportJSON(); }}>Exporter le projet</button>
+              <button type="button" className="min-h-11 underline" onClick={() => { void quitterSansSauvegarder(); }}>Quitter le récit</button>
+            </div>
+          )}
           {error && (
             <div role="alert" className="bg-red-500/15 border border-red-500/30 text-red-200 p-4 rounded-xl mt-4 flex items-start gap-3">
                 <i className="fas fa-circle-exclamation mt-0.5" aria-hidden="true"></i>
@@ -1388,8 +1515,14 @@ const App: React.FC = () => {
           )}
 
           {step === AppStep.UPLOAD || step === AppStep.ANALYZING ? (
-            <div className="flex-1 flex items-center justify-center py-12">
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
                 <FileUpload onFileSelect={handleFileSelect} isLoading={step === AppStep.ANALYZING} progression={progression} />
+                {step === AppStep.UPLOAD && fullText && (
+                  <button type="button" className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
+                    onClick={() => { void handleStartAnalysis(null); }}>
+                    Relancer l’analyse du récit enregistré
+                  </button>
+                )}
             </div>
           ) : step === AppStep.REVIEW_CHARS ? (
             <div className="py-8">
@@ -1512,9 +1645,34 @@ const App: React.FC = () => {
 
       <ChatAssistant contexte={contexteAssistant} />
       <CentreNotifications />
+      <AccesGeminiModal
+        etat={etatCompte}
+        onChangerCompte={onChangerCompte}
+        onOuvrirCompte={ecran === 'accueil' && !loading && !generationEnCours ? () => setCompteOuvert(true) : undefined}
+      />
+      {(compteOuvert || lienCompte) && (
+        <CompteModal key={lienCompte?.action ?? 'compte'} etat={etatCompte} lien={lienCompte} depuisAccueil={ecran === 'accueil'}
+          onFermer={fermerCompte}
+          onCopier={copierProjets}
+          avantDeconnexion={async () => {
+            if (!projetVide && !await enregistrerProjet()) {
+              throw new Error("Un récit attend sa sauvegarde. Rouvrez-le pour réessayer ou exporter vos modifications.");
+            }
+          }}
+          onChangerCompte={(nouveau) => {
+            onChangerCompte(nouveau);
+            if (nouveau.compte && nouveau.compte.id === compteId) {
+              if (!projetVide && sauvegardeAuto === 'echec') void enregistrerProjet();
+              else rafraichirFiches();
+            }
+          }}
+        />
+      )}
       {showHelpModal && <HelpModal onClose={() => setShowHelpModal(false)} />}
       {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} onConfirm={handleStartSceneExtraction} onCancel={() => setShowSceneAnalysisConfig(false)} />}
-      {editingImage && <ImageEditorModal imageUrl={editingImage.url} onClose={() => setEditingImage(null)} onSave={handleSaveEditedImage} />}
+      {editingImage && <ImageEditorModal imageUrl={editingImage.url}
+        config={{ ...genConfig, aspectRatio: editingImage.type === 'char' ? RATIO_PLANCHE : RATIO_ILLUSTRATION }}
+        onClose={() => setEditingImage(null)} onSave={handleSaveEditedImage} />}
       {/* Pendant la demonstration, le visiteur doit pouvoir reprendre la main a
           tout moment. Sans ces deux boutons, il regarde defiler des ecrans sans
           savoir si l'application lui repond encore, ce qui est exactement la

@@ -40,6 +40,11 @@ export const MODELES = {
   imageEdition: ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"],
 } as const;
 
+const MODELES_TEXTE_GRATUITS = ["gemini-3.1-flash-lite"] as const;
+
+export const modelesGemini = (role: keyof typeof MODELES, modeGratuit: boolean): readonly string[] =>
+  modeGratuit && (role === "texteExpert" || role === "texteRapide") ? MODELES_TEXTE_GRATUITS : MODELES[role];
+
 /** Un modele retire du catalogue par Google, seul cas qui justifie d'essayer le suivant. */
 export const estModeleIntrouvable = (e: any): boolean => {
   const msg = String(e?.message || e || "");
@@ -348,6 +353,66 @@ export const lireJson = (text: string, contexte: string): any => {
 };
 
 // ---------------------------------------------------------------------------
+// Consignes de redaction des fiches, variante B (choisie le 2026-12-10)
+// ---------------------------------------------------------------------------
+//
+// Deux niveaux par fiche. Le texte long est exhaustif, sans limite de
+// longueur : c'est lui qui part vers le generateur d'image, comme dans le banc
+// d'essai qui a fait choisir B. `promptImage` en est le resume court, qui ne
+// sert qu'en secours, quand le texte long depasse ce que la fonction d'image
+// accepte (LIMITES.prompt) : un resume vaut mieux qu'une phrase coupee net.
+//
+// Aucun exemple concret dans ces consignes : celui qui illustrait la
+// traduction des odeurs a ete recopie tel quel dans une fiche pendant l'essai.
+
+/** Ce qui vaut pour toutes les fiches, personnages, decors et scenes. */
+export const CONSIGNES_FICHES = `
+      FIDELITE. Chaque detail concret du texte doit se retrouver dans la fiche :
+      matieres, couleurs, objets, vetements, meteo, heure, gestes, postures,
+      inscriptions lisibles, dates. Ne laisse tomber aucun de ces elements.
+
+      CE QUI NE SE VOIT PAS. Le recit contient des odeurs, des sons, des paroles,
+      des pensees, des comparaisons. Ne les recopie pas : traduis chacun en un
+      indice que l'illustrateur peut dessiner, une trace sur une matiere, une
+      expression, un geste, une posture. N'en laisse tomber aucun.
+
+      CE QUE LE TEXTE NE DIT PAS. Quand le texte ne dit rien d'un trait (couleur
+      des cheveux, forme d'un batiment, matiere d'un vetement), ecris « non précisé »
+      pour ce trait. N'invente pas pour combler le vide : c'est l'image de
+      reference, planche du personnage ou image du decor, qui fixera ce trait, et
+      la meme pour toutes les scenes. Une deduction directe du texte reste
+      permise : un marin dans la tempete porte un vetement de pluie.`;
+
+/** Champs longs et courts d'une fiche personnage. */
+export const CONSIGNE_PERSONNAGE = `
+      - physicalDescription : exhaustive, sans limite de longueur, dans cet ordre :
+        âge apparent, morphologie et posture habituelle, visage, cheveux, yeux, peau,
+        vêtements (matières, couleurs, usure), accessoires, signes distinctifs.
+      - promptImage : la même apparence résumée pour un générateur d'image,
+        300 caractères maximum, les traits les plus reconnaissables d'abord,
+        sans les traits « non précisé ».`;
+
+/** Champs longs et courts d'une fiche decor. */
+export const CONSIGNE_DECOR = `
+      - description : exhaustive, sans limite de longueur, dans cet ordre :
+        structure du lieu, matières, mobilier et objets, couleurs, traces du temps.
+      - mood : lumière, météo et atmosphère.
+      - promptImage : le décor résumé pour un générateur d'image, 300 caractères
+        maximum, l'essentiel d'abord, sans les traits « non précisé ».`;
+
+/** Champs longs et courts d'une fiche scene. */
+export const CONSIGNE_SCENE = `
+      - environmentDetail : le décor de CETTE scène, SANS les personnages,
+        exhaustif, sans limite de longueur : lieu, météo et heure, lumière,
+        matières et objets visibles.
+      - description : l'action à illustrer, exhaustive, sans limite de longueur :
+        action principale ; gestes, postures et regards de chaque personnage ;
+        objets tenus ou montrés ; émotion lisible sur les visages ; cadrage
+        suggéré ; lumière et météo.
+      - promptImage : l'image à générer, 350 caractères maximum, l'essentiel
+        d'abord : qui, quoi, où, cadrage, lumière.`;
+
+// ---------------------------------------------------------------------------
 // Schemas de reponse
 // ---------------------------------------------------------------------------
 
@@ -362,6 +427,7 @@ export const construireSchemas = (Type: any) => {
   // donc lui-meme, sans dire quoi. Il classe maintenant, et l'interface filtre.
   const IMPORTANCE = { type: Type.STRING, enum: ["principal", "secondaire", "figurant"] };
 
+  // `promptImage` : le second niveau de la variante B, voir CONSIGNES_FICHES.
   const SCHEMA_PERSONNAGE = {
     type: Type.OBJECT,
     properties: {
@@ -371,8 +437,9 @@ export const construireSchemas = (Type: any) => {
       shortDescription: { type: Type.STRING },
       personality: { type: Type.STRING },
       physicalDescription: { type: Type.STRING },
+      promptImage: { type: Type.STRING },
     },
-    required: ["name", "role", "shortDescription", "personality", "physicalDescription"],
+    required: ["name", "role", "shortDescription", "personality", "physicalDescription", "promptImage"],
   };
 
   const SCHEMA_ENVIRONNEMENT = {
@@ -383,8 +450,9 @@ export const construireSchemas = (Type: any) => {
       importance: IMPORTANCE,
       description: { type: Type.STRING },
       mood: { type: Type.STRING },
+      promptImage: { type: Type.STRING },
     },
-    required: ["name", "type", "description", "mood"],
+    required: ["name", "type", "description", "mood", "promptImage"],
   };
 
   const SCHEMA_SCENE = {
@@ -394,6 +462,7 @@ export const construireSchemas = (Type: any) => {
       location: { type: Type.STRING },
       environmentDetail: { type: Type.STRING },
       description: { type: Type.STRING },
+      promptImage: { type: Type.STRING },
       originalTextExcerpt: { type: Type.STRING },
       charactersPresent: { type: Type.ARRAY, items: { type: Type.STRING } },
     },
@@ -663,7 +732,7 @@ const fusionnerFiches = (a: any, b: any): any => {
     return sx.length >= sy.length ? sx : sy;
   };
   const fusion: any = { ...a };
-  for (const champ of ["role", "shortDescription", "personality", "physicalDescription", "description", "mood"]) {
+  for (const champ of ["role", "shortDescription", "personality", "physicalDescription", "description", "mood", "promptImage"]) {
     if (champ in a || champ in b) fusion[champ] = leplusLong(a[champ], b[champ]);
   }
   fusion.importance = importanceLaPlusForte(a.importance, b.importance);
@@ -737,13 +806,11 @@ export const analyserRecit = async (
       - importance "figurant" : il est mentionne, present, mais n'agit pas
 
       PERSONNAGES : Nom tel qu'il apparait dans le texte, Role, Personnalite,
-      et une description physique EXTREMEMENT PRECISE, exploitable telle quelle
-      par un illustrateur : age apparent, morphologie, cheveux, yeux, peau,
-      vetements, signes distinctifs.
+      shortDescription en une ligne, et :
+${CONSIGNE_PERSONNAGE}
 
-      ENVIRONNEMENTS : Nom, description visuelle, type
-      ('indoor' | 'outdoor' | 'space' | 'abstract'), et mood, c'est-a-dire
-      lumiere et atmosphere.
+      ENVIRONNEMENTS : Nom, type ('indoor' | 'outdoor' | 'space' | 'abstract'), et :
+${CONSIGNE_DECOR}
 
       STYLE ARTISTIQUE que ce passage appelle. Il sera reinjecte MOT POUR MOT en
       tete de chaque generation d'image : une phrase vague produit un livre qui
@@ -752,8 +819,7 @@ export const analyserRecit = async (
       medium (ex : gouache illustration, 3D render, ink and watercolour) ;
       traitement du trait ; palette dominante, avec des couleurs nommees ;
       traitement de la lumiere ; niveau de detail.
-
-      N'invente rien qui ne soit pas dans ce passage.
+${CONSIGNES_FICHES}
 
       PASSAGE :
       "${tranches[index]}"
@@ -1253,17 +1319,18 @@ export const decouperEnScenes = async (
           `Titre provisoire donne par le sequencier : "${repere.title || `Scene ${index + 1}`}".\n\n` +
           `Extrais de ce passage :\n` +
           `- title : un titre court et evocateur\n` +
-          `- location : le nom du lieu\n` +
-          `- environmentDetail : la description visuelle du decor, SANS les personnages\n` +
-          `- description : l'action a illustrer, exploitable telle quelle par un illustrateur ` +
-          `(qui fait quoi, cadrage, lumiere, emotion)\n` +
+          `- location : le nom du lieu` +
+          `${CONSIGNE_SCENE}\n` +
           `- charactersPresent : les personnages presents. Personnages connus, a reutiliser ` +
-          `tels quels quand c'est la meme personne : ${persos.join(", ") || "aucun"}\n\n` +
-          `N'invente rien qui ne soit pas dans le passage. Ne resume pas le recit entier, ` +
-          `ce passage seul est ta matiere.\n\n` +
+          `tels quels quand c'est la meme personne : ${persos.join(", ") || "aucun"}\n` +
+          `${CONSIGNES_FICHES}\n\n` +
+          `Ne resume pas le recit entier, ce passage seul est ta matiere.\n\n` +
           `PASSAGE ORIGINAL DE LA SCENE :\n"${passage}"`,
         config: {
-          maxOutputTokens: 4000,
+          // 4000 suffisait pour une description courte. Les champs sont
+          // desormais exhaustifs, sans limite : une reponse coupee avant la
+          // fin serait illisible et la scene partirait en « a reprendre ».
+          maxOutputTokens: 8192,
           responseMimeType: "application/json",
           responseSchema: SCHEMA_SCENE,
         },
@@ -1281,6 +1348,7 @@ export const decouperEnScenes = async (
         environmentId: decorCorrespondant(lieu),
         environmentDetail: meta.environmentDetail || "",
         description: meta.description || "Description non generee.",
+        promptImage: meta.promptImage || "",
         // Le passage original est conserve tel quel : c'est lui qui sera imprime
         // dans le livre, il ne doit jamais etre remplace par une reformulation.
         originalTextExcerpt: passage,
@@ -1382,14 +1450,18 @@ export const trouverPersonnagesManquants = async (
       "secondaire" ou "figurant".
       Attention aux doublons deguises : un personnage deja liste sous un surnom ou un titre ne doit pas etre repropose.
       ${indices ? `Indices donnes par l'utilisateur, a suivre en priorite : ${indices}` : ""}
-      Pour chacun, donne une description physique tres precise, exploitable par un illustrateur.
+      Pour chacun : nom, role, personnalite, shortDescription en une ligne, et :
+${CONSIGNE_PERSONNAGE}
+${CONSIGNES_FICHES}
+
       N'invente aucun personnage absent du texte. Si tu n'en trouves aucun, renvoie une liste vide.
 
       TEXTE :
       "${texte}"
     `,
     config: {
-      maxOutputTokens: 8192,
+      // Double de l'ancien plafond : les fiches sont exhaustives, sans limite.
+      maxOutputTokens: 16384,
       responseMimeType: "application/json",
       responseSchema: {
         type: outils.Type.OBJECT,
@@ -1426,13 +1498,18 @@ export const trouverDecorsManquants = async (
       fois peut tres bien meriter une illustration. Classe-les au lieu de les trier, avec
       importance "principal", "secondaire" ou "figurant".
       ${indices ? `Indices donnes par l'utilisateur, a suivre en priorite : ${indices}` : ""}
+      Pour chacun : nom, type ('indoor' | 'outdoor' | 'space' | 'abstract'), et :
+${CONSIGNE_DECOR}
+${CONSIGNES_FICHES}
+
       N'invente aucun lieu absent du texte. Si tu n'en trouves aucun, renvoie une liste vide.
 
       TEXTE :
       "${texte}"
     `,
     config: {
-      maxOutputTokens: 8192,
+      // Double de l'ancien plafond : les fiches sont exhaustives, sans limite.
+      maxOutputTokens: 16384,
       responseMimeType: "application/json",
       responseSchema: {
         type: outils.Type.OBJECT,
@@ -1474,14 +1551,18 @@ export const trouverScenesManquantes = async (
       Personnages connus, a utiliser dans charactersPresent : ${persos.join(", ") || "aucun"}.
       ${indices ? `Indices donnes par l'utilisateur, a suivre en priorite : ${indices}` : ""}
       Pour chaque scene, recopie dans originalTextExcerpt le passage exact du texte qui lui correspond,
-      mot pour mot, sans le resumer.
+      mot pour mot, sans le resumer. Donne aussi title, location, charactersPresent, et :
+${CONSIGNE_SCENE}
+${CONSIGNES_FICHES}
+
       N'invente aucune scene absente du texte. Si tu n'en trouves aucune, renvoie une liste vide.
 
       TEXTE :
       "${texte}"
     `,
     config: {
-      maxOutputTokens: 8192,
+      // Double de l'ancien plafond : les fiches sont exhaustives, sans limite.
+      maxOutputTokens: 16384,
       responseMimeType: "application/json",
       responseSchema: {
         type: outils.Type.OBJECT,
@@ -1515,11 +1596,10 @@ export const relirePersonnage = async (
   const response = await outils.generer("texteExpert", {
     contents:
       `Agis comme un expert litteraire. Relis le texte ci-dessous et concentre-toi sur le personnage "${nom}". ` +
-      `Extrais une description VISUELLE COMPLETE : age apparent, morphologie, visage, cheveux, yeux, peau, ` +
-      `vetements, accessoires, signes distinctifs. Ajoute son role dans l'histoire et sa psychologie. ` +
-      `Appuie-toi uniquement sur le texte, n'invente rien.\n\nTEXTE :\n"${texte}"`,
+      `Donne son role dans l'histoire, sa psychologie (personality), shortDescription en une ligne, et :\n` +
+      `${CONSIGNE_PERSONNAGE}\n${CONSIGNES_FICHES}\n\nTEXTE :\n"${texte}"`,
     config: {
-      maxOutputTokens: 4096,
+      maxOutputTokens: 8192,
       responseMimeType: "application/json",
       responseSchema: {
         type: outils.Type.OBJECT,
@@ -1528,6 +1608,7 @@ export const relirePersonnage = async (
           shortDescription: { type: outils.Type.STRING },
           personality: { type: outils.Type.STRING },
           physicalDescription: { type: outils.Type.STRING },
+          promptImage: { type: outils.Type.STRING },
         },
       },
     },
@@ -1541,23 +1622,31 @@ export const relirePersonnage = async (
 // ---------------------------------------------------------------------------
 
 /** Traduit les erreurs techniques de Google en phrases actionnables. */
-export const messageLisible = (e: any): { message: string; status: number } => {
-  const brut = String(e?.message || e || "Erreur inconnue");
+export const messageLisible = (e: any, apiKey = ""): { message: string; status: number; code?: string } => {
+  const origine = String(e?.message || e || "Erreur inconnue");
+  const brut = apiKey ? origine.replaceAll(apiKey, "[clé masquée]") : origine;
 
   if (e instanceof ErreurDeSaisie) {
     return { message: brut, status: 400 };
   }
-  if (/RESOURCE_EXHAUSTED|quota|rate limit|429/i.test(brut)) {
+  if (e?.status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit|\b429\b/i.test(brut)) {
     return {
       message:
         "Le quota Google est atteint. Attendez une minute, ou verifiez votre plafond sur la console Google AI Studio.",
       status: 429,
     };
   }
-  if (/API key|API_KEY_INVALID|PERMISSION_DENIED|401|403/i.test(brut)) {
+  if (/billing|paid tier|facturation/i.test(brut)) {
     return {
-      message: "La cle API Google est absente ou refusee. Verifiez la variable GEMINI_API_KEY sur Netlify.",
-      status: 500,
+      message: "Ce modèle Gemini nécessite un projet Google avec la facturation activée.",
+      status: 403,
+    };
+  }
+  if (e?.status === 401 || e?.status === 403 || /API key|API_KEY_INVALID|PERMISSION_DENIED|\b401\b|\b403\b/i.test(brut)) {
+    return {
+      message: "Google a refusé la clé Gemini ou l’accès au modèle. Vérifiez le projet associé dans Google AI Studio ou changez d’accès Gemini.",
+      status: 403,
+      code: "cle_refusee",
     };
   }
   if (/SAFETY|PROHIBITED|blocked|filtre de contenu/i.test(brut)) {

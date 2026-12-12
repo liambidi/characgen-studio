@@ -16,6 +16,7 @@
  */
 import { getStore } from "@netlify/blobs";
 import { AGE_MAX_ANALYSE_MS, MAGASIN_ANALYSES, PREFIXE_LIMITE } from "../shared/analyse.ts";
+import { ErreurCompte, exigerSession, ouvrirDonneesCompte, verifierOrigine } from "../shared/compte.ts";
 
 const IDENTIFIANT_VALIDE = /^[0-9a-f-]{16,64}$/i;
 
@@ -87,7 +88,7 @@ const json = (corps: unknown, status = 200) =>
 
 export default async (req: Request) => {
   const parametres = new URL(req.url).searchParams;
-  const identifiant = parametres.get("id") || "";
+  let identifiant = parametres.get("id") || "";
   const aFini = parametres.get("fin") === "1";
 
   if (!IDENTIFIANT_VALIDE.test(identifiant)) {
@@ -95,6 +96,12 @@ export default async (req: Request) => {
   }
 
   try {
+    if (req.headers.has("X-CharacGen-Compte")) {
+      if (aFini) verifierOrigine(req);
+      const comptes = ouvrirDonneesCompte(getStore, process.env.CHARACGEN_ACCOUNT_SECRET);
+      const compte = await exigerSession(req, comptes);
+      identifiant = `${compte.id}/${identifiant}`;
+    }
     const magasin = getStore(MAGASIN_ANALYSES);
 
     // Le navigateur a fini d'exploiter le resultat : on libere la place.
@@ -110,14 +117,18 @@ export default async (req: Request) => {
     // Volontairement non attendu, un sondage ne doit pas ralentir pour cela.
     void fairePeriodiquementLeMenage(magasin);
 
-    const etat = await magasin.get(identifiant, { type: "json" });
+    const etat = await magasin.get(identifiant, {
+      type: "json",
+      ...(req.headers.has("X-CharacGen-Compte") ? { consistency: "strong" } : {}),
+    });
 
     // Rien dans le tiroir : la fonction d'arriere-plan n'a pas encore eu le temps
     // d'ecrire sa premiere ligne. Ce n'est pas une erreur, le navigateur repasse.
-    if (!etat) return json({ etat: "attente" });
+    if (!etat || etat.etat === "image-en-attente") return json({ etat: "attente" });
 
     return json(etat);
   } catch (e: any) {
+    if (e instanceof ErreurCompte) return json({ etat: "erreur", message: e.message }, e.status);
     console.error("Lecture de l'etat d'analyse impossible :", e);
     return json(
       { etat: "erreur", message: "L'etat de l'analyse est illisible. Relancez l'import." },

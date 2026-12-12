@@ -111,16 +111,17 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
               className="text-2xl font-heading font-bold bg-dark/50 border border-primary/50 rounded-lg px-3 py-1.5 text-white focus:outline-none focus:ring-2 focus:ring-primary w-full max-w-md"
             />
           ) : (
-            <button
-              onClick={() => setEditionTitre(true)}
-              className="group text-left"
-              title="Modifier le titre du livre"
-            >
-              <h2 className="text-2xl font-heading font-bold text-white flex items-center gap-2">
-                <span className="truncate">{titreAffiche}</span>
-                <i className="fas fa-pen text-xs text-slate-400 group-hover:text-primary transition" aria-hidden="true"></i>
-              </h2>
-            </button>
+            <h2 className="text-2xl font-heading font-bold text-white">
+              <button
+                type="button"
+                onClick={() => setEditionTitre(true)}
+                className="group flex max-w-full items-center gap-2 text-left"
+                title="Modifier le titre du livre"
+              >
+                <span className="min-w-0 [overflow-wrap:anywhere]">{titreAffiche}</span>
+                <i className="fas fa-pen shrink-0 text-xs text-slate-400 group-hover:text-primary transition" aria-hidden="true"></i>
+              </button>
+            </h2>
           )}
           <p className="text-slate-400 text-sm mt-1">
             {completedScenes.length} planche{completedScenes.length > 1 ? 's' : ''} · livre au format{' '}
@@ -128,7 +129,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex flex-wrap items-center gap-2">
           <button onClick={onRestart} className="px-4 py-2.5 min-h-[44px] bg-transparent border border-white/10 hover:bg-white/5 text-slate-300 rounded-lg text-sm font-medium transition">
             Nouveau projet
           </button>
@@ -143,7 +144,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
               : <><i className="fas fa-file-pdf" aria-hidden="true"></i> Télécharger en PDF</>}
           </button>
 
-          <div className="relative">
+          <div className="lg:relative">
             <button
               onClick={() => setAutresSorties(o => !o)}
               aria-expanded={autresSorties}
@@ -154,7 +155,7 @@ const BookViewer: React.FC<BookViewerProps> = ({ scenes, titre, onTitreChange, o
             </button>
 
             {autresSorties && (
-              <div className="absolute right-0 top-full mt-2 z-40 w-64 bg-surface border border-white/10 rounded-xl shadow-2xl p-1.5 animate-fade-in">
+              <div className="absolute right-0 top-full mt-2 z-40 w-64 max-w-full lg:max-w-none bg-surface border border-white/10 rounded-xl shadow-2xl p-1.5 animate-fade-in">
                 <button
                   onClick={() => { setAutresSorties(false); handleDownloadEpub(); }}
                   disabled={exportEnCours}

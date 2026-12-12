@@ -26,6 +26,13 @@ export interface Character {
   shortDescription: string; // One liner
   personality: string; // New: Deeper psychological traits
   physicalDescription: string; // Detailed for AI
+  /**
+   * Résumé court de `physicalDescription`, 300 caractères au plus, rédigé par
+   * l'analyse (variante B, 2026-12-10). Il ne part vers le générateur d'image
+   * que si le texte long dépasse la limite de la fonction d'image : un résumé
+   * vaut mieux qu'une phrase coupée net. Absent des projets plus anciens.
+   */
+  promptImage?: string;
   customVisualPrompt?: string; // New: Manual override for image generation
   imageUrl?: string;
   status: 'pending' | 'generating' | 'completed' | 'error';
@@ -41,6 +48,8 @@ export interface Environment {
   type: 'indoor' | 'outdoor' | 'space' | 'abstract';
   description: string; // Detailed visual description
   mood: string; // Lighting, atmosphere
+  /** Résumé court de `description`, même rôle que pour un personnage. */
+  promptImage?: string;
   customVisualPrompt?: string;
   imageUrl?: string;
   status: 'pending' | 'generating' | 'completed' | 'error';
@@ -68,6 +77,8 @@ export interface Scene {
   environmentId?: string; // Link to a generated Environment
   environmentDetail: string; // Description visuelle du décor (sans persos)
   description: string; // Action qui se passe (Prompt pour l'image)
+  /** Résumé court de `description`, 350 caractères au plus, même rôle que pour un personnage. */
+  promptImage?: string;
   originalTextExcerpt: string; // Le texte original du livre/PDF correspondant à la scène
   /**
    * Le repérage de cette scène n'était pas franc : citation introuvable dans le
@@ -80,14 +91,14 @@ export interface Scene {
   reperageIncertain?: boolean;
   charactersPresent: string[]; // List of character names present in scene
   /**
-   * Envoyer l'image du décor comme référence, au lieu de sa seule description.
+   * Imposer exactement le lieu du décor généré : architecture, palette, matières.
    *
-   * L'image partait systématiquement, avec la consigne de ne pas en copier la
-   * composition. Dans un modèle image vers image, une image pèse plus qu'une
-   * phrase qui dit de ne pas la suivre : le plan se retrouvait cadré comme le
-   * décor, quelle que soit l'action. Le décor est donc devenu un repère écrit,
-   * et cette case rétablit le comportement d'avant quand on veut vraiment
-   * retrouver la même pièce.
+   * Historique. L'image du décor partait toujours, et le plan se retrouvait
+   * cadré comme le décor ; elle avait donc été réservée aux scènes verrouillées.
+   * Depuis le 2026-12-10, elle repart par défaut, pour ses matières, couleurs et
+   * formes seulement : les fiches écrivent « non précisé » au lieu d'inventer,
+   * et c'est cette image qui fixe le trait pour toutes les scènes. La case garde
+   * son sens fort : « exactement ce lieu ».
    */
   verrouillerDecor?: boolean;
   customVisualPrompt?: string; // New: Manual override for image generation

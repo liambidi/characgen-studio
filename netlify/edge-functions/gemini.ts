@@ -1,5 +1,5 @@
 import type { Config, Context } from "@netlify/edge-functions";
-import { GoogleGenAI, Type } from "https://esm.sh/@google/genai@1.34.0";
+import { GoogleGenAI, Type, type GenerateContentResponse } from "https://esm.sh/@google/genai@1.34.0";
 // Meme magasin que la fonction d'arriere-plan, charge par URL comme le SDK
 // Google : sous Deno, il n'y a pas de node_modules a interroger.
 import { getStore } from "https://esm.sh/@netlify/blobs@11.0.1";
@@ -16,10 +16,14 @@ import {
   listeValide,
   lireJson,
   messageLisible,
+  modelesGemini,
   texteValide,
 } from "../shared/analyse.ts";
+import { ErreurAccesGemini } from "../shared/acces-gemini.ts";
+import { demandeOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
+import { lireAccesGeminiAvecCompte } from "../shared/gemini-compte.ts";
+import { genererTexteOpenAI, verifierModelesOpenAI } from "../shared/openai.ts";
 
-// La cle n'existe QUE cote serveur (variable d'environnement Netlify), jamais dans le bundle envoye au navigateur.
 type Character = any;
 type Environment = any;
 type Scene = any;
@@ -27,7 +31,12 @@ type AnalysisResult = any;
 type SceneAnalysisResult = any;
 type GenConfig = any;
 
-const getAi = () => new GoogleGenAI({ apiKey: Netlify.env.get("GEMINI_API_KEY") || "" });
+type Acces =
+  | { ai: GoogleGenAI; modeGratuit: boolean }
+  | { openai: { apiKey: string; id: string } };
+type TravailImage = { travailImageOpenAI: string };
+type ResultatImage = string | TravailImage;
+type RequeteGeneration = { contents: any; config?: any };
 
 // Les modeles, la traduction des erreurs, le decoupage du texte, les plafonds de
 // saisie et la lecture des reponses vivent tous dans netlify/shared/analyse.ts,
@@ -43,16 +52,39 @@ const getAi = () => new GoogleGenAI({ apiKey: Netlify.env.get("GEMINI_API_KEY") 
  * reponde. Seule une erreur "modele introuvable" declenche l'essai suivant :
  * un quota depasse ou un filtre de contenu doit remonter tel quel.
  */
-const genererAvecRepli = async (
+function genererAvecRepli(acces: Acces, role: "texteExpert" | "texteRapide", requete: RequeteGeneration): Promise<GenerateContentResponse | { text: string }>;
+function genererAvecRepli(acces: Acces, role: "image" | "imageEdition", requete: RequeteGeneration): Promise<GenerateContentResponse | TravailImage>;
+async function genererAvecRepli(
+  acces: Acces,
   role: keyof typeof MODELES,
-  requete: { contents: any; config?: any }
-) => {
-  const modeles = MODELES[role];
+  requete: RequeteGeneration,
+): Promise<GenerateContentResponse | { text: string } | TravailImage> {
+  if ("openai" in acces) {
+    const { apiKey, id } = acces.openai;
+    if (role === "image" || role === "imageEdition") {
+      const travailImageOpenAI = crypto.randomUUID();
+      const magasin = getStore({ name: MAGASIN_ANALYSES, consistency: "strong" });
+      await magasin.setJSON(`${id}/${travailImageOpenAI}`, {
+        etat: "image-en-attente", demande: requete, maj: Date.now(),
+      }, { onlyIfNew: true });
+      return { travailImageOpenAI };
+    }
+    return genererTexteOpenAI(apiKey, requete, id, { rapide: true });
+  }
+  const { ai, modeGratuit } = acces;
+  if (modeGratuit && (role === "image" || role === "imageEdition")) {
+    throw new ErreurAccesGemini(
+      "images_payantes",
+      "Pour générer ou retoucher une illustration, ajoutez la clé d’un projet Google avec la facturation activée.",
+      403,
+    );
+  }
+  const modeles = modelesGemini(role, modeGratuit);
   let derniereErreur: any;
 
   for (const model of modeles) {
     try {
-      return await getAi().models.generateContent({ ...requete, model });
+      return await ai.models.generateContent({ ...requete, model });
     } catch (e: any) {
       derniereErreur = e;
       if (!estModeleIntrouvable(e)) throw e;
@@ -63,7 +95,7 @@ const genererAvecRepli = async (
     `Aucun modele disponible pour cette tache. Modeles essayes : ${modeles.join(", ")}. ` +
       `Derniere reponse de Google : ${derniereErreur?.message || "inconnue"}`
   );
-};
+}
 
 // ---------------------------------------------------------------------------
 // Schemas de reponse
@@ -86,7 +118,10 @@ const { SCHEMA_PERSONNAGE, SCHEMA_ENVIRONNEMENT, SCHEMA_SCENE } = construireSche
 // Generation d'images
 // ---------------------------------------------------------------------------
 
-const extraireImage = (response: any, quoi: string): string => {
+const extraireImage = (response: any, quoi: string): ResultatImage => {
+  if (typeof response?.travailImageOpenAI === "string") {
+    return { travailImageOpenAI: response.travailImageOpenAI };
+  }
   const candidate = response?.candidates?.[0];
 
   for (const part of candidate?.content?.parts || []) {
@@ -138,11 +173,43 @@ const INTERDITS_COMMUNS =
   `NO collage, NO split screen, NO grid of thumbnails, NO character sheet layout, ` +
   `NO multiple views of the same moment.`;
 
-const generateEnvironmentImage = async (env: Environment, stylePrompt: string, config: GenConfig): Promise<string> => {
+/**
+ * Le texte long d'une fiche, ou son resume s'il ne tient pas (variante B).
+ *
+ * Les fiches sont desormais exhaustives, sans limite de longueur, et portent
+ * un resume court, `promptImage`. Le texte long part tel quel quand il tient
+ * dans `max` : c'est lui qui a ete teste. Au dela, le resume prend le relais,
+ * au lieu d'une coupure au caractere pres qui laissait une phrase en plan.
+ * Sans resume (projet ancien, fiche ecrite a la main), on coupe comme avant.
+ */
+const texteOuResume = (long: unknown, resume: unknown, max: number = LIMITES.prompt): string => {
+  const texte = String(long || "");
+  if (texte.length <= max) return texte;
+  const court = String(resume || "").trim();
+  return court.length > 0 ? court.slice(0, max) : texte.slice(0, max);
+};
+
+/**
+ * Ce que veut dire « non precise » dans une fiche.
+ *
+ * L'analyse ecrit « non precise » (avec accents) pour un trait que le recit ne
+ * donne pas, au lieu de l'inventer : une invention de fiche finissait dessinee,
+ * comme le phare raye de la demonstration. C'est l'image de reference qui fixe
+ * ce trait, la meme pour toutes les scenes.
+ */
+const TRAITS_NON_PRECISES_REFERENCE =
+  `Any trait written "non précisé" in the texts above is not given by the story: ` +
+  `take it from the matching REFERENCE image, and never draw it differently from that reference.`;
+
+const TRAITS_NON_PRECISES_CREATION =
+  `Any trait written "non précisé" is not given by the story: choose one sober option that fits ` +
+  `the art direction. This image becomes the reference for that trait in every scene.`;
+
+const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePrompt: string, config: GenConfig): Promise<ResultatImage> => {
   if (!env || typeof env !== "object") throw new Error("Le decor transmis est invalide.");
   const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
 
-  let descriptionPart = String(env.description || "").slice(0, LIMITES.prompt);
+  let descriptionPart = texteOuResume(env.description, env.promptImage);
   if (env.customVisualPrompt && env.customVisualPrompt.trim().length > 0) {
     descriptionPart = `CUSTOM USER INSTRUCTION (PRIORITY):\n${env.customVisualPrompt.slice(0, LIMITES.prompt)}\n\n(Context: ${descriptionPart})`;
   }
@@ -155,6 +222,7 @@ const generateEnvironmentImage = async (env: Environment, stylePrompt: string, c
     TYPE: ${env.type}
     Quality: High detailed, cinematic, production background art.
     NO CHARACTERS. JUST THE SCENERY.
+    ${TRAITS_NON_PRECISES_CREATION}
     ${INTERDITS_COMMUNS}
   `;
 
@@ -165,7 +233,7 @@ const generateEnvironmentImage = async (env: Environment, stylePrompt: string, c
   // quel que soit le format du livre choisi ensuite.
   const aspectRatio = config?.aspectRatio || "4:3";
 
-  const response = await genererAvecRepli("image", {
+  const response = await genererAvecRepli(acces, "image", {
     contents: { parts: [{ text: fullPrompt }] },
     config: { imageConfig: { imageSize: config?.resolution || "1K", aspectRatio } },
   });
@@ -174,14 +242,15 @@ const generateEnvironmentImage = async (env: Environment, stylePrompt: string, c
 };
 
 const generateCharacterImage = async (
+  acces: Acces,
   character: Character,
   stylePrompt: string,
   config: GenConfig = { resolution: "1K", aspectRatio: "1:1" }
-): Promise<string> => {
+): Promise<ResultatImage> => {
   if (!character || typeof character !== "object") throw new Error("Le personnage transmis est invalide.");
   const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
 
-  let descriptionPart = String(character.physicalDescription || "").slice(0, LIMITES.prompt);
+  let descriptionPart = texteOuResume(character.physicalDescription, character.promptImage);
   if (character.customVisualPrompt && character.customVisualPrompt.trim().length > 0) {
     descriptionPart = `CUSTOM USER VISUAL INSTRUCTION (PRIORITY OVERRIDE):\n${character.customVisualPrompt.slice(0, LIMITES.prompt)}\n\n(Base physical description for context if needed: ${descriptionPart})`;
   }
@@ -199,10 +268,11 @@ const generateCharacterImage = async (
     PERSONALITY VIBE: ${character.personality}
     BACKGROUND: plain white (#FFFFFF), no scenery, no props beyond what the person wears or holds.
     LAYOUT: the three figures aligned horizontally, full body, evenly spaced, none cropped.
+    ${TRAITS_NON_PRECISES_CREATION}
     Output only the image, no text labels, no name plate, no annotation.
   `;
 
-  const response = await genererAvecRepli("image", {
+  const response = await genererAvecRepli(acces, "image", {
     contents: { parts: [{ text: fullPrompt }] },
     // Une planche a trois figures cote a cote a besoin de largeur. Elle etait
     // demandee en 1:1 alors que le prompt reclamait un format large, et les
@@ -214,12 +284,13 @@ const generateCharacterImage = async (
 };
 
 const generateSceneImage = async (
+  acces: Acces,
   scene: Scene,
   stylePrompt: string,
   allCharacters: Character[],
   allEnvironments: Environment[],
   config: GenConfig = { resolution: "1K", aspectRatio: "16:9" }
-): Promise<string> => {
+): Promise<ResultatImage> => {
   if (!scene || typeof scene !== "object") throw new Error("La scene transmise est invalide.");
   const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
   const personnages = Array.isArray(allCharacters) ? allCharacters : [];
@@ -269,19 +340,31 @@ const generateSceneImage = async (
 
   // --- Le decor -----------------------------------------------------------
   //
-  // Par defaut il n'est plus envoye en image. Une image de decor pese bien plus
-  // qu'une phrase demandant de ne pas en copier la composition : le plan se
-  // retrouvait cadre comme le decor, quelle que soit l'action. Il repart en
-  // image seulement si l'utilisateur a coche le verrou sur cette scene.
+  // Historique. L'image du decor partait toujours, avec une phrase demandant de
+  // ne pas en copier la composition ; le plan se retrouvait pourtant cadre comme
+  // le decor. Elle avait donc ete retiree, sauf verrou coche sur la scene.
+  //
+  // Depuis le 2026-12-10, elle repart par defaut (choix de Liam). Les fiches
+  // ecrivent « non precise » au lieu d'inventer, et sans image chaque scene
+  // comblait ce vide a sa facon : un phare different d'une scene a l'autre.
+  // La consigne ne parle plus de « layout » mais separe ce qu'on prend
+  // (matieres, couleurs, formes) de ce qu'on ne prend pas (cadrage, angle).
+  // Risque connu et accepte : certaines scenes peuvent encore recopier le
+  // cadrage du decor. Le verrou garde son sens : « exactement ce lieu ».
   const decor = scene.environmentId ? decors.find((e) => e.id === scene.environmentId) : undefined;
-  const decorVerrouille = Boolean(scene.verrouillerDecor) && Boolean(decor?.imageUrl);
+  const decorAvecImage = Boolean(decor?.imageUrl);
+  const decorVerrouille = Boolean(scene.verrouillerDecor) && decorAvecImage;
 
-  if (decorVerrouille && decor?.imageUrl) {
+  if (decorAvecImage && decor?.imageUrl) {
     parts.push({ inlineData: decouperImage(decor.imageUrl) });
     consignesReferences.push(
-      `REFERENCE #${refIndex} is the LOCKED SET of "${decor.name}". ` +
-        `The user asked for this exact place: keep its architecture, its palette and its materials. ` +
-        `The camera angle and the staging still come from the SCENE ACTION.`
+      decorVerrouille
+        ? `REFERENCE #${refIndex} is the LOCKED SET of "${decor.name}". ` +
+            `The user asked for this exact place: keep its architecture, its palette and its materials. ` +
+            `The camera angle and the staging still come from the SCENE ACTION.`
+        : `REFERENCE #${refIndex} is the SET DESIGN of "${decor.name}", for identification only. ` +
+            `Take from it the materials, the colours, the shapes and the architectural details of the place. ` +
+            `Do NOT take its framing, its camera angle or its composition: those come from the SCENE ACTION.`
     );
     refIndex++;
   }
@@ -289,7 +372,9 @@ const generateSceneImage = async (
   const decorEnMots = [
     scene.location ? `Place: ${scene.location}.` : "",
     scene.environmentDetail ? `${scene.environmentDetail}` : "",
-    decor && !decorVerrouille ? `${decor.description || ""} Atmosphere: ${decor.mood || ""}` : "",
+    decor && !decorVerrouille
+      ? `${texteOuResume(decor.description, decor.promptImage)} Atmosphere: ${decor.mood || ""}`
+      : "",
   ]
     .filter((m) => m && m.trim().length > 0)
     .join(" ")
@@ -309,7 +394,7 @@ const generateSceneImage = async (
     decrits.length > 0
       ? `NO REFERENCE IMAGE for the following characters, follow these written descriptions strictly:\n` +
         decrits
-          .map((c) => `- ${c.name}: ${String(c.physicalDescription || "").slice(0, 600)}`)
+          .map((c) => `- ${c.name}: ${texteOuResume(c.physicalDescription, c.promptImage, 600)}`)
           .join("\n")
       : "";
 
@@ -335,20 +420,20 @@ ROLE: director of photography and cinematic concept artist.
 PRIORITY ORDER, highest first:
 ${priorites.join("\n")}
 ${consigneUtilisateur ? `\nUSER INSTRUCTION: ${consigneUtilisateur}\n` : ""}
-SCENE ACTION: "${String(scene.description || "").slice(0, LIMITES.prompt)}"
+SCENE ACTION: "${texteOuResume(scene.description, scene.promptImage)}"
 NARRATIVE CONTEXT, for nuance and emotion only: "${scene.originalTextExcerpt ? scene.originalTextExcerpt.slice(0, 600) : ""}"
 SETTING: ${decorEnMots || "unspecified, infer it from the scene action"}
 
 ${regleCasting}
 ${descriptionsEcrites}
-${consignesReferences.length > 0 ? `\nREFERENCE IMAGES PROVIDED:\n${consignesReferences.join("\n")}` : ""}
+${consignesReferences.length > 0 ? `\nREFERENCE IMAGES PROVIDED:\n${consignesReferences.join("\n")}\n${TRAITS_NON_PRECISES_REFERENCE}` : ""}
 
 ${INTERDITS_COMMUNS}
   `;
 
   parts.push({ text: textPrompt });
 
-  const response = await genererAvecRepli("image", {
+  const response = await genererAvecRepli(acces, "image", {
     contents: { parts },
     config: { imageConfig: { imageSize: config?.resolution || "1K", aspectRatio: config?.aspectRatio || "16:9" } },
   });
@@ -356,7 +441,7 @@ ${INTERDITS_COMMUNS}
   return extraireImage(response, `Scene "${scene.title}"`);
 };
 
-const editGeneratedImage = async (base64Image: string, prompt: string, referenceImage?: string): Promise<string> => {
+const editGeneratedImage = async (acces: Acces, base64Image: string, prompt: string, referenceImage?: string, config?: GenConfig): Promise<ResultatImage> => {
   const image = imageValide(base64Image, "L'image a modifier");
   const consigne = texteValide(prompt, "La consigne de retouche", LIMITES.prompt);
   const reference = imageValide(referenceImage, "L'image de reference", false);
@@ -370,7 +455,10 @@ const editGeneratedImage = async (base64Image: string, prompt: string, reference
   }
   parts.push({ text: fullPrompt });
 
-  const response = await genererAvecRepli("imageEdition", { contents: { parts } });
+  const response = await genererAvecRepli(acces, "imageEdition", {
+    contents: { parts },
+    ...("openai" in acces && { config: { imageConfig: { imageSize: config?.resolution, aspectRatio: config?.aspectRatio } } }),
+  });
   return extraireImage(response, "Retouche");
 };
 
@@ -378,9 +466,9 @@ const editGeneratedImage = async (base64Image: string, prompt: string, reference
 // Fiches creees ou completees par l'IA
 // ---------------------------------------------------------------------------
 
-const createCharacterFromPrompt = async (userPrompt: string): Promise<Omit<Character, "id" | "status" | "imageUrl">> => {
+const createCharacterFromPrompt = async (acces: Acces, userPrompt: string): Promise<Omit<Character, "id" | "status" | "imageUrl">> => {
   const consigne = texteValide(userPrompt, "La description du personnage", LIMITES.prompt);
-  const response = await genererAvecRepli("texteRapide", {
+  const response = await genererAvecRepli(acces, "texteRapide", {
     contents: `Genere un profil de personnage JSON pour : "${consigne}". Invente les details manquants de facon coherente. La description physique doit etre tres precise et exploitable par un illustrateur.`,
     config: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA_PERSONNAGE },
   });
@@ -388,12 +476,13 @@ const createCharacterFromPrompt = async (userPrompt: string): Promise<Omit<Chara
 };
 
 const createSceneFromPrompt = async (
+  acces: Acces,
   userPrompt: string,
   availableCharacters: string[]
 ): Promise<Omit<Scene, "id" | "status" | "imageUrl">> => {
   const consigne = texteValide(userPrompt, "La description de la scene", LIMITES.prompt);
   const persos = listeValide(availableCharacters, "La liste des personnages");
-  const response = await genererAvecRepli("texteRapide", {
+  const response = await genererAvecRepli(acces, "texteRapide", {
     contents: `Genere une scene JSON pour : "${consigne}". Personnages disponibles : ${persos.join(", ") || "aucun"}. N'utilise dans charactersPresent que des noms de cette liste.`,
     config: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA_SCENE },
   });
@@ -401,10 +490,11 @@ const createSceneFromPrompt = async (
 };
 
 const createEnvironmentFromPrompt = async (
+  acces: Acces,
   userPrompt: string
 ): Promise<Omit<Environment, "id" | "status" | "imageUrl">> => {
   const consigne = texteValide(userPrompt, "La description du lieu", LIMITES.prompt);
-  const response = await genererAvecRepli("texteRapide", {
+  const response = await genererAvecRepli(acces, "texteRapide", {
     contents: `Genere un profil de lieu/decor JSON pour : "${consigne}". Invente les details visuels de facon coherente.`,
     config: { maxOutputTokens: 2048, responseMimeType: "application/json", responseSchema: SCHEMA_ENVIRONNEMENT },
   });
@@ -417,7 +507,7 @@ const createEnvironmentFromPrompt = async (
 // "Paul" quand on lui posait une question sur un personnage.
 // ---------------------------------------------------------------------------
 
-const sendChatMessage = async (history: any[], message: string, image?: string, projet?: any): Promise<string> => {
+const sendChatMessage = async (acces: Acces, history: any[], message: string, image?: string, projet?: any): Promise<string> => {
   const texte = texteValide(message, "Le message", LIMITES.prompt, false);
   const img = imageValide(image, "L'image jointe", false);
   if (!texte && !img) throw new Error("Le message est vide.");
@@ -462,9 +552,16 @@ const sendChatMessage = async (history: any[], message: string, image?: string, 
   const parts: any[] = [{ text: texte || "Analyse cette image." }];
   if (img) parts.push({ inlineData: decouperImage(img) });
 
-  for (const modele of MODELES.texteExpert) {
+  if ("openai" in acces) {
+    const resultat = await genererTexteOpenAI(acces.openai.apiKey, { contents: { parts } }, acces.openai.id, {
+      instructions: contexte, historique, rapide: true,
+    });
+    return resultat.text;
+  }
+  const { ai, modeGratuit } = acces;
+  for (const modele of modelesGemini("texteExpert", modeGratuit)) {
     try {
-      const chat = getAi().chats.create({
+      const chat = ai.chats.create({
         model: modele,
         history: historique,
         config: { systemInstruction: contexte },
@@ -486,7 +583,7 @@ const sendChatMessage = async (history: any[], message: string, image?: string, 
 // inventer une fiche a partir de quelques mots. Tout ce qui lit un recit entier
 // est passe sur la fonction d'arriere-plan le 2026-08-25, elle dispose de 15
 // minutes la ou celle-ci est coupee vers 35 secondes.
-const handlers: Record<string, (...args: any[]) => Promise<any>> = {
+const handlers: Record<string, (acces: Acces, ...args: any[]) => Promise<any>> = {
   generateEnvironmentImage,
   generateCharacterImage,
   generateSceneImage,
@@ -495,6 +592,12 @@ const handlers: Record<string, (...args: any[]) => Promise<any>> = {
   createSceneFromPrompt,
   createEnvironmentFromPrompt,
   sendChatMessage,
+  async verifierAcces(acces) {
+    if ("openai" in acces) return verifierModelesOpenAI(acces.openai.apiKey);
+    const [model] = modelesGemini("texteRapide", true);
+    await acces.ai.models.get({ model });
+    return true;
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -580,62 +683,51 @@ const estLimite = async (ip: string): Promise<boolean> => {
   }
 };
 
+const json = (contenu: unknown, status = 200) =>
+  new Response(JSON.stringify(contenu), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+
 export default async (req: Request, context: Context) => {
-  if (req.method !== "POST") {
-    return new Response(JSON.stringify({ error: "Methode non autorisee" }), {
-      status: 405,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  if (!Netlify.env.get("GEMINI_API_KEY")) {
-    return new Response(
-      JSON.stringify({ error: "La cle GEMINI_API_KEY n'est pas configuree sur le serveur." }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
-  }
-
+  if (req.method !== "POST") return json({ error: "Méthode non autorisée." }, 405);
   const ip = context.ip || "unknown";
   if (await estLimite(ip)) {
-    return new Response(JSON.stringify({ error: "Trop de requetes, reessayez dans une minute." }), {
-      status: 429,
-      headers: { "Content-Type": "application/json" },
-    });
+    return json({ error: "Trop de requêtes, réessayez dans une minute." }, 429);
   }
 
+  let apiKey = "";
   try {
+    const lireVariable = (nom: string) => Netlify.env.get(nom);
+    let acces: Acces;
+    if (demandeOpenAI(req)) {
+      const prive = await exigerAccesOpenAI(req, lireVariable, getStore);
+      apiKey = prive.apiKey;
+      acces = { openai: { apiKey, id: prive.compte.id } };
+    } else {
+      const gemini = await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
+      apiKey = gemini.apiKey;
+      acces = { ai: new GoogleGenAI({ apiKey }), modeGratuit: gemini.modeGratuit };
+    }
     const corps = await req.json().catch(() => null);
     if (!corps || typeof corps !== "object") {
-      return new Response(JSON.stringify({ error: "Requete illisible." }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Requête illisible." }, 400);
     }
 
     const { fn, args } = corps as { fn: string; args: unknown[] };
 
     if (typeof fn !== "string" || !Object.prototype.hasOwnProperty.call(handlers, fn)) {
-      return new Response(JSON.stringify({ error: `Fonction inconnue : ${fn}` }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Fonction inconnue." }, 400);
     }
     if (args !== undefined && !Array.isArray(args)) {
-      return new Response(JSON.stringify({ error: "Arguments invalides." }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
+      return json({ error: "Arguments invalides." }, 400);
     }
 
-    const result = await handlers[fn](...(args || []));
-    return new Response(JSON.stringify({ result }), { headers: { "Content-Type": "application/json" } });
-  } catch (e: any) {
-    console.error("Erreur fonction gemini :", e);
-    const { message, status } = messageLisible(e);
-    return new Response(JSON.stringify({ error: message }), {
-      status,
-      headers: { "Content-Type": "application/json" },
-    });
+    const result = await handlers[fn](acces, ...(args || []));
+    return json({ result });
+  } catch (e) {
+    const { message, status, code } = e instanceof ErreurAccesGemini ? e : messageLisible(e, apiKey);
+    return json({ error: message, code }, status);
   }
 };
 

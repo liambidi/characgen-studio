@@ -18,7 +18,8 @@
   ],
   "lock": false,
   "imports": {
-    "@netlify/edge-functions": "https://edge.netlify.com/"
+    "@netlify/edge-functions": "https://edge.netlify.com/",
+    "@netlify/blobs": "https://esm.sh/@netlify/blobs@11.0.1"
   },
   "compilerOptions": {
     "lib": ["deno.ns", "deno.window", "dom", "dom.iterable", "esnext"]

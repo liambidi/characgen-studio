@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { FORMAT_LIVRE } from '../services/formats';
 
 interface HelpModalProps {
   onClose: () => void;
@@ -6,6 +7,18 @@ interface HelpModalProps {
 
 const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
   const [activeTab, setActiveTab] = useState<'tuto' | 'tips' | 'faq'>('tuto');
+  const dialogue = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialogue.current;
+    element?.showModal();
+    return () => { element?.close(); };
+  }, []);
+
+  const fermer = () => {
+    dialogue.current?.close();
+    onClose();
+  };
 
   /**
    * Les sept étapes réelles du parcours, celles de la barre de navigation.
@@ -36,7 +49,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     {
       icon: "fa-list-ol",
       title: "5. Script",
-      desc: "Votre récit est découpé en scènes. Vérifiez les personnages présents et le décor de chacune, réordonnez si besoin, et choisissez le format de reliure du livre."
+      desc: "Votre récit est découpé en scènes. Vérifiez les personnages présents et le décor de chacune, puis réordonnez les scènes si besoin."
     },
     {
       icon: "fa-film",
@@ -46,43 +59,50 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     {
       icon: "fa-book-open",
       title: "7. Livre",
-      desc: "L'assemblage final, texte d'origine et illustrations. Le bouton « Télécharger en PDF » fabrique le fichier au format de reliure choisi à l'étape 5."
+      desc: `Feuilletez le livre illustré et téléchargez-le en PDF au format ${FORMAT_LIVRE.dimensions}. Le menu « Autres façons de sortir le livre » propose aussi un EPUB et une page Web.`
     }
   ];
 
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-surface border border-slate-600 rounded-2xl w-full max-w-4xl h-[80vh] flex flex-col shadow-2xl overflow-hidden animate-fade-in">
+    <dialog
+      ref={dialogue}
+      aria-labelledby="titre-aide"
+      onCancel={(event) => { event.preventDefault(); fermer(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-4xl h-[80dvh] max-h-[calc(100dvh-2rem)] open:flex flex-col overflow-hidden rounded-2xl border border-slate-600 bg-surface p-0 text-slate-200 shadow-2xl animate-fade-in backdrop:bg-black/80 backdrop:backdrop-blur-sm"
+    >
         
         {/* Header */}
-        <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-dark/50">
+        <div className="p-4 shrink-0 border-b border-slate-700 flex justify-between items-center bg-dark/50">
             <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
                     <i className="fas fa-question text-white" aria-hidden="true"></i>
                 </div>
-                <h2 className="text-xl font-bold text-white">Centre d'Aide</h2>
+                <h2 id="titre-aide" className="text-xl font-bold text-white">Centre d’aide</h2>
             </div>
-            <button onClick={onClose} className="text-slate-400 hover:text-white transition">
+            <button type="button" onClick={fermer} aria-label="Fermer l’aide" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition">
                 <i className="fas fa-times text-xl" aria-hidden="true"></i>
             </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-slate-700 bg-dark/30">
-            <button 
+        <div role="group" aria-label="Rubriques d’aide" className="flex shrink-0 border-b border-slate-700 bg-dark/30">
+            <button type="button"
                 onClick={() => setActiveTab('tuto')}
+                aria-pressed={activeTab === 'tuto'}
                 className={`flex-1 py-4 font-bold text-sm transition border-b-2 ${activeTab === 'tuto' ? 'border-primary text-primary bg-primary/5' : 'border-transparent text-slate-400 hover:text-white'}`}
             >
                 <i className="fas fa-graduation-cap mr-2" aria-hidden="true"></i> Tutoriel
             </button>
-            <button 
+            <button type="button"
                 onClick={() => setActiveTab('tips')}
+                aria-pressed={activeTab === 'tips'}
                 className={`flex-1 py-4 font-bold text-sm transition border-b-2 ${activeTab === 'tips' ? 'border-secondary text-secondary bg-secondary/5' : 'border-transparent text-slate-400 hover:text-white'}`}
             >
                 <i className="fas fa-lightbulb mr-2" aria-hidden="true"></i> Astuces Pro
             </button>
-            <button 
+            <button type="button"
                 onClick={() => setActiveTab('faq')}
+                aria-pressed={activeTab === 'faq'}
                 className={`flex-1 py-4 font-bold text-sm transition border-b-2 ${activeTab === 'faq' ? 'border-green-500 text-green-400 bg-green-500/5' : 'border-transparent text-slate-400 hover:text-white'}`}
             >
                 <i className="fas fa-life-ring mr-2" aria-hidden="true"></i> FAQ
@@ -90,7 +110,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-8 custom-scrollbar bg-surface">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar bg-surface">
             
             {activeTab === 'tuto' && (
                 <div className="space-y-8">
@@ -133,7 +153,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             <h3 className="font-bold text-lg text-white">Où va votre travail</h3>
                         </div>
                         <p className="text-sm text-slate-300 leading-relaxed">
-                            Votre projet s'enregistre tout seul dans ce navigateur, après chaque modification. Rien ne part sur un serveur. Pour le garder ailleurs, ou l'ouvrir sur une autre machine, passez par <strong>Sauvegarder puis Exporter le projet</strong> : vous obtenez un fichier que vous rangez où vous voulez.
+                            Votre projet s’enregistre automatiquement dans votre compte si vous êtes connecté, ou dans ce navigateur si vous travaillez sans compte. Vous pouvez aussi télécharger une copie avec <strong>Exporter le projet</strong>.
                         </p>
                     </div>
 
@@ -167,7 +187,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             Est-ce gratuit ?
                         </h4>
                         <p className="text-sm text-slate-300 pl-6">
-                            Oui, pour vous : rien ne vous est demandé, ni compte ni clé. Les appels à l'IA passent par le serveur du site, qui utilise sa propre clé Google. Le nombre de demandes est donc limité, et un message vous prévient si la limite est atteinte.
+                            La démonstration intégrée est gratuite. Pour créer vos propres illustrations ou analyser un récit, les quotas et frais dépendent du fournisseur et du projet associés à la clé API utilisée.
                         </p>
                     </div>
                     
@@ -177,7 +197,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             Mes données sont-elles privées ?
                         </h4>
                         <p className="text-sm text-slate-300 pl-6">
-                            Votre projet, personnages et illustrations compris, reste dans ce navigateur : il n'est envoyé sur aucun serveur et personne d'autre n'y a accès. En revanche, le texte de votre récit est bien transmis à Google pour être analysé, puisque c'est son modèle qui travaille. Le temps de l'analyse, ce texte transite donc par leurs serveurs.
+                            Votre compte protège l’accès à vos récits en ligne, personnages et illustrations compris. Sans compte, la sauvegarde est locale. Pour une analyse ou une génération, CharacGen transmet le texte et les images nécessaires au fournisseur indiqué dans les paramètres d’accès.
                         </p>
                     </div>
 
@@ -187,7 +207,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             Puis-je imprimer le livre ?
                         </h4>
                         <p className="text-sm text-slate-300 pl-6">
-                            Oui. À la dernière étape, le bouton « Télécharger en PDF » fabrique le fichier au format de reliure choisi au Script, prêt pour l'impression. Le bouton Ebook produit une version web, et l'icône imprimante envoie directement à votre imprimante.
+                            Oui. À l’étape Livre, cliquez sur « Télécharger en PDF ». Ouvrez ensuite le fichier de {FORMAT_LIVRE.dimensions} pour l’imprimer.
                         </p>
                     </div>
                  </div>
@@ -195,16 +215,15 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
 
         </div>
         
-        <div className="p-4 bg-dark/50 border-t border-slate-700 text-center">
-             <button 
-                onClick={onClose}
+        <div className="p-4 shrink-0 bg-dark/50 border-t border-slate-700 text-center">
+             <button type="button"
+                onClick={fermer}
                 className="px-8 py-2 bg-slate-700 hover:bg-white hover:text-dark text-white rounded-full font-bold transition"
              >
                 J'ai compris !
              </button>
         </div>
-      </div>
-    </div>
+    </dialog>
   );
 };
 

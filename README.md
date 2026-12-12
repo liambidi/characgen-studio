@@ -2,12 +2,12 @@
 
 Transforme un récit en livre illustré. On importe un PDF ou un fichier texte,
 l'outil en extrait les personnages, les décors et les scènes, génère les
-illustrations correspondantes, puis compose un livre exportable en PDF.
+illustrations correspondantes, puis compose un livre exportable en PDF, en EPUB ou en page Web.
 
 ## Ce dont vous avez besoin
 
-- Node.js 20 ou plus récent
-- Une clé API Google Gemini, à créer sur [Google AI Studio](https://aistudio.google.com/apikey)
+- Node.js 22.12 ou plus récent
+- Un accès Gemini pour les fonctions IA. La démonstration et les projets déjà générés restent consultables sans clé.
 
 ## Démarrer
 
@@ -18,20 +18,11 @@ npm run dev               # démarre l'interface
 
 L'application s'ouvre sur `http://localhost:3000`.
 
-**Où passent les appels à Google ?** Par une Edge Function
-(`netlify/edge-functions/gemini.ts`), la seule à connaître la clé API. `npm run dev`
-ne lance que Vite, qui ignore tout de cette fonction : l'adresse `/api/gemini`
-répondait donc 404 dès qu'on importait un récit. `vite.config.ts` renvoie
-désormais ces appels vers le site déployé, où la fonction tourne pour de bon.
-Aucune clé n'est nécessaire en local, mais ces appels consomment le quota du site
-en ligne.
-
-**Pour travailler sur la fonction serveur elle-même**, il faut la vraie pile
-Netlify, donc une clé locale :
+Pour tester les fonctions IA en local, démarrez Netlify Dev. Les appels
+restent sur la même origine et sont traités par les fonctions locales.
 
 ```bash
-cp .env.example .env      # puis coller votre clé dans le fichier .env
-npx netlify dev           # interface + Edge Function, sur http://localhost:8888
+npx netlify dev           # interface et fonctions sur http://localhost:8888
 ```
 
 ## Comment l'analyse d'un récit fonctionne
@@ -59,18 +50,103 @@ Les consignes envoyées au modèle et la liste des modèles vivent dans
 `netlify/shared/analyse.ts`, importé par les deux serveurs : il n'y a qu'un seul
 endroit à modifier.
 
-## La clé API
+## Comptes et récits privés
 
-La clé vit uniquement côté serveur, dans la variable `GEMINI_API_KEY`. Elle
-n'est jamais envoyée au navigateur et n'apparaît pas dans le code compilé.
+Depuis l’accueil, choisissez « Connexion » puis « Créer un compte ».
+Confirmez votre adresse e-mail et connectez-vous. Les récits ouverts dans le
+compte se synchronisent automatiquement sur vos appareils. « Mon compte » →
+« Copier mes récits locaux » permet de transférer les récits de cet appareil
+en gardant leurs originaux. Une sauvegarde de compte accepte jusqu’à 96 Mio
+compressés par récit. En cas de conflit entre deux appareils, exportez vos
+modifications avant de rouvrir le récit.
 
-En production, elle se règle dans Netlify, sous *Site configuration*,
-*Environment variables*.
+Dans « Accès Gemini », une clé personnelle saisie pendant la connexion
+est vérifiée puis enregistrée dans le coffre du compte. Elle est chiffrée
+par AES-256-GCM et les fonctions Gemini la lisent directement côté serveur.
+Vous pouvez remplacer ou retirer la clé depuis la même boîte de dialogue.
+Le compte utilise un cookie de session HttpOnly, Secure et SameSite. Les
+fonctions vérifient la session et le propriétaire du récit à chaque accès.
+Les sessions sont valides 14 jours, avec révocation lors de la déconnexion
+ou après une réinitialisation du mot de passe.
 
-> **Fixez un plafond de dépense** sur la console Google Cloud. Le point d'appel
-> de la fonction est public : la validation des entrées et la limite de trente
-> requêtes par minute et par adresse freinent les abus, mais seul un plafond
-> côté Google garantit qu'aucune facture ne s'emballe.
+Depuis « Connexion » → « Mot de passe oublié », demandez un lien à votre
+adresse e-mail. Netlify Identity envoie le lien de réinitialisation. Après
+avoir choisi le nouveau mot de passe, reconnectez-vous.
+
+### Activer les comptes sur Netlify
+
+1. Activez [Netlify Identity](https://docs.netlify.com/manage/security/secure-access-to-sites/identity/get-started/)
+   sur ce projet, autorisez les inscriptions et conservez la confirmation
+   par e-mail. Gardez les liens de confirmation et de récupération sur le
+   domaine principal de CharacGen.
+2. Créez `CHARACGEN_ACCOUNT_SECRET` comme variable secrète dans Netlify avec
+   une valeur pour la production uniquement. Sélectionnez le périmètre
+   *Functions* si le plan Netlify permet de choisir le périmètre.
+   Générez-en la valeur dans un terminal privé avec la commande ci-dessous,
+   puis sauvegardez-la dans votre gestionnaire de mots de passe. Un
+   remplacement rend les clés Gemini existantes illisibles jusqu’à leur
+   ressaisie.
+3. Redéployez pour appliquer les variables aux fonctions. Le stockage Netlify
+   Blobs des comptes est provisionné automatiquement dans la région européenne.
+   Pour les tests, utilisez une instance Identity et un stockage séparés.
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Le parcours des comptes est disponible dans la page CharacGen ouverte
+directement. La démonstration et la sauvegarde locale restent disponibles
+depuis le portfolio intégré.
+
+### Accès OpenAI du compte personnel
+
+Renseignez `CHARACGEN_OPENAI_ACCOUNT_EMAIL` avec l’adresse confirmée du compte
+CharacGen et `OPENAI_API_KEY` avec la clé du projet OpenAI. En local, placez
+ces valeurs dans `.env` et lancez Netlify Dev. Pour la production, configurez
+les deux variables avec le périmètre *Functions* et redéployez après avoir
+activé Netlify Identity et le stockage des comptes.
+
+Après connexion, le compte associé utilise OpenAI pour l’analyse, l’assistant,
+les illustrations et les retouches. Le bouton « Accès OpenAI » vérifie l’accès
+aux modèles sans générer de contenu. Le reste des comptes utilise Gemini.
+Les générations sont facturées au projet associé à la clé OpenAI.
+Le texte utilise [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
+et les illustrations utilisent [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare).
+
+## Accès Gemini
+
+**Sans compte.** Le bouton « Accès Gemini » ouvre un formulaire aussi présenté
+au premier appel IA. La clé personnelle peut être créée dans
+[Google AI Studio](https://aistudio.google.com/apikey). Le formulaire la vérifie
+auprès de Gemini et la conserve en mémoire dans l’onglet. Elle est envoyée au
+serveur de CharacGen dans un en-tête HTTPS, puis utilisée pour appeler Google.
+Elle est effacée au rechargement de la page ou via « Effacer mon accès » et
+reste hors des sauvegardes et des exports.
+
+**Propriétaire.** Créez une clé Gemini dans un projet Google au niveau gratuit,
+sans activer la facturation. Dans Netlify, sous *Site configuration* puis
+*Environment variables*, ajoutez ces deux secrets avec le périmètre *Functions*,
+puis redéployez. Pour un essai local, placez-les dans le fichier ignoré `.env`,
+en suivant `.env.example`.
+
+- `GEMINI_API_KEY` contient votre clé Google.
+- `CHARACGEN_OWNER_TOKEN` contient un code aléatoire de 64 caractères
+  hexadécimaux minuscules. Générez-le dans un terminal privé avec
+  `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`,
+  puis conservez-le dans votre gestionnaire de mots de passe.
+
+Dans « Accès Gemini », sélectionnez « Accès propriétaire » et saisissez ce
+code. La clé serveur n’est utilisée qu’après vérification du code et reste
+côté serveur. Les visiteurs peuvent utiliser leur propre clé même lorsqu’aucun
+accès propriétaire n’est configuré.
+
+Le niveau gratuit couvre le texte dans la limite du quota Google si le projet
+est au niveau gratuit. Le coût des appels suit le niveau du projet Google
+associé à la clé. Pour générer
+ou retoucher des illustrations, sélectionnez « Ma clé Gemini » avec une clé
+liée à un projet facturé et cochez l’autorisation des modèles payants. Les
+appels d’illustration sont facturés au projet associé à cette clé. Voir les
+[tarifs Gemini](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Le parcours en sept étapes
 
@@ -80,11 +156,12 @@ En production, elle se règle dans Netlify, sous *Site configuration*,
 | Casting | Révision des personnages détectés, choix du style artistique |
 | Décors | Révision des lieux détectés |
 | Galerie | Génération des fiches personnages et des décors |
-| Script | Découpage en scènes, choix du format de livre |
+| Script | Découpage et révision des scènes |
 | Storyboard | Génération des illustrations de chaque scène |
-| Livre | Mise en page finale, export PDF ou HTML |
+| Livre | Feuilletage et exports PDF (16 x 24 cm), EPUB ou archive Web |
 
-Le projet s'enregistre tout seul dans le navigateur après chaque modification.
+Le projet s’enregistre automatiquement dans le compte connecté ou, en mode
+visiteur, dans le navigateur.
 Le menu *Sauvegarder* permet en plus d'exporter un fichier `.json` rechargeable
 et une archive `.zip` de toutes les images.
 
@@ -118,7 +195,7 @@ tourne sous Node et le charge depuis `node_modules`. Un test garde cette règle.
 ## Commandes
 
 ```bash
-npm run dev          # interface, appels IA renvoyés vers le site déployé (usuel)
+npm run dev          # interface seule, sans les fonctions Netlify
 npx netlify dev      # interface + Edge Function en local, pour modifier la fonction
 npm run build        # compile dans dist/
 npm run type-check   # vérifie les types du navigateur et des fonctions Node

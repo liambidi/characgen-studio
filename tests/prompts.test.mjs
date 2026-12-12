@@ -415,7 +415,7 @@ test("chaque appel au modele passe par le systeme de repli", () => {
   // Un nom de modele ecrit en dur reproduit la panne du 24 aout, quand Google a
   // retire gemini-3-pro-preview : tout le site est tombe d'un coup.
   for (const [nom, source] of [["l'Edge Function", SOURCE], ["la fonction d'arriere-plan", FOND]]) {
-    const appelsDirects = source.match(/getAi\(\)\.models\.generateContent/g) || [];
+    const appelsDirects = source.match(/\.models\.generateContent\(/g) || [];
     assert.equal(
       appelsDirects.length,
       1,
@@ -561,10 +561,12 @@ test("les taches longues tournent dans la fonction d'arriere-plan et deposent le
 
 test("le navigateur suit l'avancement au lieu d'attendre une reponse directe", () => {
   const corps = corpsDeLaFonction("executerEnArrierePlan", CLIENT);
+  const attente = corpsDeLaFonction("attendreTache", CLIENT);
   assert.match(corps, /URL_LANCEMENT/, "Le navigateur doit lancer la fonction d'arriere-plan");
-  assert.match(corps, /URL_STATUT/, "Puis venir consulter l'etat, la reponse ne lui arrive pas toute seule");
-  assert.match(corps, /onProgress/, "L'attente peut durer des minutes : elle doit rester lisible");
-  assert.match(corps, /onPartial/, "Les scenes deja pretes doivent remonter avant la fin");
+  assert.match(corps, /attendreTache\(jobId/, "Le navigateur suit le travail qui vient d’être lancé");
+  assert.match(attente, /URL_STATUT/, "Le navigateur consulte l’état de la tâche");
+  assert.match(attente, /onProgress\(statut\.etape\)/, "L’avancement est transmis à l’interface");
+  assert.match(attente, /onPartial\(statut\.partiel\)/, "Les scènes prêtes remontent avant la fin");
 
   const scenes = corpsDeLaFonction("analyzeScenes", CLIENT);
   assert.match(scenes, /tache: "scenes"/, "Le decoupage en scenes doit passer par le rail d'arriere-plan");
@@ -758,4 +760,30 @@ test("l'Edge Function passe le controle de types de Deno", () => {
   const PKG = JSON.parse(lire("../package.json"));
   assert.ok(PKG.scripts["check:edge"], "Le script check:edge doit rester declare");
   assert.match(PKG.scripts.verify, /check:edge/, "La verification complete doit inclure l'Edge Function");
+});
+
+// ---------------------------------------------------------------------------
+// Variante B des fiches (2026-12-10)
+// ---------------------------------------------------------------------------
+
+test("les fiches suivent la variante B : texte exhaustif plus resume court", () => {
+  for (const nom of ["CONSIGNES_FICHES", "CONSIGNE_PERSONNAGE", "CONSIGNE_DECOR", "CONSIGNE_SCENE"]) {
+    assert.match(PARTAGE, new RegExp(`export const ${nom} =`), `${nom} a disparu`);
+  }
+  assert.match(PARTAGE, /sans limite de longueur/);
+  assert.match(PARTAGE, /promptImage : /);
+  // Les trois schemas portent le resume court.
+  assert.ok((PARTAGE.match(/promptImage: \{ type: (outils\.)?Type\.STRING \}/g) || []).length >= 4);
+});
+
+test("un trait absent du recit s'ecrit « non précisé », il n'est pas invente", () => {
+  // Une invention de fiche finit dessinee : le phare raye de la demonstration.
+  assert.match(PARTAGE, /ecris « non précisé »/);
+  // Chaque consigne qui redige une fiche reprend la regle commune.
+  assert.ok((PARTAGE.match(/\$\{CONSIGNES_FICHES\}/g) || []).length >= 6, "inventaire, scene, trois recherches, relecture");
+});
+
+test("aucun exemple concret de traduction ne traine dans les consignes", () => {
+  // Pendant l'essai, cet exemple a ete recopie tel quel dans une fiche.
+  assert.ok(!/aureoles/i.test(PARTAGE), "l'exemple du sel en aureoles est revenu");
 });

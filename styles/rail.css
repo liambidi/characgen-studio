@@ -54,7 +54,19 @@
   gap: 9px;
   padding: 2px 6px 0;
   min-height: 30px;
+  /* C'est un bouton : on efface l'habillage du navigateur pour garder
+     l'enseigne telle qu'elle etait. */
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+.rail__marque:hover .rail__nom { color: #ffffff; }
+.rail__marque:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .rail__sceau {
   width: 26px;
   height: 26px;
@@ -306,9 +318,12 @@
 
 .coquille { min-height: 100vh; display: flex; align-items: stretch; }
 .coquille__contenu { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.actions-projet-mobile { display: none; }
 
 @media (max-width: 900px) {
   .coquille { display: block; }
+  .actions-projet-mobile { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.25rem 0; }
+  .actions-projet-mobile button { min-height: 44px; color: #b6c4df; font-size: 0.8rem; }
 }
 
 /* L'entete d'etape, ramenee dans le flux du contenu maintenant qu'il n'y a
@@ -339,6 +354,7 @@
    ne garantissait pas l'issue. */
 @media (max-width: 900px) {
   body .assistant-flottant { bottom: 88px; }
+  body .assistant-panneau { bottom: 152px; max-height: calc(100dvh - 168px); }
 }
 
 /* =========================================================================
@@ -356,6 +372,10 @@
 .accueil__entete, .accueil__introduction, .accueil__section-titre, .accueil__pied, .accueil__avancement-ligne, .accueil__actions-recits, .accueil__pied-actions, .accueil__vide-actions, .accueil__faits { display: flex; align-items: center; }
 .accueil__entete { justify-content: space-between; min-height: 2.75rem; }
 .accueil__entete-actions { display: flex; align-items: center; gap: 0.55rem; }
+@media (max-width: 520px) {
+  .accueil__entete { flex-wrap: wrap; }
+  .accueil__entete-actions { flex-wrap: wrap; gap: 0.25rem; }
+}
 .accueil__marque { display: flex; align-items: center; gap: 0.65rem; color: #f2f5ff; font-family: 'Outfit Variable', Outfit, system-ui, sans-serif; font-size: 1rem; font-weight: 720; letter-spacing: -0.02em; }
 .accueil__marque em { color: #9ba1ff; font-style: normal; }
 .accueil__sceau, .accueil__vide-sceau { display: grid; place-items: center; color: #dcdeff; background: linear-gradient(145deg, #4f46e5, #7c3aed); box-shadow: 0 10px 24px rgba(67, 56, 202, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
@@ -496,7 +516,8 @@
   .accueil__bibliotheque { min-height: auto; }
   .accueil__grille { max-height: none; overflow: visible; }
   .accueil__pied { grid-column: auto; }
-  .accueil__vide { display: flex; align-items: center; height: auto; min-height: calc(100vh - 7rem); padding: 3.5rem 0 0; text-align: center; }
+  .accueil__vide { display: flex; flex-direction: column; align-items: center; height: auto; min-height: calc(100vh - 7rem); padding: 3.5rem 0 0; text-align: center; }
+  .accueil__vide-actions { justify-content: center; }
   .accueil__vide .accueil__repere { margin-top: 2.5rem; text-align: left; }
   .accueil__vide .accueil__lien-aide { justify-self: center; }
 }

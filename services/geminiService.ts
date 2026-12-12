@@ -1,9 +1,10 @@
 import { v4 as uuidv4 } from "uuid";
 import { Character, Environment, AnalysisResult, Scene, SceneAnalysisResult, GenConfig } from "../types";
+import { attendreAccesGemini, entetesCompteGemini, entetesGemini, erreurAnnulation, signalerAccesGeminiRefuse, type AccesGemini } from "./accesGemini";
 
 /**
- * Ce fichier ne parle JAMAIS directement a Gemini : il appelle nos fonctions
- * Netlify, qui elles seules connaissent la cle API (gardee secrete cote serveur).
+ * Le navigateur appelle les fonctions Netlify sur la même origine.
+ * La clé propriétaire reste côté serveur.
  *
  * DEUX RAILS, ET LA REGLE POUR CHOISIR
  *
@@ -89,14 +90,18 @@ const messageServeurMuet = (statut: number, dureeMs: number): string => {
 };
 
 const callGemini = async (fn: string, args: unknown[], signal?: AbortSignal): Promise<any> => {
+  const images = fn === "editGeneratedImage" || /^generate.*Image$/.test(fn);
+  const acces = await attendreAccesGemini(images, signal);
   let res: Response;
   const depart = Date.now();
 
   try {
     res = await fetch("/api/gemini", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: entetesGemini(acces),
       body: JSON.stringify({ fn, args }),
+      redirect: "error",
+      cache: "no-store",
       signal,
     });
   } catch (e: any) {
@@ -108,10 +113,19 @@ const callGemini = async (fn: string, args: unknown[], signal?: AbortSignal): Pr
 
   // Le serveur a nomme son erreur : c'est sa phrase qui compte, elle est plus
   // precise que tout ce qu'on pourrait deviner ici.
-  if (data.error) throw new Error(data.error);
+  if (data.error) {
+    signalerAccesGeminiRefuse(acces, data.code, data.error, images);
+    throw new Error(data.error);
+  }
 
   if (!res.ok) throw new Error(messageServeurMuet(res.status, Date.now() - depart));
 
+  if (acces.type === "openai" && images && typeof data.result?.travailImageOpenAI === "string") {
+    const jobId = data.result.travailImageOpenAI;
+    const headersCompte = entetesCompteGemini();
+    await lancerTache(URL_IMAGE_OPENAI, { jobId }, acces, signal);
+    return attendreTache(jobId, acces, headersCompte, { signal });
+  }
   return data.result;
 };
 
@@ -131,6 +145,7 @@ const callGemini = async (fn: string, args: unknown[], signal?: AbortSignal): Pr
 // ---------------------------------------------------------------------------
 
 const URL_LANCEMENT = "/.netlify/functions/analyse-background";
+const URL_IMAGE_OPENAI = "/.netlify/functions/openai-image-background";
 const URL_STATUT = "/.netlify/functions/analyse-statut";
 
 const DELAI_SONDAGE_MS = 2_000;
@@ -146,12 +161,6 @@ const ATTENTE_MAX_MS = 15 * 60 * 1_000;
 const ECHECS_SONDAGE_MAX = 10;
 /** Taille maximale acceptee cote serveur, verifiee ici pour repondre tout de suite. */
 const TAILLE_TEXTE_MAX = 400_000;
-
-const erreurAnnulation = () => {
-  const e = new Error("Operation annulee.");
-  e.name = "AbortError";
-  return e;
-};
 
 /** Pause interruptible : une annulation ne doit pas attendre la fin du delai. */
 const patienter = (ms: number, signal?: AbortSignal): Promise<void> =>
@@ -212,13 +221,21 @@ const executerEnArrierePlan = async (
   }
 
   const jobId = uuidv4();
+  const acces = await attendreAccesGemini(false, signal);
+  const headersCompte = entetesCompteGemini();
+  await lancerTache(URL_LANCEMENT, { jobId, ...corps }, acces, signal);
+  return attendreTache(jobId, acces, headersCompte, { signal, onProgress, onPartial });
+};
 
+const lancerTache = async (url: string, corps: object, acces: AccesGemini, signal?: AbortSignal) => {
   let lancement: Response;
   try {
-    lancement = await fetch(URL_LANCEMENT, {
+    lancement = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobId, ...corps }),
+      headers: entetesGemini(acces),
+      body: JSON.stringify(corps),
+      redirect: "error",
+      cache: "no-store",
       signal,
     });
   } catch (e: any) {
@@ -231,7 +248,10 @@ const executerEnArrierePlan = async (
   if (!lancement.ok) {
     throw new Error(`L'operation n'a pas pu etre lancee (erreur ${lancement.status}).`);
   }
+};
 
+const attendreTache = async (jobId: string, acces: AccesGemini, headersCompte: Record<string, string>, suivi: SuiviTacheLongue) => {
+  const { signal, onProgress, onPartial } = suivi;
   /**
    * Libere l'enregistrement laisse par la fonction d'arriere-plan. Sans appel,
    * chaque import laissait un resultat complet dans le magasin, indefiniment.
@@ -240,7 +260,8 @@ const executerEnArrierePlan = async (
    */
   const ranger = () => {
     void fetch(`${URL_STATUT}?id=${encodeURIComponent(jobId)}&fin=1`, {
-      method: "GET",
+      method: Object.keys(headersCompte).length ? "POST" : "GET",
+      headers: headersCompte,
       keepalive: true,
     }).catch(() => {});
   };
@@ -263,7 +284,7 @@ const executerEnArrierePlan = async (
 
     let statut: any;
     try {
-      const reponse = await fetch(`${URL_STATUT}?id=${encodeURIComponent(jobId)}`, { signal });
+      const reponse = await fetch(`${URL_STATUT}?id=${encodeURIComponent(jobId)}`, { signal, headers: headersCompte });
       statut = await reponse.json();
       echecsDaffilee = 0;
     } catch (e: any) {
@@ -283,6 +304,7 @@ const executerEnArrierePlan = async (
     }
     if (statut?.etat === "erreur") {
       ranger();
+      signalerAccesGeminiRefuse(acces, statut.code, statut.message);
       throw new Error(statut.message || "L'operation a echoue.");
     }
 
@@ -430,8 +452,8 @@ export const generateSceneImage = (
   signal?: AbortSignal
 ): Promise<string> => callGemini("generateSceneImage", [scene, stylePrompt, allCharacters, allEnvironments, config], signal);
 
-export const editGeneratedImage = (base64Image: string, prompt: string, referenceImage?: string): Promise<string> =>
-  callGemini("editGeneratedImage", [base64Image, prompt, referenceImage]);
+export const editGeneratedImage = (base64Image: string, prompt: string, referenceImage?: string, config?: GenConfig): Promise<string> =>
+  callGemini("editGeneratedImage", [base64Image, prompt, referenceImage, config]);
 
 export const createCharacterFromPrompt = (userPrompt: string): Promise<Omit<Character, "id" | "status" | "imageUrl">> =>
   callGemini("createCharacterFromPrompt", [userPrompt]);

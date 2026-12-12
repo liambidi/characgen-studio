@@ -27,18 +27,22 @@ import { GoogleGenAI, Type } from "@google/genai";
 import {
   LIMITES,
   MAGASIN_ANALYSES,
-  MODELES,
   PREFIXE_LIMITE,
-  ErreurDeSaisie,
   analyserRecit,
   decouperEnScenes,
   estModeleIntrouvable,
   messageLisible,
+  modelesGemini,
   relirePersonnage,
   trouverDecorsManquants,
   trouverPersonnagesManquants,
   trouverScenesManquantes,
 } from "../shared/analyse.ts";
+import { ErreurAccesGemini } from "../shared/acces-gemini.ts";
+import { demandeOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
+import { exigerSession, ouvrirDonneesCompte, verifierOrigine } from "../shared/compte.ts";
+import { lireAccesGeminiAvecCompte } from "../shared/gemini-compte.ts";
+import { genererTexteOpenAI } from "../shared/openai.ts";
 
 /** Un identifiant de travail est un UUID fabrique par le navigateur. */
 const IDENTIFIANT_VALIDE = /^[0-9a-f-]{16,64}$/i;
@@ -71,32 +75,36 @@ const estLimite = async (ip: string): Promise<boolean> => {
   }
 };
 
-const getAi = () => new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
-
 /**
  * Lance une generation en essayant chaque modele du role jusqu'a ce que l'un
  * reponde. Seule une erreur "modele introuvable" declenche l'essai suivant :
  * un quota depasse ou un filtre de contenu doit remonter tel quel.
  */
 const genererAvecRepli = async (
+  ai: GoogleGenAI,
+  apiKey: string,
+  modeGratuit: boolean,
   role: "texteExpert" | "texteRapide",
   requete: { contents: any; config?: any }
 ) => {
-  const modeles = MODELES[role];
+  const modeles = modelesGemini(role, modeGratuit);
   let derniereErreur: any;
 
   for (const model of modeles) {
     try {
-      return await getAi().models.generateContent({ ...requete, model });
+      return await ai.models.generateContent({ ...requete, model });
     } catch (e: any) {
       derniereErreur = e;
-      if (!estModeleIntrouvable(e)) throw e;
+      if (!estModeleIntrouvable(e)) {
+        const { message, status, code } = messageLisible(e, apiKey);
+        throw code ? new ErreurAccesGemini(code, message, status) : Object.assign(new Error(message), { status });
+      }
       console.warn(`Modele ${model} indisponible, essai du suivant.`);
     }
   }
   throw new Error(
     `Aucun modele disponible pour cette tache. Modeles essayes : ${modeles.join(", ")}. ` +
-      `Derniere reponse de Google : ${derniereErreur?.message || "inconnue"}`
+    `Derniere reponse de Google : ${messageLisible(derniereErreur, apiKey).message}`
   );
 };
 
@@ -116,8 +124,10 @@ export default async (req: Request, context: Context) => {
   // Netlify a deja repondu 202 au navigateur. Tout ce qui suit ne peut donc plus
   // communiquer que par le magasin : la moindre sortie non ecrite serait un
   // navigateur qui attend indefiniment.
+  if (req.method !== "POST") return;
   const magasin = getStore(MAGASIN_ANALYSES);
   let identifiant = "";
+  let apiKey = "";
 
   const ecrire = async (etat: Record<string, unknown>) => {
     if (!identifiant) return;
@@ -150,22 +160,25 @@ export default async (req: Request, context: Context) => {
       hints,
     } = corps as Record<string, any>;
 
-    if (!jobId || !IDENTIFIANT_VALIDE.test(jobId)) {
+    if (typeof jobId !== "string" || !IDENTIFIANT_VALIDE.test(jobId)) {
       console.error("Identifiant de travail absent ou mal forme.");
       return;
     }
-    identifiant = jobId;
+    const lireVariable = (nom: string) => process.env[nom];
+    const openai = demandeOpenAI(req) ? await exigerAccesOpenAI(req, lireVariable, getStore) : null;
+    if (openai) {
+      identifiant = `${openai.compte.id}/${jobId}`;
+    } else if (req.headers.has("X-CharacGen-Compte")) {
+      verifierOrigine(req);
+      const comptes = ouvrirDonneesCompte(getStore, process.env.CHARACGEN_ACCOUNT_SECRET);
+      const compte = await exigerSession(req, comptes);
+      identifiant = `${compte.id}/${jobId}`;
+    } else {
+      identifiant = jobId;
+    }
 
     if (!TACHES_CONNUES.includes(tache)) {
       await ecrire({ etat: "erreur", message: `Tache inconnue : ${String(tache).slice(0, 40)}.` });
-      return;
-    }
-
-    if (!process.env.GEMINI_API_KEY) {
-      await ecrire({
-        etat: "erreur",
-        message: "La cle GEMINI_API_KEY n'est pas configuree sur le serveur.",
-      });
       return;
     }
 
@@ -173,6 +186,9 @@ export default async (req: Request, context: Context) => {
       await ecrire({ etat: "erreur", message: "Trop de requetes, reessayez dans une minute." });
       return;
     }
+
+    const gemini = openai ? null : await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
+    apiKey = openai?.apiKey ?? gemini!.apiKey;
 
     // Verifie avant toute depense. Les fonctions d'analyse refuseraient aussi ce
     // texte, mais seulement apres avoir demarre : autant le dire tout de suite.
@@ -218,7 +234,15 @@ export default async (req: Request, context: Context) => {
       await ecrire({ etat: "encours", etape: dernierEtape, partiel: donnees });
     };
 
-    const outils = { Type, generer: genererAvecRepli, progres, partiel };
+    const generer: import("../shared/analyse.ts").OutilsAnalyse["generer"] = openai
+      ? (role, requete) => genererTexteOpenAI(apiKey, requete, openai.compte.id, { rapide: role === "texteRapide" })
+      : genererAvecRepli.bind(null, new GoogleGenAI({ apiKey }), apiKey, gemini!.modeGratuit);
+    const outils = {
+      Type,
+      generer,
+      progres,
+      partiel,
+    };
 
     let resultat: unknown;
 
@@ -263,12 +287,8 @@ export default async (req: Request, context: Context) => {
     }
 
     await ecrire({ etat: "termine", resultat });
-  } catch (e: any) {
-    if (e instanceof ErreurDeSaisie) {
-      await ecrire({ etat: "erreur", message: e.message });
-      return;
-    }
-    console.error("Tache en arriere-plan impossible :", e);
-    await ecrire({ etat: "erreur", message: messageLisible(e).message });
+  } catch (e) {
+    const { message, code } = e instanceof ErreurAccesGemini ? e : messageLisible(e, apiKey);
+    await ecrire({ etat: "erreur", message, code });
   }
 };

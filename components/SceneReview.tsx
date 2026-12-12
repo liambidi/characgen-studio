@@ -497,11 +497,11 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                                 </div>
                             </div>
 
-                            {/* Le décor part en description écrite, pas en image de
-                                référence : une image pèse plus qu'une phrase qui dit
-                                de ne pas en copier le cadrage, et le plan finissait
-                                cadré comme le décor. Cette case rétablit l'ancien
-                                comportement quand on veut vraiment la même pièce. */}
+                            {/* Depuis le 2026-12-10, l'image du décor part avec chaque
+                                scène, pour ses matières, couleurs et formes, avec
+                                consigne de ne pas reprendre son cadrage. La case
+                                impose en plus exactement ce lieu : architecture,
+                                palette et matières. */}
                             {scene.environmentId && (
                                 <label className="flex items-start gap-2 mb-4 cursor-pointer text-slate-400 hover:text-slate-200 transition-colors w-fit">
                                     <input
@@ -513,8 +513,8 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                                     <span className="text-[11px] leading-snug max-w-md">
                                         <span className="font-semibold">Verrouiller ce décor sur son image</span>
                                         <span className="block opacity-70">
-                                            Par défaut le décor sert de repère écrit, ce qui laisse la caméra suivre
-                                            l'action. Cochez pour retrouver exactement la pièce du décor généré.
+                                            Par défaut l'image du décor donne ses matières, ses couleurs et ses formes,
+                                            et la caméra suit l'action. Cochez pour retrouver exactement la pièce du décor généré.
                                         </span>
                                     </span>
                                 </label>

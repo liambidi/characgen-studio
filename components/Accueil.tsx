@@ -10,6 +10,13 @@ interface AccueilProps {
   onImporter: () => void;
   onDemonstration: () => void;
   onAide: () => void;
+  onAccesGemini: () => void;
+  fournisseurIA: "Gemini" | "OpenAI";
+  enLigne: boolean;
+  changementCompteBloque: boolean;
+  onCompte: () => void;
+  erreurListe: string;
+  onRecharger: () => void;
   onSupprimer: (id: string) => void;
   libelleEtape: (etape: AppStep) => string;
   rangEtape: (etape: AppStep) => number;
@@ -30,7 +37,7 @@ const Vignette: React.FC<{ apercu?: string; classe: string }> = ({ apercu, class
   );
 
 const ActionNouvelle: React.FC<{ onClick: () => void }> = ({ onClick }) => (
-  <button onClick={onClick} className="accueil__bouton accueil__bouton--nouveau">
+  <button onClick={onClick} aria-label="Nouveau récit" className="accueil__bouton accueil__bouton--nouveau">
     <i className="fas fa-plus" aria-hidden="true"></i><span>Nouveau récit</span>
   </button>
 );
@@ -69,14 +76,15 @@ const RepereParcours: React.FC<{ onAide: () => void }> = ({ onAide }) => (
   </section>
 );
 
-const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onDemonstration, onAide, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
+const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onDemonstration, onAide, onAccesGemini, fournisseurIA, enLigne, changementCompteBloque, onCompte, erreurListe, onRecharger, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
   const [recent, ...autres] = fiches;
   const progression = recent?.nbScenes ? Math.round((recent.nbPlanches / recent.nbScenes) * 100) : 0;
+  const stockage = enLigne ? "Vos récits sont sauvegardés dans votre compte." : "Vos récits sont enregistrés dans ce navigateur.";
 
   const demanderSuppression = async (fiche: FicheProjet) => {
     const oui = await confirmer(
       `Supprimer « ${fiche.titre} » ?`,
-      "Le récit, ses personnages et toutes ses planches seront effacés de ce navigateur. Cette action est définitive : exportez le projet d'abord si vous voulez le garder.",
+      `Le récit, ses personnages et toutes ses planches seront effacés ${enLigne ? "de votre compte" : "de ce navigateur"}. Cette action est définitive.`,
       { libelleConfirmer: 'Supprimer', dangereux: true }
     );
     if (oui) onSupprimer(fiche.id);
@@ -90,11 +98,22 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
           <span>CharacGen <em>Studio</em></span>
         </div>
         <div className="accueil__entete-actions">
+          <button type="button" onClick={onCompte} className="accueil__aide disabled:opacity-50" disabled={changementCompteBloque}>
+            <i className="fas fa-user" aria-hidden="true"></i><span>{enLigne ? "Mon compte" : "Connexion"}</span>
+          </button>
+          <button type="button" onClick={onAccesGemini} className="accueil__aide">
+            <i className="fas fa-key" aria-hidden="true"></i><span>Accès {fournisseurIA}</span>
+          </button>
           <button onClick={onAide} className="accueil__aide"><i className="fas fa-circle-question" aria-hidden="true"></i><span>Aide</span></button>
           {fiches.length > 0 && <ActionNouvelle onClick={onNouveau} />}
         </div>
       </header>
 
+      {erreurListe && (
+        <p className="text-sm text-red-300" role="status">
+          {erreurListe} <button type="button" className="ml-2 min-h-11 underline" onClick={onRecharger}>Réessayer</button>
+        </p>
+      )}
       {recent ? (
         <>
           <RepereParcours onAide={onAide} />
@@ -146,7 +165,7 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
             </aside>}
 
             <footer className="accueil__pied">
-              <div><h2>Un récit de plus ?</h2><p>Commencez avec un nouveau texte ou reprenez une sauvegarde exportée.</p><p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> Vos récits sont enregistrés dans ce navigateur.</p></div>
+              <div><h2>Un récit de plus ?</h2><p>Commencez avec un nouveau texte ou reprenez une sauvegarde exportée.</p><p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> {stockage}</p></div>
               <div className="accueil__pied-actions"><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
             </footer>
           </div>
@@ -160,7 +179,7 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
               rien, donc celui de quelqu'un qui ne sait pas ce qu'il obtiendrait. */}
           <div className="accueil__vide-actions"><ActionDemonstration onClick={onDemonstration} /><ActionNouvelle onClick={onNouveau} /><button onClick={onImporter} className="accueil__bouton accueil__bouton--secondaire"><i className="fas fa-file-import" aria-hidden="true"></i> Importer un projet</button></div>
           <RepereParcours onAide={onAide} />
-          <p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> Vos récits sont enregistrés dans ce navigateur.</p>
+          <p className="accueil__stockage"><i className="fas fa-hard-drive" aria-hidden="true"></i> {stockage}</p>
         </section>
       )}
     </main>

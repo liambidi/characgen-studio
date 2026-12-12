@@ -118,7 +118,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
 
       {isOpen && (
         <div
-          className="fixed bottom-24 right-4 sm:right-6 z-[90] w-[min(24rem,calc(100vw-2rem))] h-[min(32rem,calc(100vh-9rem))] bg-surface border border-white/10 rounded-2xl shadow-2xl flex flex-col animate-fade-in overflow-hidden print:hidden"
+          className="assistant-panneau fixed bottom-24 right-4 sm:right-6 z-[90] w-[min(24rem,calc(100vw-2rem))] h-[min(32rem,calc(100vh-9rem))] bg-surface border border-white/10 rounded-2xl shadow-2xl flex flex-col animate-fade-in overflow-hidden print:hidden"
           role="dialog"
           aria-label="Assistant créatif"
         >

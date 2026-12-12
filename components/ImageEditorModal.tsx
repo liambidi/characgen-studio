@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { editGeneratedImage } from '../services/geminiService';
 import { lireImageChoisie } from '../services/fichiers';
 import { notifierErreur } from '../services/notifications';
+import type { GenConfig } from '../types';
 
 interface ImageEditorModalProps {
   imageUrl: string;
+  config: GenConfig;
   onClose: () => void;
   onSave: (newUrl: string) => void;
 }
@@ -17,7 +19,7 @@ interface ImageEditorModalProps {
  * ne reagissait pas non plus a la touche Echap, ne rendait jamais le focus, et
  * ses images n'avaient pas de texte alternatif.
  */
-const ImageEditorModal: React.FC<ImageEditorModalProps> = ({ imageUrl, onClose, onSave }) => {
+const ImageEditorModal: React.FC<ImageEditorModalProps> = ({ imageUrl, config, onClose, onSave }) => {
   const [prompt, setPrompt] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [currentImage, setCurrentImage] = useState(imageUrl);
@@ -85,7 +87,7 @@ const ImageEditorModal: React.FC<ImageEditorModalProps> = ({ imageUrl, onClose, 
 
     setIsProcessing(true);
     try {
-      const nouvelleUrl = await editGeneratedImage(currentImage, consigne, referenceImage || undefined);
+      const nouvelleUrl = await editGeneratedImage(currentImage, consigne, referenceImage || undefined, config);
       setCurrentImage(nouvelleUrl);
       setHistorique((prev) => [...prev, nouvelleUrl]);
       setPrompt('');

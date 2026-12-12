@@ -64,9 +64,8 @@ class FrontiereErreur extends Component<Props, State> {
                   L'affichage s'est interrompu
                 </h1>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Un problème a empêché la page de se dessiner. Votre projet reste enregistré dans ce
-                  navigateur : rechargez la page, puis utilisez « Restaurer la sauvegarde » dans le menu
-                  Sauvegarder pour retrouver votre travail.
+                  Un problème a empêché la page de s’afficher. Rechargez la page et ouvrez votre récit
+                  depuis l’accueil pour reprendre à la dernière sauvegarde.
                 </p>
               </div>
             </div>

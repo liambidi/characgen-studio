@@ -230,7 +230,7 @@ const migrerSiNecessaire = async (): Promise<void> => {
   }
 };
 
-const construireFiche = async (
+export const construireFiche = async (
   id: string,
   projet: ProjetEnregistre,
   precedente: FicheProjet | undefined

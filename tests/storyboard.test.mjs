@@ -73,14 +73,38 @@ test("les personnages sans planche recoivent leur description ecrite", () => {
 // Le decor impose
 // ---------------------------------------------------------------------------
 
-test("l'image du decor n'est envoyee que si l'utilisateur l'a verrouillee", () => {
+test("l'image du decor part par defaut, et le verrou garde le sens « exactement ce lieu »", () => {
+  // Choix du 2026-12-10 : les fiches ecrivent « non precise », et sans image
+  // chaque scene comblait le vide a sa facon (un phare different par scene).
+  assert.match(SOURCE, /decorAvecImage/);
+  assert.match(SOURCE, /SET DESIGN of/);
+  assert.match(SOURCE, /Do NOT take its framing, its camera angle or its composition/);
+  // Le verrou existe toujours et garde sa consigne propre.
   assert.match(SOURCE, /decorVerrouille/);
   assert.match(SOURCE, /scene\.verrouillerDecor/);
-  // L'ancienne consigne, qui envoyait l'image en demandant de ne pas la suivre.
+  assert.match(SOURCE, /LOCKED SET of/);
+  // L'ancienne consigne, qui parlait de « layout » et ne marchait pas.
   assert.ok(
     !/DO NOT COPY THE LAYOUT/.test(SOURCE),
     "cette consigne accompagnait une image envoyee systematiquement, ce qui ne marchait pas"
   );
+});
+
+test("un trait « non precise » est pris sur l'image de reference, pas invente", () => {
+  // Le phare raye de la demonstration venait d'une fiche qui avait invente.
+  assert.match(SOURCE, /const TRAITS_NON_PRECISES_REFERENCE/);
+  assert.match(SOURCE, /const TRAITS_NON_PRECISES_CREATION/);
+  assert.match(SOURCE, /non précisé/);
+  assert.match(SOURCE, /\$\{TRAITS_NON_PRECISES_REFERENCE\}/);
+  assert.equal((SOURCE.match(/\$\{TRAITS_NON_PRECISES_CREATION\}/g) || []).length, 2, "planche et decor");
+});
+
+test("un texte trop long passe par son resume, pas par une coupure net", () => {
+  assert.match(SOURCE, /const texteOuResume/);
+  assert.match(SOURCE, /texteOuResume\(character\.physicalDescription, character\.promptImage\)/);
+  assert.match(SOURCE, /texteOuResume\(env\.description, env\.promptImage\)/);
+  assert.match(SOURCE, /texteOuResume\(scene\.description, scene\.promptImage\)/);
+  assert.match(TYPES, /promptImage\?: string/);
 });
 
 test("le decor a une existence ecrite, utilisable sans image", () => {

@@ -117,10 +117,19 @@ const Rail: React.FC<RailProps> = ({
         <i className={`fas ${replie ? 'fa-angle-right' : 'fa-angle-left'}`} aria-hidden="true"></i>
       </button>
 
-      <div className="rail__marque">
+      {/* L'enseigne ramene a l'accueil, comme sur la plupart des sites. Le
+          libelle accessible dit ce que fait le clic : un lecteur d'ecran
+          n'annoncerait sinon que le nom du produit. */}
+      <button
+        type="button"
+        className="rail__marque"
+        onClick={onAccueil}
+        aria-label="CharacGen Studio, enregistrer et revenir a l'accueil"
+        title="Enregistrer et revenir a l'accueil"
+      >
         <span className="rail__sceau" aria-hidden="true"><i className="fas fa-feather-pointed"></i></span>
         <span className="rail__nom">CharacGen <span>Studio</span></span>
-      </div>
+      </button>
 
       <button type="button" className="rail__projet" onClick={onAccueil} title="Revenir a la liste des projets">
         <b>{titreProjet || 'Recit sans titre'}</b>

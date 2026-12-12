@@ -3,9 +3,10 @@ dist/
 .netlify/
 
 # Secrets : ne jamais partager
+/.en
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # Journaux et fichiers temporaires
 *.log
@@ -21,3 +22,4 @@ scripts/.images-demonstration/
 
 # Captures de travail de l outil de design, pas du code.
 .impeccable/
+scripts/.images-demonstration-paysage/

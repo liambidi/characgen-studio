@@ -66,9 +66,14 @@ FAMILLES = ("characters", "environments", "scenes")
 # attend. Ces planches sont vues en vignette et en pleine page, jamais imprimees.
 RESOLUTION = "1K"
 
-# Le projet est en cadrage paysage, et l'application impose le meme ratio aux
-# planches de personnage qu'aux scenes (RATIO_PLANCHE dans App.tsx).
-RATIO = "3:2"
+# Les memes proportions que l'application depuis le format unique 16 x 24 :
+# decors et scenes en 2:3, vertical comme la page du livre (RATIO_ILLUSTRATION
+# dans services/formats.ts), et planches de personnage en 3:2, parce que les
+# trois vues cote a cote ont besoin de largeur (RATIO_PLANCHE dans App.tsx).
+# Une image dans une autre proportion deborde de son cadre : c'est ce qui
+# cassait la couverture et le storyboard de la demonstration.
+RATIO_PLANCHE = "3:2"
+RATIO_ILLUSTRATION = "2:3"
 
 # Recompression. Ce que Google renvoie est deja du JPEG, mais genereusement
 # encode : le reencoder a cette largeur divise le poids par plusieurs fois sans
@@ -180,7 +185,8 @@ def main():
     donnees = json.loads(FICHIER.read_text(encoding="utf-8"))
     projet = donnees["project"]
     style = projet["stylePrompt"]
-    config = {"resolution": RESOLUTION, "aspectRatio": RATIO}
+    config_planche = {"resolution": RESOLUTION, "aspectRatio": RATIO_PLANCHE}
+    config = {"resolution": RESOLUTION, "aspectRatio": RATIO_ILLUSTRATION}
     site = options.site.rstrip("/")
 
     if options.compacter_seulement:
@@ -208,7 +214,7 @@ def main():
         bruts[("characters", perso["id"])] = image_de(
             "characters",
             perso,
-            lambda p=perso: appeler(site, "generateCharacterImage", [p, style, config]),
+            lambda p=perso: appeler(site, "generateCharacterImage", [p, style, config_planche]),
         )
 
     # Les references envoyees aux scenes sont les images telles que Google les a

@@ -1,20 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { lirePreference, ecrirePreference } from '../services/dataService';
+import { FORMAT_LIVRE } from '../services/formats';
 import { AppStep } from '../types';
 
 interface OnboardingTourProps {
   step: AppStep;
 }
 
-/**
- * Un conseil par étape du parcours.
- *
- * Ce tableau en comptait six alors que la barre de navigation en propose sept :
- * l'étape Décors n'avait aucune explication, et la numérotation affichée ne
- * correspondait donc à rien. Le conseil de la dernière étape renvoyait par
- * ailleurs vers le bouton Imprimer du navigateur, alors qu'un bouton
- * « Télécharger en PDF » fabrique le livre au format de reliure choisi.
- */
+/** Un conseil par étape du parcours. */
 const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: string; stepNumber: number }> = {
   [AppStep.UPLOAD]: {
     title: "Bienvenue dans le Studio",
@@ -42,7 +35,7 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
   },
   [AppStep.SCENE_REVIEW]: {
     title: "Le séquencier",
-    content: "Votre récit est découpé en scènes. Vérifiez que chacune porte les bons personnages et un décor, puis choisissez le format de reliure du livre, en bas de l'écran. Vous pouvez réordonner, insérer ou retirer des scènes.",
+    content: "Votre récit est découpé en scènes. Vérifiez les personnages et le décor de chacune. Vous pouvez réordonner, insérer ou retirer des scènes.",
     icon: "fa-list-ol",
     stepNumber: 5
   },
@@ -54,7 +47,7 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
   },
   [AppStep.FINAL_BOOK]: {
     title: "Votre livre",
-    content: "L'assemblage final, où le texte d'origine côtoie vos illustrations. Le bouton « Télécharger en PDF » fabrique le fichier au format de reliure choisi à l'étape 5. Le bouton Ebook produit une version web dans une archive.",
+    content: `Feuilletez le livre et téléchargez-le en PDF au format ${FORMAT_LIVRE.dimensions}. Le menu « Autres façons de sortir le livre » propose aussi un EPUB et une page Web.`,
     icon: "fa-book-open",
     stepNumber: 7
   }

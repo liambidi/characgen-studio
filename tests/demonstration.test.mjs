@@ -124,10 +124,8 @@ test("le rejeu est interruptible a chaque attente", () => {
   // Sans signal, un rejeu continue de poser des etapes sur un ecran que le
   // visiteur a quitte, et ecrase le projet qu'il vient d'ouvrir.
   assert.ok(MODULE.includes("AbortSignal"), "aucun signal d'interruption");
-  assert.ok(
-    /const patienter =[\s\S]{0,400}signal\.addEventListener\("abort"/.test(MODULE),
-    "l'attente n'ecoute pas l'interruption",
-  );
+  const attente = MODULE.slice(MODULE.indexOf("const patienter ="), MODULE.indexOf("const RYTHME ="));
+  assert.match(attente, /signal\.addEventListener\("abort"/, "l'attente n'ecoute pas l'interruption");
 });
 
 test("la duree annoncee sur le bouton correspond au rythme du module", () => {

@@ -620,8 +620,8 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
               de son champ de vision.
             */}
             <p className="liseur-colophon-suite">
-              Sous le livre, <strong>Télécharger en PDF</strong> fabrique le fichier au format de
-              reliure choisi. <strong>Sommaire</strong> ramène à n'importe quelle planche.
+              <strong>Télécharger en PDF</strong> crée un fichier à imprimer.{' '}
+              <strong>Sommaire</strong> ramène à n'importe quelle planche.
             </p>
           </div>
         </div>
