@@ -9,8 +9,10 @@ import { BlobsServer } from "@netlify/blobs/server";
 import compte from "../netlify/functions/compte.mts";
 import projets from "../netlify/functions/projets-compte.mts";
 import analyseStatut from "../netlify/functions/analyse-statut.mts";
+import analyseBackground from "../netlify/functions/analyse-background.mts";
 import openaiImage from "../netlify/functions/openai-image-background.mts";
 import { ouvrirDonneesCompte } from "../netlify/shared/compte.ts";
+import { empreinteAccesOpenAI, exigerAccesOpenAI } from "../netlify/shared/acces-openai.ts";
 import { lireAccesGeminiAvecCompte } from "../netlify/shared/gemini-compte.ts";
 import { MAGASIN_ANALYSES } from "../netlify/shared/analyse.ts";
 
@@ -27,9 +29,12 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   const alice = { id: "11111111-1111-4111-8111-111111111111", email: "alice@example.test" };
   const bob = { id: "22222222-2222-4222-8222-222222222222", email: "bob@example.test" };
   const cleOpenAI = "sk-cle-openai-factice-pour-alice";
+  const clePersonnelleOpenAI = "sk-proj-cle-factice-characgen";
+  const cleOpenAIRevoquee = "sk-proj-cle-revoquee-characgen";
   process.env.OPENAI_API_KEY = cleOpenAI;
   process.env.CHARACGEN_OPENAI_ACCOUNT_EMAIL = alice.email;
   let imagesOpenAI = 0;
+  const appelsOpenAI = [];
   const utilisateurs = new Map([[alice.email, alice], [bob.email, bob]]);
   const motsDePasse = new Map([...utilisateurs.keys()].map((email) => [email, "mot-de-passe-de-test"]));
   const nouveauSecret = "nouveau-mot-de-passe-test";
@@ -40,7 +45,22 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
     const cible = new URL(url);
     if (cible.hostname === "localhost" && cible.port === String(port)) return fetchLocal(url, options);
     if (cible.origin === "https://api.openai.com") {
-      assert.equal(options.headers.Authorization, `Bearer ${cleOpenAI}`);
+      const cle = options.headers.Authorization.slice("Bearer ".length);
+      appelsOpenAI.push({ cle, chemin: cible.pathname });
+      if (cle === cleOpenAIRevoquee) return Response.json({ error: { code: "invalid_api_key" } }, { status: 401 });
+      assert.ok([cleOpenAI, clePersonnelleOpenAI].includes(cle));
+      if (cible.pathname.startsWith("/v1/models/")) return Response.json({ id: cible.pathname.split("/").at(-1) });
+      if (cible.pathname === "/v1/responses") {
+        assert.equal(cle, clePersonnelleOpenAI);
+        assert.equal(JSON.parse(options.body).text.format.type, "json_schema");
+        return Response.json({
+          status: "completed",
+          output: [{ type: "message", content: [{
+            type: "output_text",
+            text: JSON.stringify({ characters: [{ name: "Lise" }], environments: [], suggestedStyle: "Aquarelle" }),
+          }] }],
+        });
+      }
       assert.equal(cible.pathname, "/v1/images/generations");
       imagesOpenAI++;
       return Response.json({ data: [{ b64_json: "YWJj" }] });
@@ -182,6 +202,32 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   assert.equal((await (await statutImage(a)).json()).resultat, "data:image/jpeg;base64,YWJj");
   assert.deepEqual(await (await statutImage(b)).json(), { etat: "attente" });
 
+  const imageVisiteur = crypto.randomUUID();
+  await getStore(MAGASIN_ANALYSES).setJSON(imageVisiteur, {
+    etat: "image-en-attente", maj: Date.now(),
+    demande: { contents: { parts: [{ text: "Illustration visiteur" }] } },
+    empreinte: await empreinteAccesOpenAI(imageVisiteur, clePersonnelleOpenAI),
+  });
+  const lancerImageVisiteur = (cle) => openaiImage(requete("/image", "POST",
+    { Authorization: `OpenAI ${cle}` }, JSON.stringify({ jobId: imageVisiteur })));
+  const statutImageVisiteur = () => analyseStatut(requete(`/statut?id=${imageVisiteur}`)).then((r) => r.json());
+  assert.deepEqual(await statutImageVisiteur(), { etat: "attente" });
+  await lancerImageVisiteur(cleOpenAIRevoquee);
+  assert.equal(imagesOpenAI, 1);
+  await Promise.all([lancerImageVisiteur(clePersonnelleOpenAI), lancerImageVisiteur(clePersonnelleOpenAI)]);
+  assert.equal(imagesOpenAI, 2);
+  assert.equal((await statutImageVisiteur()).resultat, "data:image/jpeg;base64,YWJj");
+  assert.deepEqual(appelsOpenAI.at(-1), { cle: clePersonnelleOpenAI, chemin: "/v1/images/generations" });
+
+  const analyserOpenAI = async (cle) => {
+    const jobId = crypto.randomUUID();
+    const text = "Lise traversa le village avant midi. Elle s’arrêta à la fontaine puis rentra chez elle.";
+    await analyseBackground(requete("/analyse", "POST", { Authorization: `OpenAI ${cle}` }, JSON.stringify({ jobId, text })), context);
+    return analyseStatut(requete(`/statut?id=${jobId}`)).then((r) => r.json());
+  };
+  assert.equal((await analyserOpenAI(clePersonnelleOpenAI)).resultat.characters[0].name, "Lise");
+  assert.equal((await analyserOpenAI(cleOpenAIRevoquee)).code, "openai_cle");
+
   const projet = "/api/projets-compte?id=recit-prive";
   const rev = () => `${Date.now()}-${crypto.randomUUID()}`;
   const premiere = rev();
@@ -212,7 +258,24 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false });
   const liste = await (await appelProjet("/api/projets-compte", "GET", retour)).json();
   assert.equal(liste[0].titre, fiche.titre);
+  const enregistrerOpenAI = (cle, images = true) => appelerCompte("enregistrer-cle", { fournisseur: "openai", cle, images }, retour);
+  assert.equal((await enregistrerOpenAI(clePersonnelleOpenAI, false)).status, 400);
+  assert.equal((await enregistrerOpenAI(cleOpenAIRevoquee)).status, 401);
+  assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false });
+  const openaiSauvee = await enregistrerOpenAI(clePersonnelleOpenAI);
+  assert.equal(openaiSauvee.status, 200);
+  const donneesCoffre = await openaiSauvee.json();
+  assert.equal(donneesCoffre.fournisseurCle, "openai");
+  assert.equal(donneesCoffre.images, true);
+  assert.ok(!JSON.stringify(donneesCoffre).includes(clePersonnelleOpenAI));
+  assert.ok(!JSON.stringify(await magasin.get(`${alice.id}/gemini`, { type: "json" })).includes(clePersonnelleOpenAI));
+  const lireCleOpenAI = (headers) => exigerAccesOpenAI(requete("/api/gemini", "POST", { ...headers, Authorization: "OpenAI-Compte" }),
+    (nom) => process.env[nom], getStore);
+  assert.deepEqual(await lireCleOpenAI(await connexion(alice)), { apiKey: clePersonnelleOpenAI, compteId: alice.id });
+  await assert.rejects(lireCleOpenAI(b), { code: "openai_cle" });
+  await assert.rejects(lireCle(retour), { code: "acces_requis" });
   assert.equal((await appelerCompte("supprimer-cle", {}, retour)).status, 200);
+  await assert.rejects(lireCleOpenAI(retour), { code: "openai_cle" });
   await assert.rejects(lireCle(retour), { code: "acces_requis" });
   assert.equal((await appelProjet(projet, "DELETE", { ...retour, "X-CharacGen-Version": suivante })).status, 200);
   await Promise.all(travaux);

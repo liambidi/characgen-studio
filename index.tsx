@@ -25,7 +25,7 @@ function Studio() {
   const [etat, setEtat] = useState<EtatCompte | null>(null);
   const [lien, setLien] = useState(lienInitial);
   const changerCompte = (suivant: EtatCompte) => {
-    setCompteGemini(suivant.compte?.id ?? null, suivant.gemini === true, suivant.images === true, suivant.openai === true);
+    setCompteGemini(suivant.compte?.id ?? null, suivant.gemini === true, suivant.images === true, suivant.openai === true, suivant.fournisseurCle);
     setEtat(suivant);
   };
   useEffect(() => {

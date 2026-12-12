@@ -92,8 +92,11 @@ export const creerSession = async (req: Request, magasin: Store, compte: Compte)
   return cookie(jeton, DUREE_SESSION);
 };
 
-type Coffre = { iv: string; chiffre: string; images: boolean };
+export type FournisseurCle = "gemini" | "openai";
+type Coffre = { iv: string; chiffre: string; images: boolean; fournisseur?: FournisseurCle };
 const cheminCoffre = (compte: Compte) => `${compte.id}/gemini`;
+const contexteCoffre = (compte: Compte, images: boolean, fournisseur?: FournisseurCle) =>
+  utf8.encode(`${cheminCoffre(compte)}:${images}${fournisseur === "openai" ? ":openai" : ""}`);
 const cleChiffrement = (secret: string) => {
   const octets = Uint8Array.from(secret.match(/.{2}/g) ?? [], (paire) => parseInt(paire, 16));
   return crypto.subtle.importKey("raw", octets, "AES-GCM", false, ["encrypt", "decrypt"]);
@@ -101,14 +104,20 @@ const cleChiffrement = (secret: string) => {
 
 export const etatCoffre = async (magasin: Store, compte: Compte) => {
   const coffre: Coffre | null = await magasin.get(cheminCoffre(compte), { type: "json" });
-  return coffre ? { gemini: true, images: coffre.images } : { gemini: false, images: false };
+  return {
+    gemini: !!coffre && coffre.fournisseur !== "openai",
+    images: coffre?.images ?? false,
+    fournisseurCle: coffre?.fournisseur,
+  };
 };
 
-export const ecrireCoffre = async (magasin: Store, compte: Compte, secret: string, apiKey: string, images: boolean) => {
+export const ecrireCoffre = async (
+  magasin: Store, compte: Compte, secret: string, apiKey: string, images: boolean, fournisseur?: FournisseurCle,
+) => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const algorithme = { name: "AES-GCM", iv, additionalData: utf8.encode(`${cheminCoffre(compte)}:${images}`) };
+  const algorithme = { name: "AES-GCM", iv, additionalData: contexteCoffre(compte, images, fournisseur) };
   const chiffre = await crypto.subtle.encrypt(algorithme, await cleChiffrement(secret), utf8.encode(apiKey));
-  await magasin.setJSON(cheminCoffre(compte), { iv: encoder64(iv), chiffre: encoder64(new Uint8Array(chiffre)), images });
+  await magasin.setJSON(cheminCoffre(compte), { iv: encoder64(iv), chiffre: encoder64(new Uint8Array(chiffre)), images, fournisseur });
 };
 
 export const effacerCoffre = (magasin: Store, compte: Compte) => magasin.delete(cheminCoffre(compte));
@@ -119,8 +128,8 @@ export const lireCoffre = async (magasin: Store, compte: Compte, secret: string)
   const algorithme = {
     name: "AES-GCM",
     iv: decoder64(coffre.iv),
-    additionalData: utf8.encode(`${cheminCoffre(compte)}:${coffre.images}`),
+    additionalData: contexteCoffre(compte, coffre.images, coffre.fournisseur),
   };
   const clair = await crypto.subtle.decrypt(algorithme, await cleChiffrement(secret), decoder64(coffre.chiffre));
-  return { apiKey: new TextDecoder().decode(clair), modeGratuit: !coffre.images };
+  return { apiKey: new TextDecoder().decode(clair), modeGratuit: !coffre.images, fournisseur: coffre.fournisseur ?? "gemini" };
 };

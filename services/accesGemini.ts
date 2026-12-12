@@ -1,7 +1,11 @@
+import type { FournisseurCle } from "../netlify/shared/compte";
+
 export type AccesGemini =
   | { type: "personnel"; secret: string; images: boolean }
   | { type: "proprietaire"; secret: string; images: false }
   | { type: "openai"; images: true }
+  | { type: "openai-personnel"; secret: string; images: true }
+  | { type: "openai-compte"; images: true }
   | { type: "compte"; images: boolean };
 
 type DemandeAcces = { images: boolean; message: string };
@@ -13,14 +17,19 @@ const changements = new Set<() => void>();
 const operations = new Set<(acces: AccesGemini | null) => void>();
 
 export const lireDemandeAcces = () => demande;
-export const accesGeminiActif = () => acces !== null;
-export const setCompteGemini = (id: string | null, gemini: boolean, images: boolean, openai = false) => {
+export const lireTypeAcces = () => acces?.type;
+export const estAccesOpenAI = (selection: AccesGemini) =>
+  selection.type === "openai" || selection.type === "openai-personnel" || selection.type === "openai-compte";
+
+export const setCompteGemini = (id: string | null, gemini: boolean, images: boolean, openai = false, fournisseurCle?: FournisseurCle) => {
   if (compteId !== id) oublierAccesGemini();
   compteId = id;
-  if (id && (gemini || openai)) {
-    acces = openai ? { type: "openai", images: true } : { type: "compte", images };
+  if (id && (gemini || openai || fournisseurCle === "openai")) {
+    if (fournisseurCle === "openai") acces = { type: "openai-compte", images: true };
+    else if (openai && fournisseurCle !== "gemini") acces = { type: "openai", images: true };
+    else acces = { type: "compte", images };
     if (!demande?.images || acces.images) fermerAccesGemini(acces);
-  } else if (acces?.type === "compte" || acces?.type === "openai") {
+  } else if (acces?.type === "compte" || acces?.type === "openai" || acces?.type === "openai-compte") {
     oublierAccesGemini();
   }
 };
@@ -76,8 +85,9 @@ export const entetesGemini = (selection: AccesGemini): HeadersInit => ({
   "Content-Type": "application/json",
   ...entetesCompteGemini(),
   Authorization: selection.type === "openai" ? "OpenAI" : selection.type === "compte" ? "Compte"
-    : `${selection.type === "personnel" ? "Gemini" : "Bearer"} ${selection.secret}`,
-  ...(selection.images ? { "X-CharacGen-Paid": "1" } : {}),
+    : selection.type === "openai-compte" ? "OpenAI-Compte"
+    : `${selection.type === "openai-personnel" ? "OpenAI" : selection.type === "personnel" ? "Gemini" : "Bearer"} ${selection.secret}`,
+  ...(selection.type === "personnel" && selection.images ? { "X-CharacGen-Paid": "1" } : {}),
 });
 
 export const verifierAccesGemini = async (selection: AccesGemini, signal: AbortSignal) => {
@@ -85,7 +95,7 @@ export const verifierAccesGemini = async (selection: AccesGemini, signal: AbortS
     throw new Error("Ouvrez CharacGen en HTTPS ou sur localhost pour saisir votre accès.");
   }
   if (selection.type === "personnel" && selection.secret.startsWith("sk-")) {
-    throw new Error("Cette clé ne correspond pas à Gemini. Les clés OpenAI se configurent côté serveur pour le compte autorisé.");
+    throw new Error("Choisissez OpenAI pour utiliser cette clé API.");
   }
   const reponse = await fetch("/api/gemini", {
     method: "POST",
@@ -97,7 +107,7 @@ export const verifierAccesGemini = async (selection: AccesGemini, signal: AbortS
   });
   const donnees = await reponse.json().catch(() => null);
   if (!reponse.ok || donnees?.result !== true) {
-    throw new Error(donnees?.error || "Vérification Gemini indisponible sur ce serveur.");
+    throw new Error(donnees?.error || "La vérification de l’accès IA est indisponible sur ce serveur.");
   }
   if (signal.aborted) throw erreurAnnulation();
   if (demande?.images && !selection.images) {
@@ -113,7 +123,7 @@ export const validerAccesGemini = async (selection: AccesGemini, signal: AbortSi
 
 /** Une réponse à un ancien appel ne doit pas déconnecter le nouvel accès. */
 export const signalerAccesGeminiRefuse = (selection: AccesGemini, code: unknown, message: string, images = false) => {
-  if (selection !== acces || !["acces_requis", "acces_refuse", "cle_refusee"].includes(String(code))) return;
+  if (selection !== acces || !["acces_requis", "acces_refuse", "cle_refusee", "openai_cle", "openai_permissions", "openai_indisponible"].includes(String(code))) return;
   acces = null;
   ouvrirAccesGemini(images, message);
 };

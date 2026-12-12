@@ -165,10 +165,7 @@ export default async (req: Request, context: Context) => {
       return;
     }
     const lireVariable = (nom: string) => process.env[nom];
-    const openai = demandeOpenAI(req) ? await exigerAccesOpenAI(req, lireVariable, getStore) : null;
-    if (openai) {
-      identifiant = `${openai.compte.id}/${jobId}`;
-    } else if (req.headers.has("X-CharacGen-Compte")) {
+    if (req.headers.has("X-CharacGen-Compte")) {
       verifierOrigine(req);
       const comptes = ouvrirDonneesCompte(getStore, process.env.CHARACGEN_ACCOUNT_SECRET);
       const compte = await exigerSession(req, comptes);
@@ -187,6 +184,7 @@ export default async (req: Request, context: Context) => {
       return;
     }
 
+    const openai = demandeOpenAI(req) ? await exigerAccesOpenAI(req, lireVariable, getStore) : null;
     const gemini = openai ? null : await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
     apiKey = openai?.apiKey ?? gemini!.apiKey;
 
@@ -234,8 +232,20 @@ export default async (req: Request, context: Context) => {
       await ecrire({ etat: "encours", etape: dernierEtape, partiel: donnees });
     };
 
+    let erreurAccesOpenAI: ErreurAccesGemini | undefined;
     const generer: import("../shared/analyse.ts").OutilsAnalyse["generer"] = openai
-      ? (role, requete) => genererTexteOpenAI(apiKey, requete, openai.compte.id, { rapide: role === "texteRapide" })
+      ? async (role, requete) => {
+        if (erreurAccesOpenAI) throw erreurAccesOpenAI;
+        try {
+          return await genererTexteOpenAI(apiKey, requete, openai.compteId, { rapide: role === "texteRapide" });
+        } catch (e) {
+          // Une erreur d’accès concerne toutes les tranches du récit.
+          if (e instanceof ErreurAccesGemini && ["openai_cle", "openai_permissions", "openai_quota"].includes(e.code)) {
+            erreurAccesOpenAI = e;
+          }
+          throw e;
+        }
+      }
       : genererAvecRepli.bind(null, new GoogleGenAI({ apiKey }), apiKey, gemini!.modeGratuit);
     const outils = {
       Type,
@@ -286,6 +296,7 @@ export default async (req: Request, context: Context) => {
         break;
     }
 
+    if (erreurAccesOpenAI) throw erreurAccesOpenAI;
     await ecrire({ etat: "termine", resultat });
   } catch (e) {
     const { message, code } = e instanceof ErreurAccesGemini ? e : messageLisible(e, apiKey);

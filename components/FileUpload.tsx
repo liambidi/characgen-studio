@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { verifierFichierRecit, EXTENSIONS_RECIT } from '../services/fichiers';
+import { verifierFichierRecit, EXTENSIONS_RECIT, LIBELLE_FORMATS_RECIT } from '../services/fichiers';
 import { notifierErreur } from '../services/notifications';
 
 interface FileUploadProps {
@@ -8,7 +8,7 @@ interface FileUploadProps {
    * transmis plutot que relus : le fichier peut disparaitre entre les deux, et
    * une seconde lecture d'un roman de 20 Mo ne sert a rien.
    */
-  onFileSelect: (file: File, octets: Uint8Array) => void;
+  onFileSelect: (file: File, octets: Uint8Array) => Promise<void>;
   isLoading: boolean;
   /**
    * Etape en cours de l'analyse, par exemple "Lecture du recit : 4 tranches sur 12".
@@ -27,6 +27,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
    * clic lancerait deux lectures concurrentes.
    */
   const [lectureEnCours, setLectureEnCours] = useState(false);
+  const lectureActive = useRef(false);
 
   /**
    * Filtre unique pour les deux chemins d'entree.
@@ -38,17 +39,19 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
    * l'onglet sans un mot d'explication.
    */
   const accepter = useCallback(async (file: File | undefined | null) => {
-    if (!file) return;
+    if (!file || isLoading || lectureActive.current) return;
+    lectureActive.current = true;
     setLectureEnCours(true);
     try {
       const octets = await verifierFichierRecit(file);
-      onFileSelect(file, octets);
+      await onFileSelect(file, octets);
     } catch (erreur) {
       notifierErreur("Fichier refusé.", erreur);
     } finally {
+      lectureActive.current = false;
       setLectureEnCours(false);
     }
-  }, [onFileSelect]);
+  }, [isLoading, onFileSelect]);
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -123,15 +126,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
           </div>
 
           <h2 className="text-3xl font-heading font-bold text-white mb-3 tracking-tight">
-            {lectureEnCours ? 'Lecture du fichier...' : isLoading ? 'Analyse en cours...' : 'Importez votre Histoire'}
+            {isLoading ? 'Analyse en cours...' : lectureEnCours ? 'Lecture du fichier...' : 'Importez votre Histoire'}
           </h2>
 
           <p className="text-slate-400 max-w-sm mx-auto text-base leading-relaxed mb-8">
-            {lectureEnCours
-              ? "Vérification du contenu avant l'analyse."
-              : isLoading
+            {isLoading
               ? progression || "Préparation de l'analyse..."
-              : <>Glissez-déposez votre PDF ou fichier texte ici. <br/>Notre IA se chargera d'extraire le casting et les lieux.</>}
+              : lectureEnCours
+              ? "Extraction du texte avant l'analyse."
+              : <>Glissez-déposez votre récit ici. <br/>{LIBELLE_FORMATS_RECIT}.</>}
           </p>
           
           <button

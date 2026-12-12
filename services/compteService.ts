@@ -1,6 +1,6 @@
-import type { Compte } from "../netlify/shared/compte";
+import type { Compte, FournisseurCle } from "../netlify/shared/compte";
 
-export type EtatCompte = { compte: Compte | null; gemini?: boolean; images?: boolean; openai?: boolean };
+export type EtatCompte = { compte: Compte | null; gemini?: boolean; images?: boolean; openai?: boolean; fournisseurCle?: FournisseurCle };
 export type ActionCompte = "connexion" | "inscription" | "recuperation" | "confirmation" | "nouveau-mot-de-passe";
 
 export class ErreurServiceCompte extends Error {
@@ -40,6 +40,6 @@ export const agirSurCompte = (action: ActionCompte, champs: { email?: string; mo
   modifier<EtatCompte & { ok?: boolean }>(action, champs);
 
 export const deconnecterCompte = (id: string) => modifier<EtatCompte>("deconnexion", {}, id);
-export const sauvegarderCle = (id: string, cle: string, images: boolean, signal: AbortSignal) =>
-  modifier<EtatCompte>("enregistrer-cle", { cle, images }, id, signal);
+export const sauvegarderCle = (id: string, fournisseur: FournisseurCle, cle: string, images: boolean, signal: AbortSignal) =>
+  modifier<EtatCompte>("enregistrer-cle", { fournisseur, cle, images }, id, signal);
 export const supprimerCle = (id: string, signal: AbortSignal) => modifier<EtatCompte>("supprimer-cle", {}, id, signal);

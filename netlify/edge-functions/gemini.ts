@@ -20,7 +20,7 @@ import {
   texteValide,
 } from "../shared/analyse.ts";
 import { ErreurAccesGemini } from "../shared/acces-gemini.ts";
-import { demandeOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
+import { demandeOpenAI, empreinteAccesOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
 import { lireAccesGeminiAvecCompte } from "../shared/gemini-compte.ts";
 import { genererTexteOpenAI, verifierModelesOpenAI } from "../shared/openai.ts";
 
@@ -33,7 +33,7 @@ type GenConfig = any;
 
 type Acces =
   | { ai: GoogleGenAI; modeGratuit: boolean }
-  | { openai: { apiKey: string; id: string } };
+  | { openai: { apiKey: string; compteId?: string } };
 type TravailImage = { travailImageOpenAI: string };
 type ResultatImage = string | TravailImage;
 type RequeteGeneration = { contents: any; config?: any };
@@ -60,16 +60,18 @@ async function genererAvecRepli(
   requete: RequeteGeneration,
 ): Promise<GenerateContentResponse | { text: string } | TravailImage> {
   if ("openai" in acces) {
-    const { apiKey, id } = acces.openai;
+    const { apiKey, compteId } = acces.openai;
     if (role === "image" || role === "imageEdition") {
       const travailImageOpenAI = crypto.randomUUID();
       const magasin = getStore({ name: MAGASIN_ANALYSES, consistency: "strong" });
-      await magasin.setJSON(`${id}/${travailImageOpenAI}`, {
+      const chemin = compteId ? `${compteId}/${travailImageOpenAI}` : travailImageOpenAI;
+      await magasin.setJSON(chemin, {
         etat: "image-en-attente", demande: requete, maj: Date.now(),
+        empreinte: await empreinteAccesOpenAI(travailImageOpenAI, apiKey),
       }, { onlyIfNew: true });
       return { travailImageOpenAI };
     }
-    return genererTexteOpenAI(apiKey, requete, id, { rapide: true });
+    return genererTexteOpenAI(apiKey, requete, compteId, { rapide: true });
   }
   const { ai, modeGratuit } = acces;
   if (modeGratuit && (role === "image" || role === "imageEdition")) {
@@ -553,7 +555,7 @@ const sendChatMessage = async (acces: Acces, history: any[], message: string, im
   if (img) parts.push({ inlineData: decouperImage(img) });
 
   if ("openai" in acces) {
-    const resultat = await genererTexteOpenAI(acces.openai.apiKey, { contents: { parts } }, acces.openai.id, {
+    const resultat = await genererTexteOpenAI(acces.openai.apiKey, { contents: { parts } }, acces.openai.compteId, {
       instructions: contexte, historique, rapide: true,
     });
     return resultat.text;
@@ -701,9 +703,9 @@ export default async (req: Request, context: Context) => {
     const lireVariable = (nom: string) => Netlify.env.get(nom);
     let acces: Acces;
     if (demandeOpenAI(req)) {
-      const prive = await exigerAccesOpenAI(req, lireVariable, getStore);
-      apiKey = prive.apiKey;
-      acces = { openai: { apiKey, id: prive.compte.id } };
+      const openai = await exigerAccesOpenAI(req, lireVariable, getStore);
+      apiKey = openai.apiKey;
+      acces = { openai };
     } else {
       const gemini = await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
       apiKey = gemini.apiKey;

@@ -1,7 +1,8 @@
 import { getStore } from "@netlify/blobs";
 import type { Context } from "@netlify/functions";
-import { cleOpenAICompte } from "../shared/acces-openai.ts";
-import { formatCleGeminiValide } from "../shared/acces-gemini.ts";
+import { cleOpenAICompte, formatCleOpenAIValide } from "../shared/acces-openai.ts";
+import { ErreurAccesGemini, formatCleGeminiValide } from "../shared/acces-gemini.ts";
+import { verifierModelesOpenAI } from "../shared/openai.ts";
 import {
   cookieDeconnexion, creerSession, detruireSession, effacerCoffre, ecrireCoffre, ErreurCompte,
   etatCoffre, exigerSession, FORMAT_UUID, jsonPrive, lireSession,
@@ -70,7 +71,7 @@ const extraireJeton = async (reponse: Response) => {
   return access_token;
 };
 
-const echec = (erreur: unknown) => erreur instanceof ErreurCompte
+const echec = (erreur: unknown) => erreur instanceof ErreurCompte || erreur instanceof ErreurAccesGemini
   ? jsonPrive({ error: erreur.message }, erreur.status)
   : jsonPrive({ error: "Le service de compte est momentanément indisponible." }, 503);
 
@@ -97,7 +98,7 @@ export default async (req: Request, context: Context) => {
     try { corps = JSON.parse(texte); }
     catch { throw new ErreurCompte(400, "Requête illisible."); }
     if (!corps || typeof corps !== "object") return jsonPrive({ error: "Requête illisible." }, 400);
-    const { action, motDePasse, token, images, cle } = corps;
+    const { action, motDePasse, token, images, cle, fournisseur } = corps;
     const email = typeof corps.email === "string" ? corps.email.trim() : "";
     const identite = urlIdentite(context);
 
@@ -113,9 +114,15 @@ export default async (req: Request, context: Context) => {
       const compte = await exigerSession(req, magasin);
       if (action === "supprimer-cle") {
         await effacerCoffre(magasin, compte);
+      } else if (fournisseur === "openai") {
+        if (!formatCleOpenAIValide(cle)) throw new ErreurCompte(400, "Vérifiez la clé API copiée depuis OpenAI.");
+        if (images !== true) throw new ErreurCompte(400, "Autorisez les appels payants pour utiliser OpenAI.");
+        await verifierModelesOpenAI(cle);
+        await ecrireCoffre(magasin, compte, secret!, cle, true, fournisseur);
       } else {
+        if (fournisseur !== undefined && fournisseur !== "gemini") throw new ErreurCompte(400, "Fournisseur d’IA inconnu.");
         if (!formatCleGeminiValide(cle)) throw new ErreurCompte(400, "Vérifiez la clé copiée depuis Google AI Studio.");
-        await ecrireCoffre(magasin, compte, secret!, cle, images === true);
+        await ecrireCoffre(magasin, compte, secret!, cle, images === true, fournisseur);
       }
       return jsonPrive({ compte, ...await etatAcces(magasin, compte) });
     }

@@ -20,7 +20,25 @@
  */
 
 /** Extensions acceptees pour un recit. Le glisser-deposer ignore l'attribut `accept`. */
-export const EXTENSIONS_RECIT = [".pdf", ".txt", ".md", ".markdown", ".text"];
+const FORMATS_RECIT = {
+  pdf: { extensions: [".pdf"], mime: "application/pdf" },
+  docx: { extensions: [".docx"], mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  odt: { extensions: [".odt"], mime: "application/vnd.oasis.opendocument.text" },
+  texte: { extensions: [".txt", ".md", ".markdown", ".text"], mime: "text/plain" },
+};
+
+type FormatRecit = keyof typeof FORMATS_RECIT;
+const FORMATS = Object.keys(FORMATS_RECIT) as FormatRecit[];
+export const EXTENSIONS_RECIT = FORMATS.flatMap((format) => FORMATS_RECIT[format].extensions);
+export const LIBELLE_FORMATS_RECIT = "PDF, Word (.docx), LibreOffice (.odt), texte (.txt, .text) et Markdown (.md, .markdown)";
+
+/** L'extension permet notamment d'identifier les fichiers dont le MIME est vide ou générique. */
+export const formatDuRecit = (file: Pick<File, "name" | "type">): FormatRecit | undefined => {
+  const nom = file.name.toLowerCase();
+  return FORMATS.find((format) => FORMATS_RECIT[format].extensions.some((ext) => nom.endsWith(ext)))
+    ?? FORMATS.find((format) => FORMATS_RECIT[format].mime === file.type)
+    ?? (file.type.startsWith("text/") ? "texte" : undefined);
+};
 
 /** Types MIME d'images acceptes, cote serveur comme cote navigateur. */
 export const TYPES_IMAGE_ACCEPTES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -115,14 +133,9 @@ const lireAuPlusPlafond = async (file: File, plafond: number): Promise<Uint8Arra
  * evite une lecture inutile.
  */
 export const verifierFichierRecit = async (file: File): Promise<Uint8Array> => {
-  const nom = file.name.toLowerCase();
-  const extensionConnue = EXTENSIONS_RECIT.some((ext) => nom.endsWith(ext));
-  const typePdf = file.type === "application/pdf";
-  const typeTexte = file.type.startsWith("text/");
-
-  if (!extensionConnue && !typePdf && !typeTexte) {
+  if (!formatDuRecit(file)) {
     throw new Error(
-      `« ${file.name} » n'est pas un format accepté. Importez un PDF, un fichier .txt ou un fichier .md.`
+      `« ${file.name} » n'est pas un format accepté. Formats pris en charge : ${LIBELLE_FORMATS_RECIT}.`
     );
   }
 

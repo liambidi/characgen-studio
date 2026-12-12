@@ -11,7 +11,6 @@ interface AccueilProps {
   onDemonstration: () => void;
   onAide: () => void;
   onAccesGemini: () => void;
-  fournisseurIA: "Gemini" | "OpenAI";
   enLigne: boolean;
   changementCompteBloque: boolean;
   onCompte: () => void;
@@ -76,7 +75,7 @@ const RepereParcours: React.FC<{ onAide: () => void }> = ({ onAide }) => (
   </section>
 );
 
-const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onDemonstration, onAide, onAccesGemini, fournisseurIA, enLigne, changementCompteBloque, onCompte, erreurListe, onRecharger, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
+const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImporter, onDemonstration, onAide, onAccesGemini, enLigne, changementCompteBloque, onCompte, erreurListe, onRecharger, onSupprimer, libelleEtape, rangEtape, nbEtapes }) => {
   const [recent, ...autres] = fiches;
   const progression = recent?.nbScenes ? Math.round((recent.nbPlanches / recent.nbScenes) * 100) : 0;
   const stockage = enLigne ? "Vos récits sont sauvegardés dans votre compte." : "Vos récits sont enregistrés dans ce navigateur.";
@@ -102,7 +101,7 @@ const Accueil: React.FC<AccueilProps> = ({ fiches, onOuvrir, onNouveau, onImport
             <i className="fas fa-user" aria-hidden="true"></i><span>{enLigne ? "Mon compte" : "Connexion"}</span>
           </button>
           <button type="button" onClick={onAccesGemini} className="accueil__aide">
-            <i className="fas fa-key" aria-hidden="true"></i><span>Accès {fournisseurIA}</span>
+            <i className="fas fa-key" aria-hidden="true"></i><span>Accès IA</span>
           </button>
           <button onClick={onAide} className="accueil__aide"><i className="fas fa-circle-question" aria-hidden="true"></i><span>Aide</span></button>
           {fiches.length > 0 && <ActionNouvelle onClick={onNouveau} />}

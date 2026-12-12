@@ -17,9 +17,9 @@ export const lireAccesGeminiAvecCompte = async (
     const compte = await exigerSession(req, magasin);
     if (entete !== "Compte") return lireAccesGemini(req, lireVariable);
     const acces = await lireCoffre(magasin, compte, secret!);
-    if (!acces) throw new ErreurAccesGemini("acces_requis", "Enregistrez une clé Gemini dans ce compte.", 401);
+    if (acces?.fournisseur !== "gemini") throw new ErreurAccesGemini("acces_requis", "Enregistrez une clé Gemini dans ce compte.", 401);
     if (!formatCleGeminiValide(acces.apiKey)) throw new ErreurAccesGemini("cle_refusee", "La clé enregistrée ne correspond pas à Gemini.", 401);
-    return acces;
+    return { apiKey: acces.apiKey, modeGratuit: acces.modeGratuit };
   } catch (e) {
     if (e instanceof ErreurAccesGemini) throw e;
     if (e instanceof ErreurCompte) throw new ErreurAccesGemini("compte_indisponible", e.message, e.status);

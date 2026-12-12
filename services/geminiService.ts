@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { Character, Environment, AnalysisResult, Scene, SceneAnalysisResult, GenConfig } from "../types";
-import { attendreAccesGemini, entetesCompteGemini, entetesGemini, erreurAnnulation, signalerAccesGeminiRefuse, type AccesGemini } from "./accesGemini";
+import { attendreAccesGemini, entetesCompteGemini, entetesGemini, erreurAnnulation, estAccesOpenAI, signalerAccesGeminiRefuse, type AccesGemini } from "./accesGemini";
 
 /**
  * Le navigateur appelle les fonctions Netlify sur la même origine.
@@ -92,13 +92,15 @@ const messageServeurMuet = (statut: number, dureeMs: number): string => {
 const callGemini = async (fn: string, args: unknown[], signal?: AbortSignal): Promise<any> => {
   const images = fn === "editGeneratedImage" || /^generate.*Image$/.test(fn);
   const acces = await attendreAccesGemini(images, signal);
+  const headersCompte = entetesCompteGemini();
+  const headers = entetesGemini(acces);
   let res: Response;
   const depart = Date.now();
 
   try {
     res = await fetch("/api/gemini", {
       method: "POST",
-      headers: entetesGemini(acces),
+      headers,
       body: JSON.stringify({ fn, args }),
       redirect: "error",
       cache: "no-store",
@@ -120,11 +122,10 @@ const callGemini = async (fn: string, args: unknown[], signal?: AbortSignal): Pr
 
   if (!res.ok) throw new Error(messageServeurMuet(res.status, Date.now() - depart));
 
-  if (acces.type === "openai" && images && typeof data.result?.travailImageOpenAI === "string") {
+  if (estAccesOpenAI(acces) && images && typeof data.result?.travailImageOpenAI === "string") {
     const jobId = data.result.travailImageOpenAI;
-    const headersCompte = entetesCompteGemini();
-    await lancerTache(URL_IMAGE_OPENAI, { jobId }, acces, signal);
-    return attendreTache(jobId, acces, headersCompte, { signal });
+    await lancerTache(URL_IMAGE_OPENAI, { jobId }, headers, signal);
+    return attendreTache(jobId, acces, headersCompte, { signal }, true);
   }
   return data.result;
 };
@@ -223,16 +224,16 @@ const executerEnArrierePlan = async (
   const jobId = uuidv4();
   const acces = await attendreAccesGemini(false, signal);
   const headersCompte = entetesCompteGemini();
-  await lancerTache(URL_LANCEMENT, { jobId, ...corps }, acces, signal);
+  await lancerTache(URL_LANCEMENT, { jobId, ...corps }, entetesGemini(acces), signal);
   return attendreTache(jobId, acces, headersCompte, { signal, onProgress, onPartial });
 };
 
-const lancerTache = async (url: string, corps: object, acces: AccesGemini, signal?: AbortSignal) => {
+const lancerTache = async (url: string, corps: object, headers: HeadersInit, signal?: AbortSignal) => {
   let lancement: Response;
   try {
     lancement = await fetch(url, {
       method: "POST",
-      headers: entetesGemini(acces),
+      headers,
       body: JSON.stringify(corps),
       redirect: "error",
       cache: "no-store",
@@ -250,7 +251,7 @@ const lancerTache = async (url: string, corps: object, acces: AccesGemini, signa
   }
 };
 
-const attendreTache = async (jobId: string, acces: AccesGemini, headersCompte: Record<string, string>, suivi: SuiviTacheLongue) => {
+const attendreTache = async (jobId: string, acces: AccesGemini, headersCompte: Record<string, string>, suivi: SuiviTacheLongue, images = false) => {
   const { signal, onProgress, onPartial } = suivi;
   /**
    * Libere l'enregistrement laisse par la fonction d'arriere-plan. Sans appel,
@@ -279,7 +280,7 @@ const attendreTache = async (jobId: string, acces: AccesGemini, headersCompte: R
 
     const ecoule = Date.now() - debut;
     if (ecoule > ATTENTE_MAX_MS) {
-      throw new Error("L'operation a depasse le temps maximal. Reessayez avec un texte plus court.");
+      throw new Error(images ? "La génération a dépassé le temps maximal." : "L'operation a depasse le temps maximal. Reessayez avec un texte plus court.");
     }
 
     let statut: any;
@@ -304,7 +305,7 @@ const attendreTache = async (jobId: string, acces: AccesGemini, headersCompte: R
     }
     if (statut?.etat === "erreur") {
       ranger();
-      signalerAccesGeminiRefuse(acces, statut.code, statut.message);
+      signalerAccesGeminiRefuse(acces, statut.code, statut.message, images);
       throw new Error(statut.message || "L'operation a echoue.");
     }
 

@@ -7,7 +7,7 @@ illustrations correspondantes, puis compose un livre exportable en PDF, en EPUB 
 ## Ce dont vous avez besoin
 
 - Node.js 22.12 ou plus récent
-- Un accès Gemini pour les fonctions IA. La démonstration et les projets déjà générés restent consultables sans clé.
+- Une clé API Gemini ou OpenAI pour les fonctions IA. La démonstration et les projets déjà générés restent consultables sans clé.
 
 ## Démarrer
 
@@ -27,12 +27,13 @@ npx netlify dev           # interface et fonctions sur http://localhost:8888
 
 ## Comment l'analyse d'un récit fonctionne
 
-Deux serveurs se partagent le travail, pour une raison de durée.
+Les fonctions Netlify se partagent le travail selon sa durée.
 
 | Serveur | Budget | Ce qu'il fait |
 |---|---|---|
-| Edge Function `netlify/edge-functions/gemini.ts` | environ 35 s | Images, fiches courtes, discussion, recherche d'éléments manquants |
-| Fonction d'arrière-plan `netlify/functions/analyse-background.mts` | 15 min | Analyse d'un récit importé, qui construit la bible graphique |
+| Edge Function `netlify/edge-functions/gemini.ts` | environ 35 s | Validation des accès, fiches courtes, discussion, images Gemini, préparation des images OpenAI |
+| Fonction d'arrière-plan `netlify/functions/analyse-background.mts` | 15 min | Analyse du récit, bible graphique et découpage en scènes |
+| Fonction d'arrière-plan `netlify/functions/openai-image-background.mts` | 15 min | Génération et retouche des illustrations OpenAI |
 
 L'analyse vivait au départ dans l'Edge Function. Elle en a été sortie le
 25 août 2026 : le seul appel final au modèle demande une trentaine de secondes,
@@ -46,9 +47,9 @@ dans Netlify Blobs, et le navigateur vient les lire toutes les deux secondes via
 `netlify/functions/analyse-statut.mts`. C'est ce qui alimente le texte
 « Lecture du récit : 4 tranches sur 12 » pendant l'attente.
 
-Les consignes envoyées au modèle et la liste des modèles vivent dans
-`netlify/shared/analyse.ts`, importé par les deux serveurs : il n'y a qu'un seul
-endroit à modifier.
+Les consignes d’analyse et les modèles Gemini vivent dans
+`netlify/shared/analyse.ts`. Les modèles OpenAI sont définis dans
+`netlify/shared/openai.ts`.
 
 ## Comptes et récits privés
 
@@ -60,10 +61,10 @@ en gardant leurs originaux. Une sauvegarde de compte accepte jusqu’à 96 Mio
 compressés par récit. En cas de conflit entre deux appareils, exportez vos
 modifications avant de rouvrir le récit.
 
-Dans « Accès Gemini », une clé personnelle saisie pendant la connexion
-est vérifiée puis enregistrée dans le coffre du compte. Elle est chiffrée
-par AES-256-GCM et les fonctions Gemini la lisent directement côté serveur.
-Vous pouvez remplacer ou retirer la clé depuis la même boîte de dialogue.
+Dans « Accès IA », une clé personnelle saisie après connexion est vérifiée
+puis enregistrée dans le coffre du compte avec un chiffrement AES-256-GCM.
+Le compte conserve une clé personnelle à la fois. Vous pouvez changer de
+fournisseur, remplacer la clé ou la retirer depuis la même boîte de dialogue.
 Le compte utilise un cookie de session HttpOnly, Secure et SameSite. Les
 fonctions vérifient la session et le propriétaire du récit à chaque accès.
 Les sessions sont valides 14 jours, avec révocation lors de la déconnexion
@@ -84,7 +85,7 @@ avoir choisi le nouveau mot de passe, reconnectez-vous.
    *Functions* si le plan Netlify permet de choisir le périmètre.
    Générez-en la valeur dans un terminal privé avec la commande ci-dessous,
    puis sauvegardez-la dans votre gestionnaire de mots de passe. Un
-   remplacement rend les clés Gemini existantes illisibles jusqu’à leur
+   remplacement rend les clés API enregistrées illisibles jusqu’à leur
    ressaisie.
 3. Redéployez pour appliquer les variables aux fonctions. Le stockage Netlify
    Blobs des comptes est provisionné automatiquement dans la région européenne.
@@ -98,7 +99,7 @@ Le parcours des comptes est disponible dans la page CharacGen ouverte
 directement. La démonstration et la sauvegarde locale restent disponibles
 depuis le portfolio intégré.
 
-### Accès OpenAI du compte personnel
+### Accès OpenAI fourni par CharacGen
 
 Renseignez `CHARACGEN_OPENAI_ACCOUNT_EMAIL` avec l’adresse confirmée du compte
 CharacGen et `OPENAI_API_KEY` avec la clé du projet OpenAI. En local, placez
@@ -106,22 +107,36 @@ ces valeurs dans `.env` et lancez Netlify Dev. Pour la production, configurez
 les deux variables avec le périmètre *Functions* et redéployez après avoir
 activé Netlify Identity et le stockage des comptes.
 
-Après connexion, le compte associé utilise OpenAI pour l’analyse, l’assistant,
-les illustrations et les retouches. Le bouton « Accès OpenAI » vérifie l’accès
-aux modèles sans générer de contenu. Le reste des comptes utilise Gemini.
-Les générations sont facturées au projet associé à la clé OpenAI.
+Le compte associé peut sélectionner « OpenAI · accès fourni par CharacGen ».
+L’accès vérifie les modèles sans générer de contenu. Les appels sont facturés
+au projet associé à la clé de ce serveur.
+
+## Accès IA avec votre propre clé
+
+Ouvrez « Accès IA » depuis l’accueil ou depuis un projet, choisissez Gemini
+ou OpenAI puis saisissez votre clé API. La fenêtre s’ouvre aussi au premier
+appel IA si aucun accès compatible n’est actif.
+
+Sans compte, la clé reste en mémoire dans l’onglet. Elle est envoyée au
+serveur de CharacGen dans un en-tête HTTPS, puis utilisée pour appeler
+le fournisseur choisi. Le rechargement de la page ou le bouton « Effacer mon
+accès temporaire » la retire. Les projets et les exports ne contiennent pas la clé.
+
+### OpenAI
+
+Créez une clé sur la [plateforme OpenAI](https://platform.openai.com/api-keys).
+Autorisez les appels payants puis validez. Les appels sont facturés au projet
+associé à votre clé. CharacGen vérifie l’accès aux deux modèles avant usage.
 Le texte utilise [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)
-et les illustrations utilisent [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare).
+pour l’analyse, les fiches et l’assistant. [GPT-Image-2.6 Flare](https://developers.openai.com/api/docs/models/gpt-image-2.6-flare)
+crée les planches et les retouche avec des références en PNG, JPEG ou WebP.
 
-## Accès Gemini
+### Gemini
 
-**Sans compte.** Le bouton « Accès Gemini » ouvre un formulaire aussi présenté
-au premier appel IA. La clé personnelle peut être créée dans
-[Google AI Studio](https://aistudio.google.com/apikey). Le formulaire la vérifie
-auprès de Gemini et la conserve en mémoire dans l’onglet. Elle est envoyée au
-serveur de CharacGen dans un en-tête HTTPS, puis utilisée pour appeler Google.
-Elle est effacée au rechargement de la page ou via « Effacer mon accès » et
-reste hors des sauvegardes et des exports.
+Créez une clé personnelle dans [Google AI Studio](https://aistudio.google.com/apikey).
+Pour générer ou retoucher des illustrations, utilisez une clé liée à un projet
+facturé et cochez l’autorisation des modèles payants. Les appels sont facturés au
+projet associé à cette clé. Voir les [tarifs Gemini](https://ai.google.dev/gemini-api/docs/pricing).
 
 **Propriétaire.** Créez une clé Gemini dans un projet Google au niveau gratuit,
 sans activer la facturation. Dans Netlify, sous *Site configuration* puis
@@ -135,24 +150,20 @@ en suivant `.env.example`.
   `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`,
   puis conservez-le dans votre gestionnaire de mots de passe.
 
-Dans « Accès Gemini », sélectionnez « Accès propriétaire » et saisissez ce
+Dans « Accès IA », sélectionnez « Gemini · accès propriétaire » et saisissez ce
 code. La clé serveur n’est utilisée qu’après vérification du code et reste
 côté serveur. Les visiteurs peuvent utiliser leur propre clé même lorsqu’aucun
 accès propriétaire n’est configuré.
 
 Le niveau gratuit couvre le texte dans la limite du quota Google si le projet
 est au niveau gratuit. Le coût des appels suit le niveau du projet Google
-associé à la clé. Pour générer
-ou retoucher des illustrations, sélectionnez « Ma clé Gemini » avec une clé
-liée à un projet facturé et cochez l’autorisation des modèles payants. Les
-appels d’illustration sont facturés au projet associé à cette clé. Voir les
-[tarifs Gemini](https://ai.google.dev/gemini-api/docs/pricing).
+associé à la clé.
 
 ## Le parcours en sept étapes
 
 | Étape | Ce qui se passe |
 |---|---|
-| Importer | Lecture du PDF ou du texte, puis analyse du récit |
+| Importer | Extraction du texte depuis un PDF, un fichier Word (.docx), LibreOffice (.odt), texte (.txt, .text) ou Markdown (.md, .markdown), puis analyse du récit |
 | Casting | Révision des personnages détectés, choix du style artistique |
 | Décors | Révision des lieux détectés |
 | Galerie | Génération des fiches personnages et des décors |

@@ -29,7 +29,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     {
       icon: "fa-file-upload",
       title: "1. Importer",
-      desc: "Chargez votre roman en PDF ou vos notes en fichier texte. L'IA lit le texte en entier, jusqu'à 500 pages, et en extrait les personnages et les lieux."
+      desc: "Importez un récit au format PDF, Word (.docx), LibreOffice (.odt), texte ou Markdown. L’IA analyse le texte extrait pour repérer les personnages et les lieux. Pour les PDF, la lecture est limitée à 500 pages."
     },
     {
       icon: "fa-users",

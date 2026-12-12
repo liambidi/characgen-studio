@@ -15,7 +15,7 @@ const erreurOpenAI = (status: number, code: string, contexte: "texte" | "image" 
     return new ErreurAccesGemini("openai_quota", "Le crédit ou le plafond de facturation du projet OpenAI est atteint.", 429);
   }
   if (status === 429) return new ErreurAccesGemini("openai_debit", "La limite de requêtes OpenAI est atteinte. Réessayez dans une minute.", 429);
-  if (status === 401) return new ErreurAccesGemini("openai_cle", "OpenAI a refusé la clé de ce compte.", 401);
+  if (status === 401) return new ErreurAccesGemini("openai_cle", "OpenAI a refusé cette clé API.", 401);
   if (status === 403 || status === 404) {
     const operation = contexte === "image" ? "le modèle d’illustration" : contexte === "texte" ? "le modèle de texte" : "la vérification des modèles";
     return new ErreurAccesGemini("openai_permissions", `Le projet OpenAI n’autorise pas ${operation}. Vérifiez les permissions de la clé et du projet.`, 403);
@@ -84,7 +84,7 @@ function contenuOpenAI(parties: Partie[]) {
 }
 
 export async function genererTexteOpenAI(
-  apiKey: string, demande: Demande, identifiant: string,
+  apiKey: string, demande: Demande, identifiant?: string,
   options: { instructions?: string; historique?: Historique[]; rapide?: boolean } = {},
 ) {
   const parties = typeof demande.contents === "string" ? [{ text: demande.contents }] : demande.contents.parts;
@@ -140,13 +140,13 @@ export function tailleImageOpenAI(config?: Format) {
   return `${echelle * unitesLargeur}x${echelle * unitesHauteur}`;
 }
 
-export async function genererImageOpenAI(apiKey: string, demande: DemandeImageOpenAI, identifiant: string) {
+export async function genererImageOpenAI(apiKey: string, demande: DemandeImageOpenAI, identifiant?: string) {
   const parties = demande.contents.parts;
   const prompt = parties.map(({ text }) => text ?? "").filter(Boolean).join("\n\n");
   const references = parties.flatMap(({ inlineData }) => inlineData ? [inlineData] : []);
   const options = {
     model: MODELE_IMAGE_OPENAI, prompt, size: tailleImageOpenAI(demande.config?.imageConfig),
-    quality: "medium", output_format: "jpeg", output_compression: 88, safety_identifier: identifiant,
+    quality: "medium", output_format: "jpeg", output_compression: 88, ...(identifiant && { safety_identifier: identifiant }),
   };
   let reponse;
   if (references.length) {

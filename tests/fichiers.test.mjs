@@ -26,7 +26,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { verifierFichierRecit, TAILLE_MAX_RECIT } from "../services/fichiers.ts";
+import { EXTENSIONS_RECIT, formatDuRecit, verifierFichierRecit, TAILLE_MAX_RECIT } from "../services/fichiers.ts";
 
 /**
  * Un faux fichier qui imite l'interface `File` sur les seuls points utilises.
@@ -126,6 +126,25 @@ test("une extension refusee ne declenche aucune lecture", async () => {
 
   await assert.rejects(() => verifierFichierRecit(fichier), /n'est pas un format accepté/);
   assert.equal(fichier.lectureDemandee, false, "le fichier ne devait pas etre lu du tout");
+});
+
+test("Word et OpenDocument sont reconnus dans le sélecteur et lors de la lecture", async () => {
+  const octets = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
+  for (const [extension, mime] of [
+    ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+    ["odt", "application/vnd.oasis.opendocument.text"],
+  ]) {
+    assert.ok(EXTENSIONS_RECIT.includes(`.${extension}`));
+    assert.equal(formatDuRecit({ name: "récit", type: mime }), extension);
+    const fichier = fauxFichier({
+      nom: `récit.${extension.toUpperCase()}`,
+      type: "application/octet-stream",
+      tailleAnnoncee: octets.length,
+      contenu: octets,
+    });
+    assert.equal(formatDuRecit(fichier), extension);
+    assert.deepEqual(await verifierFichierRecit(fichier), octets);
+  }
 });
 
 test("une taille annoncee au-dela du plafond refuse sans rien lire", async () => {

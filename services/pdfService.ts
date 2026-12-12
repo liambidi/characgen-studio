@@ -1,5 +1,5 @@
 /**
- * Lecture des fichiers importés.
+ * Lecture des PDF importés.
  *
  * La bibliothèque PDF est chargée à la demande, au moment où l'on ouvre
  * réellement un PDF : elle pèse plusieurs centaines de kilooctets et n'a pas
@@ -11,33 +11,7 @@ import { notifier } from './notifications';
 /** Nombre de pages lues au maximum, pour ne pas saturer la mémoire du navigateur. */
 const PAGES_MAX = 500;
 
-/**
- * `octets` est le contenu deja lu par `verifierFichierRecit`. Il est transmis
- * plutot que relu : le fichier peut avoir disparu ou changer d'etat entre les
- * deux lectures, et relire un roman de 20 Mo ne sert a rien. Le parametre reste
- * facultatif pour les appels qui n'ont que le fichier sous la main.
- */
-export const extractTextFromFile = async (file: File, octets?: Uint8Array): Promise<string> => {
-  if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-    return extraireDepuisPdf(file, octets);
-  }
-  return extraireDepuisTexte(file, octets);
-};
-
-const extraireDepuisTexte = (file: File, octets?: Uint8Array): Promise<string> => {
-  // `readAsText` decode en UTF-8 par defaut : le TextDecoder fait donc la meme
-  // chose, sans relire le fichier.
-  if (octets) return Promise.resolve(new TextDecoder('utf-8').decode(octets));
-
-  return new Promise((resolve, reject) => {
-    const lecteur = new FileReader();
-    lecteur.onload = (event) => resolve((event.target?.result as string) || '');
-    lecteur.onerror = () => reject(new Error('Lecture du fichier impossible.'));
-    lecteur.readAsText(file);
-  });
-};
-
-const extraireDepuisPdf = async (file: File, octets?: Uint8Array): Promise<string> => {
+export const extraireDepuisPdf = async (octets: Uint8Array): Promise<string> => {
   try {
     const pdfjsLib = await import('pdfjs-dist');
     // Le "worker" décode le PDF en arrière-plan, sans figer la page.
@@ -47,10 +21,8 @@ const extraireDepuisPdf = async (file: File, octets?: Uint8Array): Promise<strin
     const { default: urlWorker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
     pdfjsLib.GlobalWorkerOptions.workerSrc = urlWorker;
 
-    const donnees = octets ?? new Uint8Array(await file.arrayBuffer());
-
     const tache = pdfjsLib.getDocument({
-      data: donnees,
+      data: octets,
       // NOTE DE SÉCURITÉ, à ne pas effacer par mégarde.
       //
       // La version 3, installée ici jusqu'au 25 août 2026, était concernée par

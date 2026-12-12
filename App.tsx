@@ -44,7 +44,7 @@ import Rail from './components/Rail';
 import Accueil from './components/Accueil';
 
 import { AppStep, Character, Environment, Scene, AnalysisResult, GenConfig } from './types';
-import { extractTextFromFile } from './services/pdfService';
+import { extractTextFromFile } from './services/importRecit';
 import { RATIO_ILLUSTRATION } from './services/formats';
 import {
   analyzeStory,
@@ -143,7 +143,6 @@ type Props = {
 const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChangerCompte }) => {
   const [step, setStep] = useState<AppStep>(AppStep.UPLOAD);
   const compteId = etatCompte.compte?.id;
-  const fournisseurIA = etatCompte.openai ? 'OpenAI' : 'Gemini';
   const espaceCompte = useMemo(() => compteId ? projetsDuCompte(compteId) : null, [compteId]);
   const { listerProjets, chargerProjet, enregistrerProjet: ecrireProjet, supprimerProjet } = espaceCompte ?? projetsLocaux;
   const [compteOuvert, setCompteOuvert] = useState(!!lienCompte);
@@ -239,7 +238,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
 
   /**
-   * La configuration envoyée à Gemini pour les décors et les scènes.
+   * La configuration envoyée au modèle d’image pour les décors et les scènes.
    *
    * La proportion est toujours celle de la page du livre, 2:3, pour que le
    * PDF, le liseur et l'EPUB montrent l'illustration entière. La planche à
@@ -647,7 +646,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       setLoading(true);
       setError(null);
       const text = await extractTextFromFile(file, octets);
-      if (!text || text.trim().length < 50) throw new Error("Le texte extrait est trop court. Vérifiez que le PDF contient bien du texte et non des images scannées.");
+      if (text.trim().length < 50) throw new Error("Le récit doit contenir au moins 50 caractères de texte pour être analysé.");
 
       // Le nom du fichier sert de titre de départ, modifiable ensuite.
       const titreDeduit = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
@@ -1439,8 +1438,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 type="button"
                 onClick={() => ouvrirAccesGemini()}
                 className="w-[38px] h-[38px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition"
-                aria-label={`Configurer l’accès ${fournisseurIA}`}
-                title={`Accès ${fournisseurIA}`}
+                aria-label="Configurer l’accès IA"
+                title="Accès IA"
               >
                 <i className="fas fa-key" aria-hidden="true"></i>
               </button>
@@ -1468,7 +1467,6 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           onDemonstration={() => { void lancerDemonstration(); }}
           onAide={() => setShowHelpModal(true)}
           onAccesGemini={() => ouvrirAccesGemini()}
-          fournisseurIA={fournisseurIA}
           enLigne={!!espaceCompte}
           changementCompteBloque={loading || generationEnCours || demonstrationEnCours}
           onCompte={() => setCompteOuvert(true)}
@@ -1518,7 +1516,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
             <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
                 <FileUpload onFileSelect={handleFileSelect} isLoading={step === AppStep.ANALYZING} progression={progression} />
                 {step === AppStep.UPLOAD && fullText && (
-                  <button type="button" className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
+                  <button type="button" disabled={loading} className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
                     onClick={() => { void handleStartAnalysis(null); }}>
                     Relancer l’analyse du récit enregistré
                   </button>

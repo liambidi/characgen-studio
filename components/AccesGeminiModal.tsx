@@ -1,112 +1,54 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
-  accesGeminiActif,
-  annulerAccesGemini,
-  lireDemandeAcces,
-  oublierAccesGemini,
-  suivreDemandeAcces,
-  validerAccesGemini,
-  verifierAccesGemini,
-  type AccesGemini,
+  annulerAccesGemini, lireDemandeAcces, lireTypeAcces, oublierAccesGemini,
+  suivreDemandeAcces, validerAccesGemini, verifierAccesGemini, type AccesGemini,
 } from "../services/accesGemini";
 import { sauvegarderCle, supprimerCle, type EtatCompte } from "../services/compteService";
 
 type Props = { etat: EtatCompte; onChangerCompte: (etat: EtatCompte) => void; onOuvrirCompte?: () => void };
+type Mode = "gemini" | "openai" | "proprietaire" | "openai-serveur";
 
-function AccesOpenAI({ message }: { message: string }) {
-  const dialogue = useRef<HTMLDialogElement>(null);
-  const requete = useRef<AbortController | null>(null);
+function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompte }: Props & { images: boolean; message: string }) {
+  const typeActif = lireTypeAcces();
+  const cleEnregistree = etat.fournisseurCle ?? (etat.gemini ? "gemini" : undefined);
+  const [choix, setChoix] = useState<Mode>(() => {
+    if (typeActif === "openai" || (!typeActif && etat.openai && etat.fournisseurCle === undefined)) return "openai-serveur";
+    if (typeActif === "openai-personnel" || typeActif === "openai-compte") return "openai";
+    if (typeActif === "proprietaire" && !images) return "proprietaire";
+    return cleEnregistree ?? "gemini";
+  });
+  const [usagePayant, setUsagePayant] = useState(cleEnregistree === "gemini" && etat.images === true);
   const [verification, setVerification] = useState(false);
-  const [etat, setEtat] = useState({ message, erreur: Boolean(message) });
+  const [erreur, setErreur] = useState("");
+  const dialogue = useRef<HTMLDialogElement>(null);
+  const champ = useRef<HTMLInputElement>(null);
+  const requete = useRef<AbortController | null>(null);
+  const mode = choix === "proprietaire" && images ? "gemini" : choix;
+  const fournisseur = mode === "openai" ? "openai" : "gemini";
+  const personnel = mode === "openai" || mode === "gemini";
+  const serveur = mode === "openai-serveur";
+  const labelFournisseur = { openai: "OpenAI", gemini: "Gemini" };
+  const nom = labelFournisseur[fournisseur];
+  const cleDeCeFournisseur = personnel && cleEnregistree === fournisseur;
+  const accesTemporaire = typeActif === "proprietaire" || typeActif === "personnel" || typeActif === "openai-personnel";
+
   useEffect(() => {
     const element = dialogue.current;
     element?.showModal();
     return () => { requete.current?.abort(); element?.close(); };
   }, []);
 
-  const verifier = async () => {
+  const executer = async (action: (signal: AbortSignal) => Promise<void>) => {
     if (requete.current) return;
-    const controleur = new AbortController();
-    requete.current = controleur;
-    setVerification(true);
-    setEtat({ message: "", erreur: false });
-    try {
-      await verifierAccesGemini({ type: "openai", images: true }, controleur.signal);
-      setEtat({ message: "OpenAI reconnaît la clé pour les deux modèles.", erreur: false });
-    } catch (e) {
-      if (!controleur.signal.aborted) {
-        setEtat({ message: e instanceof Error ? e.message : "La vérification OpenAI a échoué.", erreur: true });
-      }
-    } finally {
-      requete.current = null;
-      if (!controleur.signal.aborted) setVerification(false);
-    }
-  };
-
-  return (
-    <dialog
-      ref={dialogue}
-      aria-labelledby="titre-acces-openai"
-      className="w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl backdrop:bg-slate-950/85 sm:p-6"
-      onCancel={(event) => { event.preventDefault(); annulerAccesGemini(); }}
-    >
-      <h2 id="titre-acces-openai" className="text-xl font-bold">Accès OpenAI</h2>
-      <p className="mt-3 text-sm text-slate-300">OpenAI traite le texte et les illustrations pour ce compte. La clé reste sur le serveur et les générations sont facturées au projet OpenAI associé.</p>
-      {etat.message && <p role={etat.erreur ? "alert" : "status"} className={`mt-3 text-sm ${etat.erreur ? "text-red-300" : "text-sky-200"}`}>{etat.message}</p>}
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button type="button" className="min-h-11 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-800" onClick={annulerAccesGemini}>Fermer</button>
-        <button type="button" className="min-h-11 rounded-lg bg-sky-300 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60"
-          disabled={verification} onClick={() => { void verifier(); }}>
-          {verification ? "Vérification…" : "Vérifier l’accès"}
-        </button>
-      </div>
-    </dialog>
-  );
-}
-
-function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompte }: Props & { images: boolean; message: string }) {
-  const [proprietaire, setProprietaire] = useState(false);
-  const [usagePayant, setUsagePayant] = useState(etat.images ?? false);
-  const [verification, setVerification] = useState(false);
-  const [erreur, setErreur] = useState("");
-  const dialogue = useRef<HTMLDialogElement>(null);
-  const champ = useRef<HTMLInputElement>(null);
-  const requete = useRef<AbortController | null>(null);
-  const modeProprietaire = proprietaire && !images;
-
-  useEffect(() => {
-    const element = dialogue.current;
-    element?.showModal();
-    return () => {
-      requete.current?.abort();
-      element?.close();
-    };
-  }, []);
-
-  const connecter = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (requete.current) return;
-    const secret = champ.current?.value.trim();
-    if (!secret) return;
-
     const controleur = new AbortController();
     requete.current = controleur;
     setErreur("");
     setVerification(true);
     try {
-      const selection: AccesGemini = modeProprietaire
-        ? { type: "proprietaire", secret, images: false }
-        : { type: "personnel", secret, images: usagePayant };
-      if (etat.compte && !modeProprietaire) {
-        await verifierAccesGemini(selection, controleur.signal);
-        const nouveau = await sauvegarderCle(etat.compte.id, secret, usagePayant, controleur.signal);
-        onChangerCompte(nouveau);
-      } else {
-        await validerAccesGemini(selection, controleur.signal);
-      }
+      await action(controleur.signal);
     } catch (e) {
       if (controleur.signal.aborted) return;
-      setErreur(e instanceof Error && !(e instanceof TypeError) ? e.message : "Le serveur Gemini est injoignable.");
+      setErreur(e instanceof Error && !(e instanceof TypeError) ? e.message : "Le service d’accès IA est injoignable.");
       champ.current?.focus();
     } finally {
       requete.current = null;
@@ -114,25 +56,45 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
     }
   };
 
-  const effacer = async () => {
-    if (requete.current) return;
-    if (!etat.compte || !etat.gemini || modeProprietaire) {
-      oublierAccesGemini();
-      return;
-    }
-    const controleur = new AbortController();
-    requete.current = controleur;
-    setVerification(true);
-    setErreur("");
-    try {
-      onChangerCompte(await supprimerCle(etat.compte.id, controleur.signal));
-      oublierAccesGemini();
-    } catch (e) {
-      if (!controleur.signal.aborted) setErreur(e instanceof Error ? e.message : "Impossible de retirer la clé.");
-    } finally {
-      requete.current = null;
-      if (!controleur.signal.aborted) setVerification(false);
-    }
+  const connecter = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void executer(async (signal) => {
+      if (serveur) {
+        await validerAccesGemini({ type: "openai", images: true }, signal);
+        return;
+      }
+      const secret = champ.current?.value.trim();
+      if (!secret) return;
+      if (mode === "openai" && !usagePayant) throw new Error("Autorisez les appels payants pour utiliser OpenAI.");
+      const selection: AccesGemini = mode === "proprietaire"
+        ? { type: "proprietaire", secret, images: false }
+        : mode === "openai" ? { type: "openai-personnel", secret, images: true }
+        : { type: "personnel", secret, images: usagePayant };
+      if (etat.compte && personnel) {
+        if (fournisseur === "gemini") await verifierAccesGemini(selection, signal);
+        const nouveau = await sauvegarderCle(etat.compte.id, fournisseur, secret, selection.images, signal);
+        onChangerCompte(nouveau);
+      } else {
+        await validerAccesGemini(selection, signal);
+      }
+    });
+  };
+
+  const utiliserCleEnregistree = () => {
+    const selection: AccesGemini = fournisseur === "openai"
+      ? { type: "openai-compte", images: true }
+      : { type: "compte", images: etat.images === true };
+    void executer((signal) => validerAccesGemini(selection, signal));
+  };
+
+  const retirerCle = () => {
+    if (!etat.compte) return;
+    const id = etat.compte.id;
+    void executer(async (signal) => {
+      const nouveau = await supprimerCle(id, signal);
+      annulerAccesGemini();
+      onChangerCompte(nouveau);
+    });
   };
 
   const annuler = () => {
@@ -143,81 +105,79 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
   return (
     <dialog
       ref={dialogue}
-      aria-labelledby="titre-acces-gemini"
+      aria-labelledby="titre-acces-ia"
       className="w-[calc(100%-2rem)] max-w-md max-h-[calc(100%-2rem)] rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl backdrop:bg-slate-950/85 sm:p-6"
       onCancel={(event) => { event.preventDefault(); annuler(); }}
     >
       <form onSubmit={connecter} className="space-y-4" autoComplete="off">
-        <h2 id="titre-acces-gemini" className="text-xl font-bold">Accès Gemini</h2>
-        {images ? (
-          <p className="text-sm text-slate-300">Les illustrations nécessitent une clé Gemini liée à un projet Google avec la facturation activée.</p>
+        <h2 id="titre-acces-ia" className="text-xl font-bold">Accès IA</h2>
+        <div>
+          <label htmlFor="fournisseur-ia" className="mb-1.5 block text-sm font-medium">Fournisseur</label>
+          <select
+            id="fournisseur-ia"
+            value={mode}
+            disabled={verification}
+            onChange={(event) => {
+              const suivant = event.target.value as Mode;
+              setChoix(suivant);
+              setUsagePayant(suivant === "gemini" && cleEnregistree === "gemini" && etat.images === true);
+              setErreur("");
+            }}
+            className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-sky-300 focus:outline-none"
+          >
+            <option value="gemini">Gemini</option>
+            <option value="openai">OpenAI</option>
+            {!images && <option value="proprietaire">Gemini · accès propriétaire</option>}
+            {etat.openai && <option value="openai-serveur">OpenAI · accès fourni par CharacGen</option>}
+          </select>
+        </div>
+
+        {serveur ? (
+          <p className="text-sm text-slate-300">Cet accès couvre le texte et les illustrations. Les appels sont facturés au projet OpenAI associé.</p>
         ) : (
-          <div className="flex flex-wrap gap-2 text-sm" role="group" aria-label="Type d’accès">
-            {[false, true].map((mode) => (
-              <button
-                key={String(mode)}
-                type="button"
-                aria-pressed={modeProprietaire === mode}
-                disabled={verification}
-                onClick={() => { setProprietaire(mode); setErreur(""); }}
-                className="min-h-11 rounded-lg border border-slate-600 px-3 aria-pressed:border-sky-300 aria-pressed:bg-sky-400/15"
-              >
-                {mode ? "Accès propriétaire" : "Ma clé Gemini"}
-              </button>
-            ))}
+          <div>
+            <label htmlFor="secret-ia" className="mb-1.5 block text-sm font-medium">
+              {personnel ? `Clé API ${nom}` : "Code d’accès propriétaire"}
+            </label>
+            <input ref={champ} id="secret-ia" key={mode} type="password" autoComplete="off" autoCapitalize="off"
+              spellCheck={false} maxLength={512} required readOnly={verification}
+              className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-sky-300 focus:outline-none" />
           </div>
         )}
 
-        <div>
-          <label htmlFor="secret-gemini" className="mb-1.5 block text-sm font-medium">
-            {modeProprietaire ? "Code d’accès propriétaire" : "Clé API Gemini"}
-          </label>
-          <input
-            ref={champ}
-            id="secret-gemini"
-            key={String(modeProprietaire)}
-            type="password"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            maxLength={512}
-            required
-            readOnly={verification}
-            className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-sky-300 focus:outline-none"
-          />
-        </div>
-
-        {modeProprietaire ? (
-          <p className="text-sm text-slate-300">La clé du propriétaire reste sur le serveur et donne accès aux modèles de texte du quota gratuit.</p>
-        ) : (
+        {mode === "proprietaire" && (
+          <p className="text-sm text-slate-300">L’accès propriétaire Gemini utilise les modèles de texte du quota gratuit.</p>
+        )}
+        {personnel && (
           <>
             <label className="flex items-start gap-2 text-sm text-slate-200">
-              <input
-                type="checkbox"
-                checked={usagePayant}
-                disabled={verification}
-                required={images}
-                onChange={(event) => setUsagePayant(event.target.checked)}
-                className="mt-1 accent-sky-400"
-              />
-              <span>Autoriser les modèles payants, y compris pour les illustrations</span>
+              <input type="checkbox" checked={usagePayant} disabled={verification} required={images || mode === "openai"}
+                onChange={(event) => setUsagePayant(event.target.checked)} className="mt-1 accent-sky-400" />
+              <span>{mode === "openai" ? "Autoriser les appels facturés à mon projet OpenAI" : "Autoriser les modèles payants, y compris pour les illustrations"}</span>
             </label>
-            {!images && !usagePayant && (
+            {mode === "gemini" && images && (
+              <p className="text-sm text-slate-400">Gemini exige un projet Google avec la facturation activée pour les illustrations.</p>
+            )}
+            {mode === "gemini" && !images && !usagePayant && (
               <p className="text-sm text-slate-400">Le quota gratuit s’applique aux projets Google sans facturation activée.</p>
             )}
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-sky-300 underline underline-offset-2">
-              Créer une clé dans Google AI Studio
+            <a href={mode === "openai" ? "https://platform.openai.com/api-keys" : "https://aistudio.google.com/apikey"}
+              target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-sky-300 underline underline-offset-2">
+              {mode === "openai" ? "Créer une clé sur la plateforme OpenAI" : "Créer une clé dans Google AI Studio"}
             </a>
           </>
         )}
 
-        <p className="text-sm text-slate-400">
-          {etat.compte && !modeProprietaire
-            ? etat.gemini ? "Une clé est enregistrée. Saisissez une nouvelle clé pour la remplacer ou modifier l’autorisation des modèles payants."
-              : "Votre clé sera chiffrée et enregistrée dans ce compte."
-            : "Cet accès reste en mémoire dans cet onglet jusqu’au rechargement."}
-        </p>
-        {!etat.compte && !modeProprietaire && onOuvrirCompte && (
+        {!serveur && (
+          <p className="text-sm text-slate-400">
+            {etat.compte && personnel
+              ? cleEnregistree && !cleDeCeFournisseur
+                ? `Votre nouvelle clé sera chiffrée et remplacera votre clé ${labelFournisseur[cleEnregistree]} enregistrée.`
+                : "Votre clé sera chiffrée et enregistrée dans ce compte."
+              : "Cet accès reste en mémoire dans cet onglet jusqu’au rechargement."}
+          </p>
+        )}
+        {!etat.compte && personnel && onOuvrirCompte && (
           <button type="button" className="text-sm text-sky-300 underline" disabled={verification} onClick={() => { annuler(); onOuvrirCompte(); }}>
             Se connecter pour garder ma clé
           </button>
@@ -225,19 +185,24 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
         {(erreur || message) && <p role="alert" className="text-sm text-red-300">{erreur || message}</p>}
 
         <div className="flex flex-wrap justify-end gap-2">
-          {(accesGeminiActif() || (etat.gemini && !modeProprietaire)) && (
-            <button
-              type="button"
-              className="mr-auto min-h-11 px-2 text-sm text-slate-300 underline"
-              disabled={verification}
-              onClick={() => { void effacer(); }}
-            >
-              {etat.gemini && !modeProprietaire ? "Retirer la clé du compte" : "Effacer mon accès"}
+          {cleDeCeFournisseur && (
+            <button type="button" className="mr-auto min-h-11 px-2 text-sm text-slate-300 underline" disabled={verification} onClick={retirerCle}>
+              Retirer la clé {nom}
+            </button>
+          )}
+          {accesTemporaire && !cleDeCeFournisseur && (
+            <button type="button" className="mr-auto min-h-11 px-2 text-sm text-slate-300 underline" disabled={verification} onClick={oublierAccesGemini}>
+              Effacer mon accès temporaire
+            </button>
+          )}
+          {cleDeCeFournisseur && (!images || etat.images) && (
+            <button type="button" className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm text-slate-300" disabled={verification} onClick={utiliserCleEnregistree}>
+              Utiliser la clé enregistrée
             </button>
           )}
           <button type="button" className="min-h-11 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-800" onClick={annuler}>Annuler</button>
           <button type="submit" disabled={verification} className="min-h-11 rounded-lg bg-sky-300 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60">
-            {verification ? "Vérification…" : etat.compte && !modeProprietaire ? "Vérifier et enregistrer" : "Vérifier et continuer"}
+            {verification ? "Vérification…" : etat.compte && personnel ? "Vérifier et enregistrer" : "Vérifier et continuer"}
           </button>
         </div>
       </form>
@@ -247,8 +212,5 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
 
 export default function AccesGeminiModal(props: Props) {
   const demande = useSyncExternalStore(suivreDemandeAcces, lireDemandeAcces);
-  if (!demande) return null;
-  return props.etat.openai
-    ? <AccesOpenAI message={demande.message} />
-    : <FormulaireAcces {...props} images={demande.images} message={demande.message} />;
+  return demande && <FormulaireAcces {...props} images={demande.images} message={demande.message} />;
 }

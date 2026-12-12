@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
-import { agirSurCompte, deconnecterCompte, supprimerCle, type ActionCompte, type EtatCompte } from "../services/compteService";
+import { agirSurCompte, deconnecterCompte, type ActionCompte, type EtatCompte } from "../services/compteService";
 import { ouvrirAccesGemini } from "../services/accesGemini";
 
 export type LienCompte = { action: "confirmation" | "nouveau-mot-de-passe"; token: string };
@@ -154,18 +154,12 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
           <div className="space-y-1 break-words text-sm text-slate-300">
             <p className="font-medium text-white">{etat.compte.email}</p>
             <p>Les récits créés dans ce compte sont sauvegardés en ligne.</p>
-            <p>{etat.openai ? "OpenAI est actif pour ce compte." : etat.gemini ? "Clé Gemini enregistrée." : "Aucune clé Gemini enregistrée."}</p>
+            <p>{etat.fournisseurCle === "openai" ? "Clé OpenAI enregistrée." : etat.gemini ? "Clé Gemini enregistrée." : "Aucune clé API personnelle enregistrée."}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={bouton} disabled={occupe} onClick={() => { onFermer(); ouvrirAccesGemini(); }}>
-              {etat.openai ? "Accès OpenAI" : "Gérer la clé Gemini"}
+              Accès IA
             </button>
-            {etat.openai && etat.gemini && (
-              <button type="button" className={bouton} disabled={occupe} onClick={() => void executer(async () => {
-                onChangerCompte(await supprimerCle(etat.compte!.id, AbortSignal.timeout(10_000)));
-                setMessage("Clé Gemini retirée.");
-              })}>Retirer la clé Gemini</button>
-            )}
             <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>Renouveler la connexion</button>
             {depuisAccueil && (
               <>
@@ -209,7 +203,9 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
                 {!etat.compte && <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("inscription")}>Créer un compte</button>}
                 <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("recuperation")}>Mot de passe oublié</button>
               </>
-            ) : <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>Connexion</button>}
+            ) : mode !== "inscription" && (
+              <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>Connexion</button>
+            )}
           </div>
         </form>
       )}
