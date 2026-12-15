@@ -1,6 +1,7 @@
 import { AppStep, type Character, type Environment, type Scene } from "../types";
 import { projetDepuisJSON } from "./dataService";
 import type { ProjetEnregistre } from "./dataService";
+import { t } from './langue.ts';
 
 /**
  * La démonstration : CharacGen se pilote lui-même sur un récit déjà analysé.
@@ -28,8 +29,7 @@ import type { ProjetEnregistre } from "./dataService";
  * peut pas échouer.
  */
 
-/** Le fichier est servi tel quel, sans passer par le bundle : 33 ko qu'un
- *  visiteur qui ne lance pas la démonstration n'a aucune raison de télécharger. */
+/** Le récit et ses illustrations sont téléchargés à la demande. */
 const ADRESSE_DEMONSTRATION = "demonstration.json";
 
 export interface PiloteDemonstration {
@@ -46,18 +46,38 @@ export interface PiloteDemonstration {
 /** Interruption demandée par le visiteur, ou démontage de l'écran. */
 export class DemonstrationInterrompue extends Error {
   constructor() {
-    super("Démonstration interrompue.");
+    super(t("Démonstration interrompue."));
     this.name = "DemonstrationInterrompue";
   }
 }
 
-export const chargerDemonstration = async (): Promise<ProjetEnregistre> => {
+export const chargerDemonstration = async (signal?: AbortSignal): Promise<ProjetEnregistre> => {
   // `import.meta.env.BASE_URL` et non une adresse absolue : la copie servie par
   // le portfolio vit sous un sous-chemin, et `/demonstration.json` y viserait la
   // racine du portfolio, pas celle de CharacGen.
-  const reponse = await fetch(`${import.meta.env.BASE_URL}${ADRESSE_DEMONSTRATION}`);
-  if (!reponse.ok) throw new Error(`Démonstration introuvable (${reponse.status}).`);
-  return projetDepuisJSON(await reponse.json());
+  const base = import.meta.env.BASE_URL;
+  const reponse = await fetch(`${base}${ADRESSE_DEMONSTRATION}`, { signal });
+  if (!reponse.ok) throw new Error(t("Démonstration introuvable ({0}).", reponse.status));
+  const donnees = await reponse.json();
+  const projet = projetDepuisJSON(donnees);
+  const elements = [...projet.characters, ...projet.environments, ...projet.scenes];
+  await Promise.all(elements.map(async (element: typeof elements[number] & { fichierImage?: string }) => {
+    const nom = element.fichierImage;
+    if (!nom || !/^[a-f0-9]{20}\.(?:jpg|png|webp)$/.test(nom)) return;
+    const image = await fetch(`${base}images-demonstration/${nom}`, { signal });
+    if (!image.ok) throw new Error(t("Une illustration de démonstration est indisponible."));
+    const blob = await image.blob();
+    const mime = nom.endsWith('.jpg') ? 'image/jpeg' : nom.endsWith('.png') ? 'image/png' : 'image/webp';
+    const fichier = new Blob([blob], { type: mime });
+    element.imageUrl = await new Promise<string>((resolve, reject) => {
+      const lecteur = new FileReader();
+      lecteur.onerror = () => reject(lecteur.error);
+      lecteur.onload = () => resolve(String(lecteur.result));
+      lecteur.readAsDataURL(fichier);
+    });
+    delete element.fichierImage;
+  }));
+  return projet;
 };
 
 /** Attente interruptible. Un `setTimeout` nu continuerait après l'arrêt. */
@@ -125,10 +145,10 @@ export const deroulerDemonstration = async (
   // 2. Lecture du récit, avec l'avancement par tranches du vrai serveur.
   pilote.setStep(AppStep.ANALYZING);
   for (let tranche = 1; tranche <= TRANCHES; tranche += 1) {
-    pilote.setProgression(`Lecture du récit : ${tranche} tranche${tranche > 1 ? "s" : ""} sur ${TRANCHES}`);
+    pilote.setProgression(t("Lecture du récit : {0} tranche{1} sur {2}", tranche, tranche > 1 ? "s" : "", TRANCHES));
     await patienter(RYTHME.tranche, signal);
   }
-  pilote.setProgression("Personnages et décors identifiés");
+  pilote.setProgression(t("Personnages et décors identifiés"));
   await patienter(RYTHME.bascule, signal);
   pilote.setProgression("");
 

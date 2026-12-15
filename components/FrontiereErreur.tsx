@@ -2,6 +2,7 @@
 // retrouve pas les membres d'instance (`this.props`, `this.state`) sous la
 // configuration `moduleResolution: bundler` de ce projet.
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import { t } from '../services/langue';
 
 /**
  * Dernier filet de sécurité de l'application.
@@ -61,18 +62,17 @@ class FrontiereErreur extends Component<Props, State> {
               </div>
               <div className="flex-1">
                 <h1 className="font-heading font-bold text-white text-xl leading-tight mb-2">
-                  L'affichage s'est interrompu
+                  {t("L'affichage s'est interrompu")}
                 </h1>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Un problème a empêché la page de s’afficher. Rechargez la page et ouvrez votre récit
-                  depuis l’accueil pour reprendre à la dernière sauvegarde.
+                  {t("Un problème a empêché la page de s’afficher. Rechargez la page et ouvrez votre récit depuis l’accueil pour reprendre à la dernière sauvegarde.")}
                 </p>
               </div>
             </div>
 
             <details className="mt-5">
               <summary className="text-[11px] text-slate-400 hover:text-white cursor-pointer underline underline-offset-2">
-                Voir le détail technique
+                {t("Voir le détail technique")}
               </summary>
               <p className="mt-2 text-[11px] font-mono text-slate-300 bg-black/40 rounded-lg p-3 break-words max-h-40 overflow-y-auto">
                 {erreur.message || String(erreur)}
@@ -85,7 +85,7 @@ class FrontiereErreur extends Component<Props, State> {
               onClick={() => this.recharger()}
               className="px-6 py-2.5 min-h-[44px] rounded-lg text-sm font-bold bg-primary hover:bg-primary-hover text-white shadow-lg transition"
             >
-              Recharger la page
+              {t("Recharger la page")}
             </button>
           </div>
         </div>

@@ -5,6 +5,7 @@ import {
   type ComptesEtat, type Densite, type EtatVue, type AvecStatut,
 } from '../services/vue';
 import '../styles/vue.css';
+import { t } from '../services/langue';
 
 /**
  * La barre d'outils du mode compact, posee au-dessus de chaque collection.
@@ -77,14 +78,14 @@ const BarreVue: React.FC<BarreVueProps> = ({
           value={recherche}
           onChange={(e) => onRecherche(e.target.value)}
           placeholder={exemple}
-          aria-label={libelleRecherche ?? `Chercher un ${nom} par son nom`}
+          aria-label={libelleRecherche ?? t("Chercher un {0} par son nom", nom)}
         />
         {recherche && (
           <button
             type="button"
             className="barre-vue__vider"
             onClick={() => onRecherche('')}
-            aria-label="Effacer la recherche"
+            aria-label={t("Effacer la recherche")}
           >
             <i className="fas fa-times" aria-hidden="true"></i>
           </button>
@@ -92,7 +93,7 @@ const BarreVue: React.FC<BarreVueProps> = ({
       </label>
 
       {!sansEtat && (
-        <div className="barre-vue__groupe" role="group" aria-label="Filtrer par etat">
+        <div className="barre-vue__groupe" role="group" aria-label={t("Filtrer par etat")}>
           {ETATS.map((choix) => {
             const compte = compteDe(choix.valeur);
             return (
@@ -106,14 +107,14 @@ const BarreVue: React.FC<BarreVueProps> = ({
                 disabled={compte === 0 && choix.valeur !== 'tous'}
                 onClick={() => onEtat(choix.valeur)}
               >
-                {choix.libelle}<b>{compte}</b>
+                {t(choix.libelle)}<b>{compte}</b>
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="barre-vue__densites" role="group" aria-label="Densite d'affichage">
+      <div className="barre-vue__densites" role="group" aria-label={t("Densite d'affichage")}>
         {DENSITES.map((choix) => {
           const bloquee = choix.valeur === 'planches' && !planchesPossibles;
           return (
@@ -124,10 +125,10 @@ const BarreVue: React.FC<BarreVueProps> = ({
               aria-pressed={densite === choix.valeur}
               disabled={bloquee}
               onClick={() => onDensite(choix.valeur)}
-              title={bloquee ? 'Aucune image produite pour l instant' : choix.valeur === 'cartes' ? libelleCartes ?? choix.aide : choix.aide}
+              title={bloquee ? t("Aucune image produite pour l instant") : choix.valeur === 'cartes' ? libelleCartes ?? t(choix.aide) : t(choix.aide)}
             >
               <i className={`fas ${choix.icone}`} aria-hidden="true"></i>
-              <span>{choix.valeur === 'cartes' ? libelleCartes ?? choix.libelle : choix.libelle}</span>
+              <span>{choix.valeur === 'cartes' ? libelleCartes ?? t(choix.libelle) : t(choix.libelle)}</span>
             </button>
           );
         })}
@@ -137,9 +138,9 @@ const BarreVue: React.FC<BarreVueProps> = ({
           ne produit aucun retour audible, la liste change en silence. */}
       <p className={masquerTotal && !filtre ? 'sr-only' : 'barre-vue__resultat'} aria-live="polite">
         {filtre
-          ? `${visibles} ${nom}${visibles > 1 ? 's' : ''} sur ${comptes.total}`
+          ? t("{0} {1} sur {2}", visibles, nom + (visibles > 1 ? 's' : ''), comptes.total)
           : `${comptes.total} ${nom}${comptes.total > 1 ? 's' : ''}`}
-        {filtre && visibles === 0 && ' , rien ne correspond'}
+        {filtre && visibles === 0 && t(" , rien ne correspond")}
       </p>
     </div>
   );

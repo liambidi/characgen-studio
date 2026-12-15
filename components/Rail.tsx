@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AppStep } from '../types';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import '../styles/rail.css';
+import { t } from '../services/langue';
 
 /**
  * La navigation du projet, en colonne.
@@ -123,8 +124,8 @@ const Rail: React.FC<RailProps> = ({
         type="button"
         className="rail__replier"
         onClick={basculerRepli}
-        aria-label={replie ? "Deplier la navigation (Alt B)" : "Replier la navigation (Alt B)"}
-        title={replie ? "Deplier, Alt B" : "Replier, Alt B"}
+        aria-label={replie ? t("Deplier la navigation (Alt B)") : t("Replier la navigation (Alt B)")}
+        title={replie ? t("Deplier, Alt B") : t("Replier, Alt B")}
       >
         <i className={`fas ${replie ? 'fa-angle-right' : 'fa-angle-left'}`} aria-hidden="true"></i>
       </button>
@@ -136,15 +137,15 @@ const Rail: React.FC<RailProps> = ({
         type="button"
         className="rail__marque"
         onClick={onAccueil}
-        aria-label="CharacGen Studio, enregistrer et revenir a l'accueil"
-        title="Enregistrer et revenir a l'accueil"
+        aria-label={t("CharacGen Studio, enregistrer et revenir a l'accueil")}
+        title={t("Enregistrer et revenir a l'accueil")}
       >
         <span className="rail__sceau" aria-hidden="true"><i className="fas fa-feather-pointed"></i></span>
         <span className="rail__nom">CharacGen <span>Studio</span></span>
       </button>
 
-      <button type="button" className="rail__projet" onClick={onAccueil} title="Revenir a la liste des projets">
-        <b>{titreProjet || 'Recit sans titre'}</b>
+      <button type="button" className="rail__projet" onClick={onAccueil} title={t("Revenir a la liste des projets")}>
+        <b>{titreProjet || t("Recit sans titre")}</b>
         <small>{sousTitre}</small>
       </button>
 
@@ -160,12 +161,12 @@ const Rail: React.FC<RailProps> = ({
         <span>{sousTitre}</span>
         <i className={`fas ${mobileOuvert ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true"></i>
       </button>
-      <nav id={navigationId} className="rail__nav" aria-label="Étapes du projet">
+      <nav id={navigationId} className="rail__nav" aria-label={t("Étapes du projet")}>
         {etapes.map((etape, i) => {
           const courant = etape.value === courante;
           const etat = !etape.accessible
-            ? ', pas encore accessible'
-            : etape.faite ? ', terminee' : '';
+            ? t(", pas encore accessible")
+            : etape.faite ? t(", terminee") : '';
           return (
             <React.Fragment key={etape.value}>
               <button
@@ -177,7 +178,7 @@ const Rail: React.FC<RailProps> = ({
                 }}
                 disabled={!etape.accessible}
                 aria-current={courant ? 'step' : undefined}
-                aria-label={`${etape.label}, etape ${i + 1} sur ${etapes.length}${etat}${etape.compte ? `, ${etape.compte}` : ''}`}
+                aria-label={t("{0}, etape {1} sur {2}{3}{4}", etape.label, i + 1, etapes.length, etat, etape.compte ? `, ${etape.compte}` : '')}
                 title={replie ? `${etape.label}${etape.compte ? ` · ${etape.compte}` : ''}` : undefined}
               >
                 <span className="rail__rang" aria-hidden="true">

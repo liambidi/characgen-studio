@@ -5,6 +5,7 @@ import { notifier, notifierErreur } from '../services/notifications';
 import BarreVue, { useCollectionFiltree, useReglagesVue } from './BarreVue';
 import VueCompacte, { focaliserFiche, type LigneCompacte } from './VueCompacte';
 import { ancre } from '../services/vue';
+import { t } from '../services/langue';
 
 interface GalleryProps {
   characters: Character[];
@@ -22,7 +23,7 @@ const Gallery: React.FC<GalleryProps> = ({
   characters, environments = [], titre = '', onRestart, onNextStep, onRetry, onEditImage, onStop, isGenerating
 }) => {
   const [selectedImage, setSelectedImage] = useState<{ url: string; nom: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<'chars' | 'envs'>('chars');
+  const [activeTab, setActiveTab] = useState<'chars' | 'envs'>(characters.length === 0 && environments.length > 0 ? 'envs' : 'chars');
   const [isZipping, setIsZipping] = useState(false);
   const [erreurOuverte, setErreurOuverte] = useState<string | null>(null);
 
@@ -42,17 +43,17 @@ const Gallery: React.FC<GalleryProps> = ({
       setIsZipping(true);
       try {
         await exportAssetsToZip(characters, environments, [], titre);
-        notifier("Images téléchargées.");
+        notifier(t("Images téléchargées."));
       } catch (e) {
-        notifierErreur("Téléchargement impossible.", e);
+        notifierErreur(t("Téléchargement impossible."), e);
       } finally {
         setIsZipping(false);
       }
   };
 
-  const charsCompleted = characters.length > 0 && characters.every(c => c.status === 'completed' || c.status === 'error');
-  const envsCompleted = environments.length === 0 || environments.every(e => e.status === 'completed' || e.status === 'error');
-  const allCompleted = charsCompleted && envsCompleted && !isGenerating;
+  const allCompleted = !isGenerating &&
+    characters.every(c => c.status === 'completed' || c.status === 'error') &&
+    environments.every(e => e.status === 'completed' || e.status === 'error');
   const anyImages = characters.some(c => c.imageUrl) || environments.some(e => e.imageUrl);
 
   const tousLesItems: (Character | Environment)[] = activeTab === 'chars' ? characters : environments;
@@ -70,7 +71,7 @@ const Gallery: React.FC<GalleryProps> = ({
     (item: any) => [
       item.name,
       item.role,
-      item.type ? LIBELLE_TYPE_DECOR[item.type as Environment['type']] : undefined,
+      item.type ? t(LIBELLE_TYPE_DECOR[item.type as Environment['type']] || item.type) : undefined,
       item.shortDescription,
       item.description,
     ],
@@ -81,17 +82,17 @@ const Gallery: React.FC<GalleryProps> = ({
     nom: item.name,
     sousTitre: activeTab === 'chars'
       ? item.role
-      : (LIBELLE_TYPE_DECOR[item.type as Environment['type']] || item.type),
+      : t(LIBELLE_TYPE_DECOR[item.type as Environment['type']] || item.type),
     vignette: item.imageUrl,
     statut: item.status,
     detail: item.status === 'error' ? item.errorMessage : undefined,
-    etiquettes: item.status === 'error' ? [{ texte: 'a relancer', ton: 'alerte' as const }] : [],
+    etiquettes: item.status === 'error' ? [{ texte: t('a relancer'), ton: 'alerte' as const }] : [],
     actions: (
       <>
         {item.status === 'error' && (
           <button
             onClick={() => onRetry(item.id, activeTab === 'chars' ? 'char' : 'env')}
-            aria-label={`Relancer la generation de ${item.name}`}
+            aria-label={t("Relancer la generation de {0}", item.name)}
             className="w-9 h-9 rounded-lg flex items-center justify-center text-amber-300 hover:text-white hover:bg-amber-500 transition"
           >
             <i className="fas fa-rotate-right text-xs" aria-hidden="true"></i>
@@ -108,14 +109,14 @@ const Gallery: React.FC<GalleryProps> = ({
             */}
             <button
               onClick={() => setSelectedImage({ url: item.imageUrl, nom: item.name })}
-              aria-label={`Agrandir l'image de ${item.name}`}
+              aria-label={t("Agrandir l'image de {0}", item.name)}
               className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition"
             >
               <i className="fas fa-magnifying-glass-plus text-xs" aria-hidden="true"></i>
             </button>
             <button
               onClick={() => downloadImage(item.imageUrl, item.name)}
-              aria-label={`Telecharger l'image de ${item.name}`}
+              aria-label={t("Telecharger l'image de {0}", item.name)}
               className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition"
             >
               <i className="fas fa-download text-xs" aria-hidden="true"></i>
@@ -143,11 +144,11 @@ const Gallery: React.FC<GalleryProps> = ({
 
       <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 border-b border-white/5">
         <div>
-          <h2 className="text-3xl font-heading font-bold text-white mb-2">Galerie de production</h2>
+          <h2 className="text-3xl font-heading font-bold text-white mb-2">{t("Galerie de production")}</h2>
           <p className="text-slate-300 max-w-xl">
             {isGenerating
-              ? `Génération en cours, ${faits} sur ${total} terminées.`
-              : "Vos fiches personnages et décors sont prêtes pour le storyboard."}
+              ? t("Génération en cours, {0} sur {1} terminées.", faits, total)
+              : t("Vos fiches personnages et décors sont prêtes pour le storyboard.")}
           </p>
 
           {isGenerating && (
@@ -161,7 +162,7 @@ const Gallery: React.FC<GalleryProps> = ({
           {!isGenerating && enErreur > 0 && (
             <p className="text-amber-300 text-sm mt-3">
               <i className="fas fa-triangle-exclamation mr-2" aria-hidden="true"></i>
-              {enErreur} image{enErreur > 1 ? 's' : ''} n'a pas pu être générée. Cliquez sur la vignette pour savoir pourquoi.
+              {t("Images en échec : {0}. Cliquez sur une vignette pour connaître la raison.", enErreur)}
             </p>
           )}
         </div>
@@ -172,7 +173,7 @@ const Gallery: React.FC<GalleryProps> = ({
               onClick={onStop}
               className="px-5 py-2.5 min-h-[44px] bg-red-500/15 border border-red-500/30 hover:bg-red-500/25 text-red-300 rounded-xl transition text-sm font-bold flex items-center gap-2"
             >
-              <i className="fas fa-stop" aria-hidden="true"></i> Arrêter
+              <i className="fas fa-stop" aria-hidden="true"></i>{" " + t("Arrêter")}
             </button>
           )}
 
@@ -185,7 +186,7 @@ const Gallery: React.FC<GalleryProps> = ({
                  {isZipping
                     ? <i className="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>
                     : <i className="fas fa-file-zipper mr-2" aria-hidden="true"></i>}
-                 Tout télécharger
+                 {t("Tout télécharger")}
               </button>
           )}
 
@@ -194,7 +195,7 @@ const Gallery: React.FC<GalleryProps> = ({
               onClick={onRestart}
               className="px-5 py-2.5 min-h-[44px] bg-surface border border-white/10 hover:bg-white/5 text-slate-200 rounded-xl transition text-sm font-medium"
             >
-              Nouveau projet
+              {t("Nouveau projet")}
             </button>
           )}
 
@@ -203,7 +204,7 @@ const Gallery: React.FC<GalleryProps> = ({
               onClick={onNextStep}
               className="px-6 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl transition text-sm font-bold shadow-lg shadow-emerald-600/20 flex items-center gap-2"
             >
-              Étape suivante <i className="fas fa-arrow-right" aria-hidden="true"></i>
+              {t("Étape suivante") + " "}<i className="fas fa-arrow-right" aria-hidden="true"></i>
             </button>
           )}
         </div>
@@ -216,7 +217,7 @@ const Gallery: React.FC<GalleryProps> = ({
             onClick={() => setActiveTab('chars')}
             className={`pb-3 pt-2 px-1 min-h-[44px] text-sm font-bold transition border-b-2 ${activeTab === 'chars' ? 'text-primary border-primary' : 'text-slate-300 border-transparent hover:text-white'}`}
           >
-              Personnages ({characters.length})
+              {t("Personnages (")}{characters.length})
           </button>
           <button
             role="tab"
@@ -224,7 +225,7 @@ const Gallery: React.FC<GalleryProps> = ({
             onClick={() => setActiveTab('envs')}
             className={`pb-3 pt-2 px-1 min-h-[44px] text-sm font-bold transition border-b-2 ${activeTab === 'envs' ? 'text-emerald-400 border-emerald-400' : 'text-slate-300 border-transparent hover:text-white'}`}
           >
-              Décors ({environments.length})
+              {t("Décors (")}{environments.length})
           </button>
       </div>
 
@@ -238,14 +239,14 @@ const Gallery: React.FC<GalleryProps> = ({
         onDensite={vue.setDensite}
         comptes={comptes}
         visibles={currentItems.length}
-        nom={activeTab === 'chars' ? 'personnage' : 'décor'}
-        exemple={activeTab === 'chars' ? 'Chercher un nom, un rôle' : 'Chercher un lieu, une ambiance'}
+        nom={activeTab === 'chars' ? t('personnage') : t("décor")}
+        exemple={activeTab === 'chars' ? t("Chercher un nom, un rôle") : t("Chercher un lieu, une ambiance")}
         planchesPossibles={tousLesItems.some((e) => Boolean(e.imageUrl))}
       />
 
       {tousLesItems.length === 0 ? (
         <p className="text-slate-400 text-center py-16">
-          {activeTab === 'chars' ? "Aucun personnage dans ce projet." : "Aucun décor dans ce projet."}
+          {activeTab === 'chars' ? t("Aucun personnage dans ce projet.") : t("Aucun décor dans ce projet.")}
         </p>
       ) : vue.densite !== 'cartes' ? (
         <VueCompacte
@@ -253,10 +254,10 @@ const Gallery: React.FC<GalleryProps> = ({
           densite={vue.densite}
           onOuvrir={ouvrirElement}
           ratioImage={activeTab === 'envs' ? '16 / 9' : '3 / 2'}
-          vide="Rien ne correspond à cette recherche."
+          vide={t("Rien ne correspond à cette recherche.")}
         />
       ) : currentItems.length === 0 ? (
-        <p className="text-slate-400 text-center py-16">Rien ne correspond à cette recherche.</p>
+        <p className="text-slate-400 text-center py-16">{t("Rien ne correspond à cette recherche.")}</p>
       ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {currentItems.map((item: any) => (
@@ -275,7 +276,7 @@ const Gallery: React.FC<GalleryProps> = ({
                 <>
                   <img
                     src={item.imageUrl}
-                    alt={activeTab === 'chars' ? `Fiche du personnage ${item.name}` : `Décor ${item.name}`}
+                    alt={activeTab === 'chars' ? t("Fiche du personnage {0}", item.name) : t("Décor {0}", item.name)}
                     loading="lazy"
                     className={`w-full h-full transition-transform duration-700 group-hover:scale-105 ${activeTab === 'chars' ? 'object-contain' : 'object-cover'}`}
                   />
@@ -284,21 +285,21 @@ const Gallery: React.FC<GalleryProps> = ({
                         <button
                           onClick={() => setSelectedImage({ url: item.imageUrl, nom: item.name })}
                           className="w-11 h-11 bg-white/20 backdrop-blur hover:bg-white text-white hover:text-dark rounded-full flex items-center justify-center transition"
-                          aria-label={`Agrandir l'image de ${item.name}`}
+                          aria-label={t("Agrandir l'image de {0}", item.name)}
                         >
                           <i className="fas fa-expand-alt text-xs" aria-hidden="true"></i>
                         </button>
                         <button
                           onClick={() => downloadImage(item.imageUrl, item.name)}
                           className="w-11 h-11 bg-white/20 backdrop-blur hover:bg-primary text-white rounded-full flex items-center justify-center transition"
-                          aria-label={`Télécharger l'image de ${item.name}`}
+                          aria-label={t("Télécharger l'image de {0}", item.name)}
                         >
                           <i className="fas fa-download text-xs" aria-hidden="true"></i>
                         </button>
                         <button
                           onClick={() => onRetry(item.id, activeTab === 'chars' ? 'char' : 'env')}
                           className="w-11 h-11 bg-white/20 backdrop-blur hover:bg-secondary text-white rounded-full flex items-center justify-center transition"
-                          aria-label={`Régénérer l'image de ${item.name}`}
+                          aria-label={t("Régénérer l'image de {0}", item.name)}
                         >
                           <i className="fas fa-sync-alt text-xs" aria-hidden="true"></i>
                         </button>
@@ -306,7 +307,7 @@ const Gallery: React.FC<GalleryProps> = ({
                             <button
                                 onClick={() => onEditImage(item.id, activeTab === 'chars' ? 'char' : 'env')}
                                 className="w-11 h-11 bg-white/20 backdrop-blur hover:bg-amber-500 text-white rounded-full flex items-center justify-center transition"
-                                aria-label={`Retoucher l'image de ${item.name} avec l'IA`}
+                                aria-label={t("Retoucher l'image de {0} avec l'IA", item.name)}
                             >
                                 <i className="fas fa-magic text-xs" aria-hidden="true"></i>
                             </button>
@@ -319,12 +320,12 @@ const Gallery: React.FC<GalleryProps> = ({
                   {item.status === 'generating' ? (
                     <>
                       <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin mb-4" aria-hidden="true"></div>
-                      <span className="text-primary text-xs font-bold uppercase tracking-widest">Génération...</span>
+                      <span className="text-primary text-xs font-bold uppercase tracking-widest">{t("Génération...")}</span>
                     </>
                   ) : item.status === 'error' ? (
                     <>
                       <i className="fas fa-exclamation-circle text-red-400 text-3xl mb-3" aria-hidden="true"></i>
-                      <span className="text-red-300 text-xs mb-3 block font-semibold">Génération impossible</span>
+                      <span className="text-red-300 text-xs mb-3 block font-semibold">{t("Génération impossible")}</span>
 
                       {item.errorMessage && (
                         <>
@@ -332,7 +333,7 @@ const Gallery: React.FC<GalleryProps> = ({
                             onClick={() => setErreurOuverte(erreurOuverte === item.id ? null : item.id)}
                             className="text-[11px] text-slate-300 hover:text-white underline underline-offset-2 mb-3"
                           >
-                            {erreurOuverte === item.id ? 'Masquer la raison' : 'Pourquoi ?'}
+                            {erreurOuverte === item.id ? t("Masquer la raison") : t("Pourquoi ?")}
                           </button>
                           {erreurOuverte === item.id && (
                             <p className="text-[11px] text-slate-200 bg-black/60 rounded-lg p-2 mb-3 max-h-28 overflow-y-auto text-left">
@@ -346,13 +347,13 @@ const Gallery: React.FC<GalleryProps> = ({
                         onClick={() => onRetry(item.id, activeTab === 'chars' ? 'char' : 'env')}
                         className="px-4 py-2 min-h-[44px] bg-red-500/15 hover:bg-red-500 text-red-300 hover:text-white rounded-lg text-xs font-bold transition border border-red-500/30"
                       >
-                        Réessayer
+                        {t("Réessayer")}
                       </button>
                     </>
                   ) : (
                     <>
                       <i className="fas fa-hourglass-start text-slate-400 text-3xl mb-3" aria-hidden="true"></i>
-                      <span className="text-slate-300 text-xs uppercase tracking-wide">En attente</span>
+                      <span className="text-slate-300 text-xs uppercase tracking-wide">{t("En attente")}</span>
                     </>
                   )}
                 </div>
@@ -362,7 +363,7 @@ const Gallery: React.FC<GalleryProps> = ({
             <div className="p-4 bg-white/5 border-t border-white/5">
                 <h3 className="font-heading font-bold text-white text-lg truncate" title={item.name}>{item.name}</h3>
                 <p className="text-xs text-primary font-bold uppercase tracking-wider">
-                    {activeTab === 'chars' ? item.role : (LIBELLE_TYPE_DECOR[item.type as Environment['type']] || item.type)}
+                    {activeTab === 'chars' ? item.role : t(LIBELLE_TYPE_DECOR[item.type as Environment['type']] || item.type)}
                 </p>
             </div>
           </div>
@@ -376,12 +377,12 @@ const Gallery: React.FC<GalleryProps> = ({
             onClick={() => setSelectedImage(null)}
             role="dialog"
             aria-modal="true"
-            aria-label={`Image agrandie : ${selectedImage.nom}`}
+            aria-label={t("Image agrandie : {0}", selectedImage.nom)}
         >
             <button
                 onClick={() => setSelectedImage(null)}
                 className="absolute top-6 right-6 text-slate-300 hover:text-white transition z-10 w-12 h-12 flex items-center justify-center rounded-full hover:bg-white/10"
-                aria-label="Fermer l'aperçu"
+                aria-label={t("Fermer l'aperçu")}
             >
                 <i className="fas fa-times text-2xl" aria-hidden="true"></i>
             </button>

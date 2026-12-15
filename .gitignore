@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .netlify/
+test-results/
 
 # Secrets : ne jamais partager
 /.en

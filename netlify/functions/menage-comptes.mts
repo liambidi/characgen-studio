@@ -1,7 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
 import { ouvrirDonneesCompte } from "../shared/compte.ts";
-import { cheminManifeste, revisionValide } from "../shared/projets-compte.ts";
+import { cheminManifeste, revisionValide, type ManifesteProjet } from "../shared/projets-compte.ts";
 
 const RETENTION_VERSIONS_MS = 24 * 60 * 60 * 1000;
 
@@ -11,10 +11,10 @@ export default async () => {
   const magasin = ouvrirDonneesCompte(getStore, secret);
   const maintenant = Date.now();
   for await (const page of magasin.list({ paginate: true })) {
-    const manifestes = new Map<string, Promise<string | undefined>>();
+    const manifestes = new Map<string, Promise<ManifesteProjet | undefined>>();
     for (let debut = 0; debut < page.blobs.length; debut += 12) {
       await Promise.all(page.blobs.slice(debut, debut + 12).map(async ({ key }) => {
-        const [compte, type, id, revision] = key.split("/");
+        const [compte, type, id, revision, dossier, empreinte] = key.split("/");
         if (type === "sessions" && Number(id) < maintenant) {
           await magasin.delete(key);
         }
@@ -22,9 +22,11 @@ export default async () => {
           || maintenant - Number(revision.slice(0, 13)) < RETENTION_VERSIONS_MS) return;
         const manifeste = cheminManifeste(compte, id);
         if (!manifestes.has(manifeste)) {
-          manifestes.set(manifeste, magasin.get(manifeste, { type: "json" }).then((etat) => etat?.revision));
+          manifestes.set(manifeste, magasin.get(manifeste, { type: "json" }));
         }
-        if (await manifestes.get(manifeste) !== revision) await magasin.delete(key);
+        const courant = await manifestes.get(manifeste);
+        if (courant?.revision === revision || (dossier === "images" && courant?.images?.[empreinte]?.revision === revision)) return;
+        await magasin.delete(key);
       }));
     }
   }

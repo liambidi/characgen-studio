@@ -14,6 +14,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { referencesScene } from "../netlify/shared/analyse.ts";
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf8");
 
@@ -51,6 +52,13 @@ test("le prompt interdit explicitement la mise en page d'une planche", () => {
   assert.match(SOURCE, /NO collage, NO split screen/);
 });
 
+test("le plan impose un seul instant, y compris si le repère est dans un souvenir", () => {
+  assert.match(SOURCE, /SINGLE EXPOSURE: one camera, one place, one instant/);
+  assert.match(SOURCE, /ILLUSTRATED MOMENT \(source quotation, not text to print\)/);
+  assert.match(SOURCE, /set the whole illustration at the moment being recalled/);
+  assert.match(SOURCE, /Never combine successive actions/);
+});
+
 // ---------------------------------------------------------------------------
 // Les personnages oublies
 // ---------------------------------------------------------------------------
@@ -60,7 +68,7 @@ test("la limite de deux personnages par scene a disparu", () => {
     !/slice\(0,\s*2\)/.test(SOURCE),
     "deux references maximum laissait les personnages suivants sans visage"
   );
-  assert.match(SOURCE, /REFERENCES_PERSONNAGE_MAX = 3/);
+  assert.match(lire("../netlify/shared/analyse.ts"), /REFERENCES_PERSONNAGE_MAX = 3/);
 });
 
 test("les personnages sans planche recoivent leur description ecrite", () => {
@@ -69,25 +77,39 @@ test("les personnages sans planche recoivent leur description ecrite", () => {
   assert.match(SOURCE, /physicalDescription/);
 });
 
+test("les quatre personnages d'une scène de groupe gardent une référence visuelle", () => {
+  const casting = ["Alice", "Basile", "Célia", "Dany", "Émile"].map(name =>
+    ({ name, id: name, status: "completed", imageUrl: "image" }));
+  const requete = referencesScene(["Alice", "Basile", "Célia", "Dany"], casting, ["Dany"]);
+  const individuelles = requete.images.slice(0, 2).map(c => c.name);
+  const groupe = requete.imagesGroupe.map(c => c.name);
+  assert.deepEqual(individuelles, ["Dany", "Alice"]);
+  assert.deepEqual(groupe, ["Basile", "Célia"]);
+  assert.deepEqual(requete.nomsDuPlan, ["Alice", "Basile", "Célia", "Dany"]);
+  assert.match(SOURCE, /tile \$\{i \+ 1\} = \$\{c\.name\}/);
+});
+
+test("le groupe reste borné sans supprimer les autres personnages du casting", () => {
+  const noms = Array.from({ length: 10 }, (_, i) => `Personnage ${i + 1}`);
+  const casting = noms.map(name => ({ name, id: name, status: "completed", imageUrl: "image" }));
+  const references = referencesScene(noms, casting);
+  assert.equal(references.images.length, 3);
+  assert.equal(references.imagesGroupe.length, 6);
+  assert.deepEqual(references.nomsDuPlan, noms);
+});
+
 // ---------------------------------------------------------------------------
 // Le decor impose
 // ---------------------------------------------------------------------------
 
-test("l'image du decor part par defaut, et le verrou garde le sens « exactement ce lieu »", () => {
-  // Choix du 2026-12-10 : les fiches ecrivent « non precise », et sans image
-  // chaque scene comblait le vide a sa facon (un phare different par scene).
-  assert.match(SOURCE, /decorAvecImage/);
-  assert.match(SOURCE, /SET DESIGN of/);
-  assert.match(SOURCE, /Do NOT take its framing, its camera angle or its composition/);
-  // Le verrou existe toujours et garde sa consigne propre.
-  assert.match(SOURCE, /decorVerrouille/);
-  assert.match(SOURCE, /scene\.verrouillerDecor/);
+test("toute liaison verrouille le décor de la scène, y compris dans les anciens projets", () => {
+  const revue = lire("../components/SceneReview.tsx");
+  assert.match(SOURCE, /scene\.environmentId \? decors\.find/);
+  assert.match(SOURCE, /if \(decor\?\.imageUrl\)/);
   assert.match(SOURCE, /LOCKED SET of/);
-  // L'ancienne consigne, qui parlait de « layout » et ne marchait pas.
-  assert.ok(
-    !/DO NOT COPY THE LAYOUT/.test(SOURCE),
-    "cette consigne accompagnait une image envoyee systematiquement, ce qui ne marchait pas"
-  );
+  assert.match(SOURCE, /Use a camera angle and staging that suit the SCENE ACTION/);
+  assert.doesNotMatch(SOURCE + revue, /verrouillerDecor/);
+  assert.match(revue, /Décor verrouillé sur son image/);
 });
 
 test("un trait « non precise » est pris sur l'image de reference, pas invente", () => {
@@ -99,21 +121,25 @@ test("un trait « non precise » est pris sur l'image de reference, pas invente"
   assert.equal((SOURCE.match(/\$\{TRAITS_NON_PRECISES_CREATION\}/g) || []).length, 2, "planche et decor");
 });
 
-test("un texte trop long passe par son resume, pas par une coupure net", () => {
+test("les références gardent leur résumé et la scène utilise le texte actuel du Script", () => {
   assert.match(SOURCE, /const texteOuResume/);
   assert.match(SOURCE, /texteOuResume\(character\.physicalDescription, character\.promptImage\)/);
   assert.match(SOURCE, /texteOuResume\(env\.description, env\.promptImage\)/);
-  assert.match(SOURCE, /texteOuResume\(scene\.description, scene\.promptImage\)/);
+  assert.match(SOURCE, /const planIllustre = textesDeLaSceneIllustree\(scene\)/);
+  assert.match(SOURCE, /SCENE ACTION: \$\{JSON\.stringify\(action\)\}/);
   assert.match(TYPES, /promptImage\?: string/);
 });
 
 test("le decor a une existence ecrite, utilisable sans image", () => {
-  assert.match(SOURCE, /decorEnMots/);
-  assert.match(SOURCE, /never a layout to copy/);
+  assert.match(SOURCE, /decor && !decor\.imageUrl \? texteOuResume\(decor\.description/);
+  assert.match(SOURCE, /decor \? "LOCKED SET" : "SETTING"/);
 });
 
-test("le verrou du decor existe dans le type d'une scene", () => {
-  assert.match(TYPES, /verrouillerDecor\?: boolean/);
+test("la génération attend la fin du premier découpage et de la reformulation en cours", () => {
+  const revue = lire("../components/SceneReview.tsx");
+  assert.match(APP, /if \(premierDecoupageEnCours \|\| sceneEnRelecture \|\| controleurRef\.current\) return;/);
+  assert.match(revue, /onClick=\{onGenerateScenes\}\s+disabled=\{Boolean\(enCours \|\| sceneEnRelecture \|\| descriptionsIdentiques\.size(?: \|\| !peutOuvrirStoryboard)?\)\}/);
+  assert.match(APP, /if \(indicesDescriptionsIdentiques\(scenes\)\.size\)/);
 });
 
 // ---------------------------------------------------------------------------

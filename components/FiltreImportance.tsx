@@ -1,5 +1,6 @@
 import React from 'react';
 import { Importance, LIBELLE_IMPORTANCE } from '../types';
+import { t } from '../services/langue';
 
 /**
  * Filtre par importance, partagé par le casting et les décors.
@@ -71,7 +72,7 @@ function FiltreImportance<T extends { importance?: Importance }>({
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label="Filtrer par importance">
+    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label={t("Filtrer par importance")}>
       <button
         type="button"
         onClick={() => onChange([])}
@@ -81,7 +82,7 @@ function FiltreImportance<T extends { importance?: Importance }>({
             ? 'bg-primary/20 border-primary text-white'
             : 'bg-black/20 border-white/5 text-slate-400 hover:text-white hover:border-white/25'}`}
       >
-        Tout <span className="font-mono opacity-60">{elements.length}</span>
+        {t("Tout") + " "}<span className="font-mono opacity-60">{elements.length}</span>
       </button>
 
       {ORDRE_IMPORTANCE.map((importance) => (
@@ -95,7 +96,7 @@ function FiltreImportance<T extends { importance?: Importance }>({
               ? 'bg-primary/20 border-primary text-white'
               : 'bg-black/20 border-white/5 text-slate-400 hover:text-white hover:border-white/25'}`}
         >
-          {LIBELLE_IMPORTANCE[importance]}{' '}
+          {t(LIBELLE_IMPORTANCE[importance])}{' '}
           <span className="font-mono opacity-60">{compte[importance]}</span>
         </button>
       ))}
@@ -115,7 +116,7 @@ export const PastilleImportance: React.FC<{ importance?: Importance }> = ({ impo
 
   return (
     <span className={`px-2 py-0.5 rounded-md border text-[10px] font-mono uppercase tracking-wider ${teinte}`}>
-      {LIBELLE_IMPORTANCE[importance]}
+      {t(LIBELLE_IMPORTANCE[importance])}
     </span>
   );
 };

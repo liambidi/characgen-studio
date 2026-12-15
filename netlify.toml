@@ -1,7 +1,13 @@
 [build]
-  command = "npm run build"
+  command = "npm run verify"
   publish = "dist"
   functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "24.16.0"
+
+[[plugins]]
+  package = "./scripts/verification-netlify"
 
 # Sans cette section, `netlify dev` attend Vite sur le port 5173 par defaut,
 # alors que le projet le fixe a 3000 : le serveur ne demarrait jamais.
@@ -48,6 +54,11 @@
   for = "/cmaps/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/images-demonstration/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 # La page d'entree, elle, ne doit jamais etre gardee : c'est elle qui designe
 # la version courante des fichiers empreintes.

@@ -1,3 +1,4 @@
+import { t } from './langue.ts';
 /**
  * Gardes communes a tout fichier choisi par l'utilisateur.
  *
@@ -135,14 +136,14 @@ const lireAuPlusPlafond = async (file: File, plafond: number): Promise<Uint8Arra
 export const verifierFichierRecit = async (file: File): Promise<Uint8Array> => {
   if (!formatDuRecit(file)) {
     throw new Error(
-      `« ${file.name} » n'est pas un format accepté. Formats pris en charge : ${LIBELLE_FORMATS_RECIT}.`
+      t("« {0} » n'est pas un format accepté. Formats pris en charge : {1}.", file.name, t(LIBELLE_FORMATS_RECIT))
     );
   }
 
   if (file.size > TAILLE_MAX_RECIT) {
     throw new Error(
-      `« ${file.name} » pèse ${formaterTaille(file.size)}, au-delà des ${formaterTaille(TAILLE_MAX_RECIT)} acceptés. ` +
-        `Découpez le document, ou exportez-le en texte brut.`
+      t("« {0} » pèse {1}, au-delà des {2} acceptés. ", file.name, formaterTaille(file.size), formaterTaille(TAILLE_MAX_RECIT)) +
+        t("Découpez le document, ou exportez-le en texte brut.")
     );
   }
 
@@ -152,24 +153,24 @@ export const verifierFichierRecit = async (file: File): Promise<Uint8Array> => {
   } catch (erreur) {
     if (erreur instanceof TropVolumineux) {
       throw new Error(
-        `« ${file.name} » dépasse les ${formaterTaille(TAILLE_MAX_RECIT)} acceptés : la lecture a été interrompue. ` +
-          `Découpez le document, ou exportez-le en texte brut.`
+        t("« {0} » dépasse les {1} acceptés : la lecture a été interrompue. ", file.name, formaterTaille(TAILLE_MAX_RECIT)) +
+          t("Découpez le document, ou exportez-le en texte brut.")
       );
     }
     // Ne pas conclure au fichier vide : ce qu'on sait, c'est que la lecture a
     // echoue, et le motif exact vient du navigateur.
-    const motif = String((erreur as Error)?.message || erreur || "motif inconnu");
+    const motif = String((erreur as Error)?.message || erreur || t("motif inconnu"));
     throw new Error(
-      `Le navigateur n'a pas réussi à lire « ${file.name} » (${motif}). ` +
-        `Le fichier a peut-être été déplacé, renommé, ou est en cours de synchronisation. ` +
-        `Rouvrez-le pour vérifier qu'il s'ouvre, puis réessayez.`
+      t("Le navigateur n'a pas réussi à lire « {0} » ({1}). ", file.name, motif) +
+        t("Le fichier a peut-être été déplacé, renommé, ou est en cours de synchronisation. ") +
+        t("Rouvrez-le pour vérifier qu'il s'ouvre, puis réessayez.")
     );
   }
 
   if (octets.byteLength === 0) {
     throw new Error(
-      `« ${file.name} » a été lu en entier et ne contient aucun octet. ` +
-        `Le fichier est vide à la source : rouvrez-le pour vérifier, ou réexportez-le.`
+      t("« {0} » a été lu en entier et ne contient aucun octet. ", file.name) +
+        t("Le fichier est vide à la source : rouvrez-le pour vérifier, ou réexportez-le.")
     );
   }
 
@@ -178,8 +179,8 @@ export const verifierFichierRecit = async (file: File): Promise<Uint8Array> => {
   // impossible a mesurer apres coup.
   if (file.size !== octets.byteLength) {
     console.warn(
-      `Taille annoncée par le navigateur pour « ${file.name} » : ${file.size} octet(s). ` +
-        `Octets réellement lus : ${octets.byteLength}. Le fichier est accepté sur la mesure, pas sur l'annonce.`
+      t("Taille annoncée par le navigateur pour « {0} » : {1} octet(s). ", file.name, file.size) +
+        t("Octets réellement lus : {0}. Le fichier est accepté sur la mesure, pas sur l'annonce.", octets.byteLength)
     );
   }
 
@@ -195,8 +196,8 @@ export const lireImageChoisie = (file: File): Promise<string> =>
     if (!TYPES_IMAGE_ACCEPTES.includes(file.type)) {
       reject(
         new Error(
-          `« ${file.name} » n'est pas une image utilisable (${file.type || "type inconnu"}). ` +
-            `Utilisez du PNG, du JPEG ou du WebP.`
+          t("« {0} » n'est pas une image utilisable ({1}). ", file.name, file.type || t("type inconnu")) +
+            t("Utilisez du PNG, du JPEG ou du WebP.")
         )
       );
       return;
@@ -205,8 +206,8 @@ export const lireImageChoisie = (file: File): Promise<string> =>
     if (file.size > TAILLE_MAX_IMAGE) {
       reject(
         new Error(
-          `Cette image pèse ${formaterTaille(file.size)}, au-delà des ${formaterTaille(TAILLE_MAX_IMAGE)} acceptés. ` +
-            `Réduisez-la avant de l'envoyer.`
+          t("Cette image pèse {0}, au-delà des {1} acceptés. ", formaterTaille(file.size), formaterTaille(TAILLE_MAX_IMAGE)) +
+            t("Réduisez-la avant de l'envoyer.")
         )
       );
       return;
@@ -216,12 +217,12 @@ export const lireImageChoisie = (file: File): Promise<string> =>
     lecteur.onload = () => {
       const resultat = lecteur.result;
       if (typeof resultat !== "string") {
-        reject(new Error("Lecture de l'image impossible."));
+        reject(new Error(t("Lecture de l'image impossible.")));
         return;
       }
       resolve(resultat);
     };
-    lecteur.onerror = () => reject(new Error("Lecture de l'image impossible."));
+    lecteur.onerror = () => reject(new Error(t("Lecture de l'image impossible.")));
     lecteur.readAsDataURL(file);
   });
 

@@ -1,0 +1,34 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@netlify/edge-functions@5.0.0": "5.0.0"
+  },
+  "npm": {
+    "@netlify/edge-functions@5.0.0": {
+      "integrity": "sha512-Wy+Au3f8lCA3z9GmTmJAKOLwgyw4uMzLAO2dt4JQ2MkIJwR0LZEGMUfePmS1FYicGk8SFqNRLT0n6gKXpBj3+A==",
+      "dependencies": [
+        "@netlify/types"
+      ]
+    },
+    "@netlify/types@4.0.0": {
+      "integrity": "sha512-3bGJwWDkGCoPCO1n2o6cwVc9v6YDBXF+2u3VFyWjuWz3oayheeLvWCWjHcq+pURm3QoXwyv7crYO6veRbCPdQw=="
+    }
+  },
+  "remote": {
+    "https://edge.netlify.com/": "607baf43414ddf5d42a24cf0e0ac7d03cc02fbc96f21bc34f027935060e28793",
+    "https://edge.netlify.com/bootstrap/config.ts": "6a2ce0e544e15e8f8883a5c18da5948e37fd0f2619f68cb31f3af53c51817025",
+    "https://edge.netlify.com/bootstrap/context.ts": "e97240232121e2f369f6546ce961490f34d961ea1ea54be3ff09633e3f08373f",
+    "https://edge.netlify.com/bootstrap/cookie.ts": "8b0baae708989ca183c6f3b4ab3d029e6abcbc2e43f93edeb0ff447b3bbc3a05",
+    "https://edge.netlify.com/bootstrap/edge_function.ts": "b8253e86aa83c67341f5cfedeba5049d77fbf84dcab7eceff7566b7728ae9b39",
+    "https://edge.netlify.com/bootstrap/globals/types.ts": "eaa6148ded3121d8dee62dd91c86e7fe76601df0f3ca8d7962243a30f4c8935f",
+    "https://esm.sh/@google/genai@1.52.0": "c28fd47aa863ec430245a594af2c48ab22d53bfa3ef0b7b674e37e4f8c19e107",
+    "https://esm.sh/@netlify/blobs@11.1.13": "a4e6073dd200a8fdfde822a7ee529ae0ab557acfd8e6de993488716828b30cbe",
+    "https://esm.sh/undici-types@7.22.0/handlers": "fabf6997a3adf11e45d11e3c4d58d0634ab98f9d72f3116f3694123818ccd457",
+    "https://esm.sh/undici-types@7.22.0/retry-handler": "fabf6997a3adf11e45d11e3c4d58d0634ab98f9d72f3116f3694123818ccd457"
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@netlify/edge-functions@5.0.0"
+    ]
+  }
+}

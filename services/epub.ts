@@ -1,3 +1,5 @@
+import { t } from './langue.ts';
+import { contenuPageNumerique, HAUTEUR_PAGE, LARGEUR_PAGE, paginerNumerique, STYLE_PAGE_NUMERIQUE, type PaginationNumerique } from './pagesLivre.ts';
 /**
  * Fabrication d'un livre EPUB 3, le format des liseuses.
  *
@@ -31,8 +33,10 @@ export interface PlancheEpub {
   titre: string;
   lieu?: string;
   texte: string;
+  aVerifier?: boolean;
   /** L'illustration, en base64, avec son type, par exemple « image/png ». */
   image?: { donnees: string; type: string; extension: string };
+  pagination?: PaginationNumerique;
 }
 
 export interface LivreEpub {
@@ -42,6 +46,9 @@ export interface LivreEpub {
   /** Date de fabrication, inscrite dans les metadonnees. */
   date: Date;
   planches: PlancheEpub[];
+  mentionPartielle?: string;
+  mentionTravail?: string;
+  policeFixe?: string;
 }
 
 /** Un fichier de l'archive, texte ou image en base64. */
@@ -89,6 +96,15 @@ const enParagraphes = (texte: string): string =>
 
 /** Nom d'une planche dans l'archive : planche_01, planche_02, etc. */
 const nomPlanche = (index: number): string => `planche_${String(index + 1).padStart(2, '0')}`;
+const nomIllustration = (index: number): string => `illustration_${String(index + 1).padStart(2, '0')}`;
+
+const navigationEpub = (precedente?: string, suivante?: string): string => {
+  if (!precedente && !suivante) return '';
+  return `<nav class="navigation-epub" aria-label="${echapperXml(t('Navigation dans le livre'))}">
+    ${precedente ? `<a href="${precedente}.xhtml" rel="prev" aria-label="${echapperXml(t('Page précédente'))}"><span aria-hidden="true">&#8249;</span></a>` : ''}
+    ${suivante ? `<a href="${suivante}.xhtml" rel="next" aria-label="${echapperXml(t('Page suivante'))}"><span aria-hidden="true">&#8250;</span></a>` : ''}
+  </nav>`;
+};
 
 /**
  * La date au format exige par `dcterms:modified` : sans millisecondes, en UTC.
@@ -97,11 +113,12 @@ const nomPlanche = (index: number): string => `planche_${String(index + 1).padSt
 const dateEpub = (date: Date): string => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 /** Enveloppe commune a toutes les pages XHTML. */
-const pageXhtml = (titre: string, corps: string): string => `<?xml version="1.0" encoding="UTF-8"?>
+const pageXhtml = (titre: string, corps: string, fixe = false): string => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="fr" lang="fr">
 <head>
   <meta charset="UTF-8"/>
+  ${fixe ? `<meta name="viewport" content="width=${LARGEUR_PAGE}, height=${HAUTEUR_PAGE}"/>` : ''}
   <title>${echapperXml(titre)}</title>
   <link rel="stylesheet" type="text/css" href="style.css"/>
 </head>
@@ -121,6 +138,7 @@ const STYLE = `body { margin: 0 5%; font-family: serif; line-height: 1.6; }
 .titre-livre p { font-style: italic; color: #555; }
 figure { margin: 0 0 1.2em; text-align: center; page-break-inside: avoid; }
 figure img { max-width: 100%; max-height: 95vh; }
+.planche-manquante { padding: 4em 0.5em; border: 1px dashed currentColor; }
 .lieu { font-family: sans-serif; font-size: 0.7em; letter-spacing: 0.15em; text-transform: uppercase; color: #666; text-align: center; margin: 0 0 0.5em; }
 h2 { text-align: center; font-size: 1.4em; margin: 0 0 1em; }
 p { margin: 0 0 0.8em; text-align: justify; }
@@ -131,8 +149,9 @@ p { margin: 0 0 0.8em; text-align: justify; }
  * dans l'archive. Le premier est toujours `mimetype`.
  */
 export const construireEpub = (livre: LivreEpub): FichierEpub[] => {
-  const titre = livre.titre.trim() || 'Sans titre';
+  const titre = livre.titre.trim() || t("Sans titre");
   const fichiers: FichierEpub[] = [];
+  const fixe = Boolean(livre.policeFixe);
 
   // 1. La signature du format, en premier et sans retour a la ligne.
   fichiers.push({ chemin: 'mimetype', contenu: 'application/epub+zip' });
@@ -150,15 +169,31 @@ export const construireEpub = (livre: LivreEpub): FichierEpub[] => {
   });
 
   // 3. Les pages : un titre, puis une page par planche.
-  fichiers.push({ chemin: 'OEBPS/style.css', contenu: STYLE });
+  const styleFixe = `@font-face { font-family: LivreCharacGen; src: url('lecture.ttf') format('truetype'); }
+    html, body { margin: 0; padding: 0; --u: 1px; font-family: LivreCharacGen, Georgia, serif; }
+    ${STYLE_PAGE_NUMERIQUE}
+    .page, .titre-livre { width: ${LARGEUR_PAGE}px; height: ${HAUTEUR_PAGE}px; box-sizing: border-box; }
+    .titre-livre { background: #20352e; color: #fffcf5; text-align: center; padding: 145px 40px 30px; overflow-wrap: anywhere; }
+    .titre-livre h1 { font-size: 41px; font-weight: normal; }
+    .planche-manquante { margin: 0; display: block; padding: 335px 16px 0; }
+    .page-lecture .folio { left: 0; right: 0; text-align: center; }
+    .navigation-epub { position: absolute; left: 0; right: 0; bottom: 10px; height: 36px; pointer-events: none; }
+    .navigation-epub a { position: absolute; bottom: 0; width: 36px; height: 36px; border-radius: 50%; text-align: center; text-decoration: none; background: #20352e; color: #fffcf5; font: 26px/34px sans-serif; pointer-events: auto; }
+    .navigation-epub a[rel="prev"] { left: 12px; }
+    .navigation-epub a[rel="next"] { right: 12px; }
+    #toc { padding: 25px; }`;
+  fichiers.push({ chemin: 'OEBPS/style.css', contenu: fixe ? styleFixe : STYLE });
+  if (livre.policeFixe) fichiers.push({ chemin: 'OEBPS/lecture.ttf', contenu: livre.policeFixe, base64: true });
   fichiers.push({
     chemin: 'OEBPS/titre.xhtml',
     contenu: pageXhtml(
       titre,
       `  <section class="titre-livre" epub:type="titlepage">
     <h1>${echapperXml(titre)}</h1>
-    <p>Une création graphique assistée par IA</p>
-  </section>`
+    <p>${echapperXml(t("Une création graphique assistée par IA"))}</p>
+    ${livre.mentionPartielle ? `<p>${echapperXml(livre.mentionPartielle)}</p>` : ''}
+    ${livre.mentionTravail ? `<p>${echapperXml(livre.mentionTravail)}</p>` : ''}
+  </section>${fixe && livre.planches.length ? navigationEpub(undefined, nomIllustration(0)) : ''}`, fixe,
     ),
   });
 
@@ -167,30 +202,60 @@ export const construireEpub = (livre: LivreEpub): FichierEpub[] => {
     '    <item id="style" href="style.css" media-type="text/css"/>',
     '    <item id="titre" href="titre.xhtml" media-type="application/xhtml+xml"/>',
   ];
-  const spine: string[] = ['    <itemref idref="titre"/>'];
+  if (fixe) manifeste.push('    <item id="lecture" href="lecture.ttf" media-type="font/ttf"/>');
+  const spine: string[] = [`    <itemref idref="titre"${fixe ? ' properties="page-spread-right"' : ''}/>`];
   const sommaire: string[] = [];
+  let vignetteChoisie = false;
+  let folio = 1;
+
+  const ajouterPageFixe = (nom: string, intitule: string, contenu: string, cote: 'left' | 'right') => {
+    fichiers.push({ chemin: `OEBPS/${nom}.xhtml`, contenu: pageXhtml(intitule, contenu, true) });
+    manifeste.push(`    <item id="${nom}" href="${nom}.xhtml" media-type="application/xhtml+xml"/>`);
+    spine.push(`    <itemref idref="${nom}" properties="page-spread-${cote}"/>`);
+  };
 
   livre.planches.forEach((planche, index) => {
     const nom = nomPlanche(index);
 
-    let figure = '';
+    let figure = `    <figure class="planche-manquante">${echapperXml(t("Illustration manquante"))}</figure>\n`;
     if (planche.image) {
       const fichierImage = `images/${nom}.${planche.image.extension}`;
       fichiers.push({ chemin: `OEBPS/${fichierImage}`, contenu: planche.image.donnees, base64: true });
       // La premiere illustration sert de vignette dans la bibliotheque de la liseuse.
-      const vignette = index === 0 ? ' properties="cover-image"' : '';
+      const vignette = vignetteChoisie ? '' : ' properties="cover-image"';
+      vignetteChoisie = true;
       manifeste.push(`    <item id="img-${nom}" href="${fichierImage}" media-type="${planche.image.type}"${vignette}/>`);
-      figure = `    <figure><img src="${fichierImage}" alt="${echapperXml(planche.titre)}"/></figure>\n`;
+      figure = `    <figure${fixe ? ' class="page page-image"' : ''}><img src="${fichierImage}" alt="${echapperXml(planche.titre)}"/></figure>\n`;
+    }
+
+    if (fixe) {
+      const lieu = [planche.lieu, planche.aVerifier ? t('Scène à vérifier') : ''].filter(Boolean).join(' · ');
+      const pagination = planche.pagination ?? paginerNumerique(planche.titre, lieu, planche.texte);
+      if (!pagination.tientSurUnePage) {
+        throw new Error(t('Le texte de la scène {0} « {1} » dépasse une page. Scindez cette scène dans le Script pour l’exporter en HTML ou EPUB.', index + 1, planche.titre));
+      }
+      const illustration = nomIllustration(index);
+      const image = planche.image ? figure
+        : `<div class="page page-image planche-manquante">${echapperXml(t('Illustration manquante'))}</div>`;
+      const precedente = index ? nomPlanche(index - 1) : 'titre';
+      const suivante = index + 1 < livre.planches.length ? nomIllustration(index + 1) : undefined;
+      ajouterPageFixe(illustration, planche.titre, image + navigationEpub(precedente, nom), 'left');
+      folio++;
+      const texte = `<section class="page page-lecture" epub:type="chapter">${contenuPageNumerique(pagination, planche.titre, ++folio, echapperXml)}</section>`;
+      ajouterPageFixe(nom, planche.titre, texte + navigationEpub(illustration, suivante), 'right');
+      sommaire.push(`      <li><a href="${illustration}.xhtml">${echapperXml(planche.titre)}</a></li>`);
+      return;
     }
 
     const lieu = planche.lieu ? `    <p class="lieu">${echapperXml(planche.lieu)}</p>\n` : '';
+    const avertissement = planche.aVerifier ? `    <p class="lieu">${echapperXml(t("Scène à vérifier"))}</p>\n` : '';
 
     fichiers.push({
       chemin: `OEBPS/${nom}.xhtml`,
       contenu: pageXhtml(
         planche.titre,
         `  <section epub:type="chapter">
-${figure}${lieu}    <h2>${echapperXml(planche.titre)}</h2>
+${figure}${lieu}${avertissement}    <h2>${echapperXml(planche.titre)}</h2>
 ${enParagraphes(planche.texte)}
   </section>`
       ),
@@ -207,7 +272,7 @@ ${enParagraphes(planche.texte)}
     contenu: pageXhtml(
       titre,
       `  <nav epub:type="toc" id="toc">
-    <h1>Sommaire</h1>
+    <h1>${echapperXml(t("Sommaire"))}</h1>
     <ol>
       <li><a href="titre.xhtml">${echapperXml(titre)}</a></li>
 ${sommaire.join('\n')}
@@ -227,6 +292,7 @@ ${sommaire.join('\n')}
     <dc:language>fr</dc:language>
     <dc:creator>CharacGen Studio</dc:creator>
     <meta property="dcterms:modified">${dateEpub(livre.date)}</meta>
+    ${fixe ? '<meta property="rendition:layout">pre-paginated</meta>\n    <meta property="rendition:spread">auto</meta>' : ''}
   </metadata>
   <manifest>
 ${manifeste.join('\n')}

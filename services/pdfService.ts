@@ -6,12 +6,14 @@
  * à ralentir le premier affichage de la page.
  */
 
-import { notifier } from './notifications';
+import { t } from './langue.ts';
+import type { PerimetrePdf } from './perimetreRecit.ts';
+import { lirePagePdf } from './lecturePdf.ts';
 
 /** Nombre de pages lues au maximum, pour ne pas saturer la mémoire du navigateur. */
-const PAGES_MAX = 500;
+export const PAGES_MAX_PDF = 500;
 
-export const extraireDepuisPdf = async (octets: Uint8Array): Promise<string> => {
+export const extraireDepuisPdf = async (octets: Uint8Array, perimetre?: (bilan: PerimetrePdf) => void): Promise<string> => {
   try {
     const pdfjsLib = await import('pdfjs-dist');
     // Le "worker" décode le PDF en arrière-plan, sans figer la page.
@@ -44,32 +46,32 @@ export const extraireDepuisPdf = async (octets: Uint8Array): Promise<string> => 
     });
 
     const pdf = await tache.promise;
-    const pages = Math.min(pdf.numPages, PAGES_MAX);
+    const total = pdf.numPages;
+    const pages = Math.min(total, PAGES_MAX_PDF);
     const morceaux: string[] = [];
+    const sansTexte: number[] = [];
+    const ordreIncertain: number[] = [];
 
-    for (let i = 1; i <= pages; i++) {
-      const page = await pdf.getPage(i);
-      const contenu = await page.getTextContent();
-      morceaux.push(contenu.items.map((item: any) => item.str ?? '').join(' '));
-      page.cleanup();
+    try {
+      for (let i = 1; i <= pages; i++) {
+        const page = await pdf.getPage(i);
+        const contenu = await page.getTextContent();
+        const { texte, ordreIncertain: incertain } = lirePagePdf(contenu.items, page.view[2] - page.view[0]);
+        morceaux.push(texte);
+        if (!texte.trim()) sansTexte.push(i);
+        if (incertain) ordreIncertain.push(i);
+        page.cleanup();
+      }
+    } finally {
+      await tache.destroy();
     }
-
-    if (pdf.numPages > PAGES_MAX) {
-      // Dit à l'utilisateur ce qui a été laissé de côté. Ce message n'existait
-      // que dans la console : un document de 800 pages était amputé de moitié
-      // sans que rien ne l'indique à l'écran.
-      const message =
-        `Ce PDF compte ${pdf.numPages} pages : seules les ${PAGES_MAX} premières ont été lues. ` +
-        `Découpez le document pour analyser la suite.`;
-      console.warn(message);
-      notifier(message, 'info');
-    }
+    perimetre?.({ total, lues: pages, sansTexte, ordreIncertain: ordreIncertain.length ? ordreIncertain : undefined });
 
     const texte = morceaux.join('\n');
 
-    if (texte.trim().length < 50) {
+    if (!texte.trim()) {
       throw new Error(
-        "Ce PDF ne contient pas de texte lisible. S'il s'agit d'un document scanné, il faut d'abord le passer par un outil de reconnaissance de caractères."
+        t("Ce PDF ne contient pas de texte lisible. S'il s'agit d'un document scanné, il faut d'abord le passer par un outil de reconnaissance de caractères.")
       );
     }
 
@@ -78,9 +80,9 @@ export const extraireDepuisPdf = async (octets: Uint8Array): Promise<string> => 
     console.error('Lecture du PDF impossible :', erreur);
 
     const brut = String(erreur?.message || '');
-    if (/password/i.test(brut)) throw new Error('Ce PDF est protégé par un mot de passe.');
-    if (/Invalid PDF|corrupt/i.test(brut)) throw new Error('Ce fichier PDF est illisible ou endommagé.');
+    if (/password/i.test(brut)) throw new Error(t("Ce PDF est protégé par un mot de passe."));
+    if (/Invalid PDF|corrupt/i.test(brut)) throw new Error(t("Ce fichier PDF est illisible ou endommagé."));
 
-    throw new Error(brut || 'Impossible de lire ce fichier PDF.');
+    throw new Error(brut || t("Impossible de lire ce fichier PDF."));
   }
 };

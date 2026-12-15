@@ -1,13 +1,20 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { v4 as uuidv4 } from 'uuid';
 import {
     creerIdProjet,
+    ecrireBrouillonCompte,
+    effacerBrouillonCompte,
+    lireBrouillonCompte,
+    listerBrouillonsCompte,
+    type FicheBrouillonCompte,
     type FicheProjet,
     type ProjetEnregistre,
     exportProjectToJSON,
     importProjectFromJSON,
     exportAssetsToZip,
     mesurerEspace,
+    purgerSuivisImages,
     formaterOctets,
     estimerPoidsProjet,
     type EspaceDisque
@@ -22,44 +29,54 @@ import {
 } from './services/demonstration';
 
 import FileUpload from './components/FileUpload';
-import CharacterReview from './components/CharacterReview';
-import EnvironmentReview from './components/EnvironmentReview';
-import Gallery from './components/Gallery';
-import SceneReview from './components/SceneReview';
-import SceneGallery from './components/SceneGallery';
-import BookViewer from './components/BookViewer';
-import HelpModal from './components/HelpModal';
-import AccesGeminiModal from './components/AccesGeminiModal';
-import CompteModal, { type LienCompte } from './components/CompteModal';
-import { ouvrirAccesGemini } from './services/accesGemini';
+import type { LienCompte } from './components/CompteModal';
+import { lireDemandeAcces, lireTypeAcces, ouvrirAccesGemini, suivreDemandeAcces } from './services/accesGemini';
 import { ErreurServiceCompte, type EtatCompte } from './services/compteService';
-import { projetsDuCompte, projetsLocaux } from './services/projetsCompte';
-import OnboardingTour from './components/OnboardingTour';
-import AnalysisConfigModal from './components/AnalysisConfigModal';
-import ChatAssistant from './components/ChatAssistant';
-import ImageEditorModal from './components/ImageEditorModal';
+import { ConflitProjetCompte, projetsDuCompte, projetsLocaux } from './services/projetsCompte';
 import CentreNotifications from './components/CentreNotifications';
 import ChoixFormat from './components/ChoixFormat';
 import Rail from './components/Rail';
 import Accueil from './components/Accueil';
+import BoutonLangue from './components/BoutonLangue';
+import type { SeedVisuelle, StyleVisuel } from './services/seeds';
 
-import { AppStep, Character, Environment, Scene, AnalysisResult, GenConfig } from './types';
+import { AppStep, Character, Environment, Scene, GenConfig } from './types';
+import { TAILLE_CONTEXTE_REPERAGE, cleDescriptionScene, completerDescriptionScene, indicesDescriptionsIdentiques, localiserExtraitExact, memeLieu, personnageDuCasting } from './netlify/shared/analyse';
 import { extractTextFromFile } from './services/importRecit';
+import type { PerimetrePdf } from './services/perimetreRecit';
+import { MAX_PARTIES, OCTETS_PAR_PARTIE } from './services/limitesCompte';
 import { RATIO_ILLUSTRATION } from './services/formats';
+import { useSuiviAnalyse } from './services/useSuiviAnalyse';
+import { empreinteAnalyse, type SuiviAnalyse, type FinAnalyse } from './services/tachesAnalyse';
+import { appliquerDecoupage, completerDecoupageAnalyse, finDuPrefixeDecoupe, identifierSceneConservee, reordonnerScenes, restituerExtrait, sceneDuDecoupage } from './services/decoupageAnalyse';
+import { appliquerSuggestionScanner, couvertureDuScript, integrerResultatsScanner, scenesRecouvertes } from './services/scannerScript';
 import {
-  analyzeStory,
   generateCharacterImage,
   generateEnvironmentImage,
-  analyzeScenes,
   generateSceneImage,
-  regenerateCharacterDescription,
   createCharacterFromPrompt,
-  findMissingCharacters,
   createSceneFromPrompt,
-  findMissingScenes,
-  findMissingEnvironments,
-  createEnvironmentFromPrompt
+  createEnvironmentFromPrompt, erreurFacturationImage, ErreurGenerationImage
 } from './services/geminiService';
+import { t } from './services/langue';
+import { cleSuiviImage, lireSuiviImage, type SuiviImageOptions } from './services/suiviImages';
+import { appliquerCorrectionsScene, champsVisuelsScene, illustrationAAchever, imageARevoir, planAConfirmer } from './services/validationIllustration';
+
+const LectureDocument = lazy(() => import('./components/LectureDocument'));
+const CharacterReview = lazy(() => import('./components/CharacterReview'));
+const EnvironmentReview = lazy(() => import('./components/EnvironmentReview'));
+const Gallery = lazy(() => import('./components/Gallery'));
+const SceneReview = lazy(() => import('./components/SceneReview'));
+const SceneGallery = lazy(() => import('./components/SceneGallery'));
+const BookViewer = lazy(() => import('./components/BookViewer'));
+const HelpModal = lazy(() => import('./components/HelpModal'));
+const AccesGeminiModal = lazy(() => import('./components/AccesGeminiModal'));
+const CompteModal = lazy(() => import('./components/CompteModal'));
+const SeedsModal = lazy(() => import('./components/SeedsModal'));
+const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
+const AnalysisConfigModal = lazy(() => import('./components/AnalysisConfigModal'));
+const ChatAssistant = lazy(() => import('./components/ChatAssistant'));
+const ImageEditorModal = lazy(() => import('./components/ImageEditorModal'));
 
 /**
  * Le livre n'a plus qu'un format depuis le 2026-12-10 : 16 x 24 cm, avec des
@@ -75,16 +92,47 @@ import {
  * contredisaient, et à l'arrivée on ne voyait qu'un tiers de la planche.
  */
 const RATIO_PLANCHE: GenConfig['aspectRatio'] = '3:2';
+const libelleAccesAnalyse = () => {
+  switch (lireTypeAcces()) {
+    case "compte": return t("Gemini · clé du compte");
+    case "personnel": return t("Gemini · clé personnelle");
+    case "proprietaire": return t("Gemini · accès propriétaire");
+    case "openai": return t("OpenAI · accès fourni par CharacGen");
+    case "openai-compte": return t("OpenAI · clé du compte");
+    case "openai-personnel": return t("OpenAI · clé personnelle");
+    default: return t("Fournisseur et type d’accès à choisir avant l’envoi.");
+  }
+};
 
 /** Message d'erreur lisible, quelle que soit la forme de l'exception. */
 const messageDe = (e: unknown): string =>
-    e instanceof Error ? e.message : typeof e === 'string' ? e : 'Erreur inconnue';
+    e instanceof Error ? e.message : typeof e === 'string' ? e : t("Erreur inconnue");
 
 /** Ce qu'une sauvegarde enregistre, sans la date, ajoutée au moment de l'écriture. */
 type ProjetASauvegarder = Parameters<typeof projetsLocaux.enregistrerProjet>[1];
 
 const reprendreElements = <T extends { status: string }>(elements: T[]): T[] =>
   elements.map((element) => element.status === 'generating' ? { ...element, status: 'pending' } : element);
+
+const descriptionDejaUtilisee = (scenes: Scene[], description: unknown, id?: string): boolean => {
+    const cle = cleDescriptionScene(description);
+    return Boolean(cle) && scenes.some(scene => scene.id !== id && cleDescriptionScene(scene.description) === cle);
+};
+
+const empreinteSceneRelue = (scene: Scene) => {
+    const { title, description, environmentDetail, location, charactersPresent, originalTextExcerpt, environmentId, plageRecit, momentIllustration } = scene;
+    return empreinteAnalyse({ title, description, environmentDetail, location, charactersPresent, originalTextExcerpt, environmentId, plageRecit, momentIllustration });
+};
+
+const nomAnalyse: Record<SuiviAnalyse['tache'], string> = {
+    recit: "Analyse du récit",
+    scenes: "Découpage du récit",
+    scenesManquantes: "Recherche de scènes",
+    personnagesManquants: "Recherche de personnages",
+    decorsManquants: "Recherche de décors",
+    relectureScene: "Relecture de la scène",
+    relecturePersonnage: "Relecture du personnage",
+};
 
 /**
  * Nombre d'images générées de front.
@@ -138,32 +186,51 @@ type Props = {
   lienCompte: LienCompte | null;
   onConsommerLien: () => void;
   onChangerCompte: (etat: EtatCompte) => void;
+  compteHorsLigne?: string;
 };
 
-const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChangerCompte }) => {
+const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChangerCompte, compteHorsLigne }) => {
+  const demandeAcces = useSyncExternalStore(suivreDemandeAcces, lireDemandeAcces);
   const [step, setStep] = useState<AppStep>(AppStep.UPLOAD);
-  const compteId = etatCompte.compte?.id;
+  const compteId = etatCompte.compte?.id ?? compteHorsLigne;
   const espaceCompte = useMemo(() => compteId ? projetsDuCompte(compteId) : null, [compteId]);
   const { listerProjets, chargerProjet, enregistrerProjet: ecrireProjet, supprimerProjet } = espaceCompte ?? projetsLocaux;
   const [compteOuvert, setCompteOuvert] = useState(!!lienCompte);
+  const [seedsOuvertes, setSeedsOuvertes] = useState(false);
 
   /* Quel ecran est a l'affiche, et quel recit est ouvert. */
   const [ecran, setEcran] = useState<'accueil' | 'travail'>('accueil');
   const [projetId, setProjetId] = useState<string>(creerIdProjet);
   const [fiches, setFiches] = useState<FicheProjet[]>([]);
+  const [brouillons, setBrouillons] = useState<FicheBrouillonCompte[]>([]);
   const [erreurListe, setErreurListe] = useState("");
 
   const rafraichirFiches = useCallback(() => {
     listerProjets().then((liste) => { setFiches(liste); setErreurListe(""); })
-      .catch(() => setErreurListe("Vos récits en ligne n’ont pas pu être chargés."));
+      .catch(() => setErreurListe(t("Vos récits en ligne n’ont pas pu être chargés.")));
   }, [listerProjets]);
+  const rafraichirBrouillons = useCallback(() => {
+    if (compteId) void listerBrouillonsCompte(compteId).then(setBrouillons).catch(() => {});
+  }, [compteId]);
   const [titre, setTitre] = useState<string>("");
   const [fullText, setFullText] = useState<string>("");
+  const [perimetrePdf, setPerimetrePdf] = useState<PerimetrePdf>();
+  const [suiviInventaire, setSuiviInventaire] = useState<ProjetEnregistre['suiviInventaire']>();
+  const [nombreScenesDemande, setNombreScenesDemande] = useState<number>();
+  const [decoupagePrecedent, setDecoupagePrecedent] = useState<Scene[]>();
+  const [lectureDocumentOuverte, setLectureDocumentOuverte] = useState(false);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
+  const [propositionDecoupage, setPropositionDecoupage] = useState<ProjetEnregistre['propositionDecoupage']>();
+  const [propositionsScanner, setPropositionsScanner] = useState<Scene[]>([]);
+  const [premierDecoupageIncomplet, setPremierDecoupageIncomplet] = useState(false);
+  const [analyseAppliquee, setAnalyseAppliquee] = useState<ProjetEnregistre['analyseAppliquee']>();
+  const [decoupageSuivi, setDecoupageSuivi] = useState<ProjetEnregistre['decoupageSuivi']>();
+  const [relecturePersonnage, setRelecturePersonnage] = useState<ProjetEnregistre['relecturePersonnage']>();
   const [stylePrompt, setStylePrompt] = useState<string>("");
-  const [loading, setLoading] = useState(false);
+  const [styleVisuel, setStyleVisuel] = useState<StyleVisuel>();
+  const [chargementInterface, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Etape en cours de l'analyse, alimentee par la fonction d'arriere-plan.
   const [progression, setProgression] = useState<string>("");
@@ -210,20 +277,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   // Génération en cours : permet de tout arrêter proprement sans fermer l'onglet.
   const [generationEnCours, setGenerationEnCours] = useState(false);
-  const arretDemandeRef = useRef(false);
+  const travauxImageActifs = useRef(new Set<string>());
   const controleurRef = useRef<AbortController | null>(null);
   useEffect(() => () => controleurRef.current?.abort(), []);
-  /**
-   * Suivi du decoupage en scenes pendant qu'il arrive au fil de l'eau.
-   *
-   * `scenesArrivees` compte ce qui a deja ete ajoute, et `idsScenesArrivees`
-   * retient quel identifiant a ete donne a la scene de chaque rang. Le second
-   * sert a rendre son passage du recit a la bonne scene une fois le travail
-   * fini, meme si l'utilisateur a reordonne la liste entre temps.
-   */
-  const scenesArrivees = useRef(0);
-  const idsScenesArrivees = useRef<string[]>([]);
-
   /**
    * Rend le contrôleur d'annulation, mais seulement s'il est encore le nôtre.
    *
@@ -257,97 +313,367 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   useEffect(() => {
     rafraichirFiches();
+    rafraichirBrouillons();
     if (!espaceCompte) mesurerEspace().then(setEspace).catch(() => setEspace(null));
-  }, [espaceCompte, rafraichirFiches]);
+  }, [espaceCompte, rafraichirFiches, rafraichirBrouillons]);
 
   // --- Sauvegarde automatique -------------------------------------------------
   // Le travail était perdu au moindre rechargement : plus rien n'était enregistré
   // pendant les quinze minutes que dure une génération complète.
 
-  const projetVide = step === AppStep.UPLOAD && !fullText && characters.length === 0 && environments.length === 0 && scenes.length === 0;
+  const projetVide = step === AppStep.UPLOAD && !fullText && !styleVisuel && characters.length === 0 && environments.length === 0 && scenes.length === 0;
 
   // Photographie du projet, tenue à jour après chaque rendu. L'écriture s'en sert
   // au lieu de capturer les variables : elle repart ainsi toujours de l'état le
   // plus récent, même si elle a été mise en attente.
   const projetASauvegarder = useMemo<ProjetASauvegarder>(
-    () => ({ titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution }),
-    [titre, characters, environments, scenes, stylePrompt, fullText, step, resolution],
+    () => ({
+      titre, characters, environments, scenes, stylePrompt, styleVisuel, fullText, perimetrePdf, suiviInventaire, nombreScenesDemande, decoupagePrecedent, currentStep: step, resolution,
+      propositionDecoupage, propositionsScanner, premierDecoupageIncomplet, analyseAppliquee, decoupageSuivi, relecturePersonnage,
+    }),
+    [titre, characters, environments, scenes, stylePrompt, styleVisuel, fullText, perimetrePdf, suiviInventaire, nombreScenesDemande, decoupagePrecedent, step, resolution,
+      propositionDecoupage, propositionsScanner, premierDecoupageIncomplet, analyseAppliquee, decoupageSuivi, relecturePersonnage],
   );
   const projetRef = useRef({ id: projetId, donnees: projetASauvegarder });
-  useEffect(() => {
+  type Instantane = typeof projetRef.current;
+  const ouvertureEnregistree = useRef<string | null>(null);
+  const dernierLocal = useRef<{ instantane: Instantane; idBrouillon?: string; version?: string } | null>(null);
+  const dernierInstantane = useRef<Instantane | null>(null);
+  const brancheBrouillon = useRef<{ projet: string; id: string } | null>(null);
+  const conflits = useRef(new Set<string>());
+  const [echecLocal, setEchecLocal] = useState(false);
+
+  useLayoutEffect(() => {
     projetRef.current = { id: projetId, donnees: projetASauvegarder };
+    if (ouvertureEnregistree.current === projetId) {
+      dernierLocal.current = { instantane: projetRef.current };
+      dernierInstantane.current = projetRef.current;
+      ouvertureEnregistree.current = null;
+    }
   }, [projetId, projetASauvegarder]);
 
-  // Verrou d'écriture. Une sauvegarde recopie TOUT le projet, images comprises,
-  // ce qui représente plusieurs dizaines de mégaoctets en fin de parcours. Sans
-  // ce verrou, une génération qui enchaîne les images empilait autant d'écritures
-  // concurrentes dans IndexedDB, chacune plus lourde que la précédente.
-  //
-  // Le verrou garde la promesse de l'écriture en cours, et pas un simple
-  // booléen : qui doit savoir que le projet est vraiment écrit, comme le retour
-  // à l'accueil, peut ainsi l'attendre, y compris quand une autre écriture
-  // tournait déjà au moment de sa demande.
-  const ecritureEnCoursRef = useRef<Promise<boolean> | null>(null);
-  const ecritureADemanderRef = useRef(false);
-  const dernierInstantane = useRef<typeof projetRef.current | null>(null);
+  // Le stockage local et le réseau ont chacun leur file. Un transfert lent
+  // laisse la file locale enregistrer les corrections faites entre-temps.
+  const ecritureLocale = useRef<{ id: string; promesse: Promise<boolean> } | null>(null);
+  const synchronisation = useRef<Promise<boolean> | null>(null);
 
-  /** Écrit le projet ouvert. Répond true une fois l'état le plus récent écrit, false en cas d'échec. */
-  const enregistrerProjet = useCallback((): Promise<boolean> => {
-    if (ecritureEnCoursRef.current) {
-      // Une écriture tourne déjà : elle reprendra la photographie à jour en
-      // sortant, et sa promesse ne se résout qu'après ce dernier passage.
-      ecritureADemanderRef.current = true;
-      return ecritureEnCoursRef.current;
+  const enregistrerLocalement = useCallback((): Promise<boolean> => {
+    const id = projetRef.current.id;
+    const enCours = ecritureLocale.current;
+    if (enCours) {
+      return enCours.id === id ? enCours.promesse
+        : enCours.promesse.then(() => projetRef.current.id === id && enregistrerLocalement());
     }
-    if (projetRef.current === dernierInstantane.current) return Promise.resolve(true);
-
-    const boucle = (async () => {
+    if (projetRef.current === dernierLocal.current?.instantane) return Promise.resolve(true);
+    const promesse = (async () => {
       try {
         do {
-          ecritureADemanderRef.current = false;
           const instantane = projetRef.current;
-          if (instantane === dernierInstantane.current) break;
-          await ecrireProjet(instantane.id, instantane.donnees);
-          dernierInstantane.current = instantane;
-        } while (ecritureADemanderRef.current);
+          if (compteId) {
+            if (brancheBrouillon.current?.projet !== id) {
+              brancheBrouillon.current = { projet: id, id: creerIdProjet() };
+            }
+            const idBrouillon = brancheBrouillon.current.id;
+            const version = await ecrireBrouillonCompte(compteId, idBrouillon, instantane.donnees);
+            if (projetRef.current.id !== id) return false;
+            dernierLocal.current = { instantane, idBrouillon, version };
+          } else {
+            await projetsLocaux.enregistrerProjet(id, instantane.donnees);
+            if (projetRef.current.id !== id) return false;
+            dernierLocal.current = { instantane };
+            dernierInstantane.current = instantane;
+          }
+        } while (projetRef.current.id === id && projetRef.current !== dernierLocal.current.instantane);
 
-        setSauvegardeAuto('faite');
-        setErreurSauvegarde("");
-        rafraichirFiches();
-        if (!espaceCompte) mesurerEspace().then(setEspace).catch(() => {});
+        if (projetRef.current.id === id) {
+          setEchecLocal(false);
+          if (!compteId) {
+            setSauvegardeAuto('faite');
+            setErreurSauvegarde("");
+          }
+        }
         return true;
       } catch (e) {
-        setSauvegardeAuto('echec');
-        setErreurSauvegarde(e instanceof Error && !(e instanceof TypeError) ? e.message : "La sauvegarde a échoué. Vérifiez votre connexion.");
+        if (projetRef.current.id === id) {
+          setEchecLocal(true);
+          setSauvegardeAuto('echec');
+          setErreurSauvegarde(t("La sauvegarde dans ce navigateur a échoué. {0}", messageDe(e)));
+        }
         return false;
       } finally {
-        ecritureEnCoursRef.current = null;
+        ecritureLocale.current = null;
       }
     })();
-    ecritureEnCoursRef.current = boucle;
-    return boucle;
-  }, [ecrireProjet, espaceCompte, rafraichirFiches]);
+    ecritureLocale.current = { id, promesse };
+    return promesse;
+  }, [compteId]);
+
+  const enregistrerProjet = useCallback(async (): Promise<boolean> => {
+    const id = projetRef.current.id;
+    if (!await enregistrerLocalement() || projetRef.current.id !== id) return false;
+    if (!compteId) {
+      rafraichirFiches();
+      void mesurerEspace().then(setEspace).catch(() => {});
+      return true;
+    }
+    if (synchronisation.current) await synchronisation.current;
+    if (projetRef.current.id !== id) return false;
+    if (projetRef.current === dernierInstantane.current) return true;
+    if (!await enregistrerLocalement() || projetRef.current.id !== id) return false;
+    if (synchronisation.current) return synchronisation.current;
+    if (projetRef.current === dernierInstantane.current) return true;
+    const brouillon = dernierLocal.current;
+    if (!brouillon?.idBrouillon || !brouillon.version || brouillon.instantane.id !== id) return false;
+    const { instantane, idBrouillon, version } = brouillon;
+    const signaler = (message: string) => {
+      if (projetRef.current.id !== id || projetRef.current !== dernierLocal.current?.instantane) return;
+      setSauvegardeAuto('echec');
+      setErreurSauvegarde(message);
+    };
+    const messageConflit = t("Ce récit a changé dans votre compte. Vos corrections sont disponibles dans les brouillons locaux de l’accueil.");
+    if (conflits.current.has(id)) {
+      signaler(messageConflit);
+      return false;
+    }
+    const messageAttente = t("Synchronisation en attente. Vos corrections sont enregistrées dans ce navigateur.");
+    if (!navigator.onLine) {
+      signaler(messageAttente);
+      return false;
+    }
+    synchronisation.current = (async () => {
+      try {
+        await ecrireProjet(id, instantane.donnees);
+        if (projetRef.current.id === id) dernierInstantane.current = instantane;
+        await effacerBrouillonCompte(compteId, idBrouillon, version).catch(() => {});
+        if (projetRef.current === instantane) {
+          setSauvegardeAuto('faite');
+          setErreurSauvegarde("");
+        }
+        rafraichirFiches();
+        return true;
+      } catch (e) {
+        if (e instanceof ConflitProjetCompte) {
+          conflits.current.add(id);
+          signaler(messageConflit);
+        } else {
+          signaler(messageAttente);
+        }
+        return false;
+      } finally {
+        synchronisation.current = null;
+        rafraichirBrouillons();
+      }
+    })();
+    return synchronisation.current;
+  }, [compteId, ecrireProjet, enregistrerLocalement, rafraichirBrouillons, rafraichirFiches]);
+
+  const debutAnalyse = (travail: SuiviAnalyse) => {
+    const projet = projetRef.current.donnees;
+    if (projet.analyseAppliquee === travail.jobId) return;
+    if (travail.tache === 'recit') setStep(AppStep.ANALYZING);
+    if (travail.tache === 'scenes') {
+      if (travail.remplacement) {
+        setPropositionDecoupage({
+          etat: 'en-cours',
+          scenes: projet.decoupageSuivi?.id === travail.jobId ? projet.propositionDecoupage?.scenes ?? [] : [],
+        });
+      } else {
+        setPremierDecoupageIncomplet(true);
+        setStep(projet.scenes.length ? AppStep.SCENE_REVIEW : AppStep.EXTRACTING_SCENES);
+      }
+    }
+  };
+
+  const livrerScenes = (travail: SuiviAnalyse, arrivees: any[]) => {
+    const projet = projetRef.current.donnees;
+    if (projet.analyseAppliquee === travail.jobId) return;
+    const livrees = projet.decoupageSuivi?.id === travail.jobId ? projet.decoupageSuivi.livrees : 0;
+    const nouvelles = arrivees.slice(livrees).map((scene, rang) =>
+      sceneDuDecoupage(travail.jobId, restituerExtrait(scene, projet.fullText, travail.debutSuite), livrees + rang));
+    if (!nouvelles.length) return;
+    setDecoupageSuivi({ id: travail.jobId, livrees: arrivees.length });
+    if (travail.remplacement) {
+      setPropositionDecoupage({ etat: 'en-cours', scenes: [...projet.propositionDecoupage?.scenes ?? [], ...nouvelles] });
+    } else {
+      setScenes(prev => [...prev, ...nouvelles]);
+      setStep(AppStep.SCENE_REVIEW);
+    }
+  };
+
+  const terminerAnalyse = async (travail: SuiviAnalyse, fin: FinAnalyse, signal: AbortSignal) => {
+    if (projetRef.current.donnees.analyseAppliquee !== travail.jobId) {
+      if (travail.tache === 'scenes' && fin.etat !== 'termine' && 'partiel' in fin && fin.partiel) {
+        const arrivees = fin.partiel.scenes;
+        flushSync(() => livrerScenes(travail, arrivees));
+      }
+      const { jobId, tache, cible } = travail;
+      const projet = projetRef.current.donnees;
+      const completerFiches = <T extends Character | Environment>(fiches: any[], type: 'personnage' | 'decor'): T[] =>
+        fiches.map((fiche, rang) => ({ ...fiche, id: `${jobId}-${type}-${rang}`, status: 'pending' }));
+      const sceneRelue = fin.etat === 'termine' && tache === 'relectureScene'
+        ? projet.scenes.find(s => s.id === cible?.id) : undefined;
+      const sceneCorrespond = sceneRelue && await empreinteSceneRelue(sceneRelue) === cible?.empreinte;
+      signal.throwIfAborted();
+
+      // Appliquer le résultat et son reçu dans le même rendu avant de sauvegarder.
+      flushSync(() => {
+        if (fin.etat === 'termine') {
+          const resultat = fin.resultat;
+          switch (tache) {
+            case 'recit': {
+              const persos = completerFiches<Character>(resultat.characters || [], 'personnage');
+              const decors = completerFiches<Environment>(resultat.environments || [], 'decor');
+              if (projet.suiviInventaire) {
+                setCharacters(prev => [...prev, ...persos.filter(p => !personnageDuCasting(p.name, prev))]);
+                setEnvironments(prev => [...prev, ...decors.filter(d => !prev.some(e => memeLieu(e.name, d.name)))]);
+              } else {
+                const personnagesReutilises = projet.characters.filter(fiche => fiche.id.startsWith('seed-'));
+                const decorsReutilises = projet.environments.filter(fiche => fiche.id.startsWith('seed-'));
+                setCharacters([...personnagesReutilises, ...persos.filter(p => !personnageDuCasting(p.name, personnagesReutilises))]);
+                setEnvironments([...decorsReutilises, ...decors.filter(d => !decorsReutilises.some(e => memeLieu(e.name, d.name)))]);
+                if (!projet.styleVisuel) setStylePrompt(resultat.suggestedStyle || "Concept art réaliste");
+              }
+              setSuiviInventaire(resultat.suiviInventaire);
+              setStep(AppStep.REVIEW_CHARS);
+              if (resultat.suiviInventaire) notifier(t("Inventaire partiel. Vous pouvez reprendre les parties manquantes."), 'info');
+              else notifier(t("{0} personnages et {1} décors détectés.", persos.length, decors.length));
+              break;
+            }
+            case 'scenes': {
+              const hydrater = (scene: Parameters<typeof restituerExtrait>[0]) =>
+                restituerExtrait(scene, projet.fullText, travail.debutSuite);
+              const completes = (resultat.scenes ?? []).map(hydrater);
+              if (!completes.length) {
+                if (travail.remplacement) setPropositionDecoupage({ etat: 'interrompue', scenes: projet.propositionDecoupage?.scenes ?? [] });
+                else if (!projet.scenes.length) setStep(AppStep.GENERATION_HUB);
+                notifier(t("L’analyse n’a renvoyé aucune scène."), 'info');
+              } else if (travail.remplacement) {
+                setPropositionDecoupage({ etat: 'prete', scenes: completes.map((s, i) => sceneDuDecoupage(jobId, s, i)), nombreDemande: resultat.nombreDemande });
+                notifier(t("Le nouveau découpage est prêt à être vérifié."));
+              } else {
+                const livrees = projet.decoupageSuivi?.id === jobId ? projet.decoupageSuivi.livrees : 0;
+                const partielles = (fin.partiel?.scenes ?? []).map(hydrater);
+                setScenes(prev => completerDecoupageAnalyse(jobId, prev, livrees, completes, partielles));
+                setStep(AppStep.SCENE_REVIEW);
+                setPremierDecoupageIncomplet(false);
+                setNombreScenesDemande(resultat.nombreDemande);
+                const doublons = indicesDescriptionsIdentiques(completes).size;
+                notifier(doublons
+                  ? t("{0} scènes ont des descriptions identiques. Leur découpage reste à vérifier.", doublons)
+                  : t("{0} scènes extraites du récit.", completes.length), doublons ? 'info' : 'succes');
+              }
+              break;
+            }
+            case 'personnagesManquants': {
+              const ajoutes = completerFiches<Character>(resultat.characters || [], 'personnage');
+              setCharacters(prev => [...prev, ...ajoutes.filter(fiche => !prev.some(c => c.id === fiche.id))]);
+              notifier(ajoutes.length ? t("{0} personnage(s) ajouté(s).", ajoutes.length) : t("Aucun nouveau personnage trouvé dans le texte."), ajoutes.length ? 'succes' : 'info');
+              break;
+            }
+            case 'decorsManquants': {
+              const ajoutes = completerFiches<Environment>(resultat.environments || [], 'decor');
+              setEnvironments(prev => [...prev, ...ajoutes.filter(fiche => !prev.some(d => d.id === fiche.id))]);
+              notifier(ajoutes.length ? t("{0} décor(s) ajouté(s).", ajoutes.length) : t("Aucun nouveau décor trouvé dans le texte."), ajoutes.length ? 'succes' : 'info');
+              break;
+            }
+            case 'scenesManquantes': {
+              const nouvelles: Scene[] = (resultat.scenes || []).map((scene: Parameters<typeof restituerExtrait>[0], rang: number) =>
+                sceneDuDecoupage(jobId, restituerExtrait(scene, projet.fullText), rang));
+              const { scenes: ordre, aExaminer, ajoutees, doublons } = integrerResultatsScanner(
+                projet.fullText, projet.scenes, nouvelles, projet.propositionsScanner,
+              );
+              if (ajoutees) setScenes(ordre);
+              setPropositionsScanner(aExaminer);
+              if (doublons || aExaminer.length) {
+                notifier(t("Scènes ajoutées · {0}. Doublons écartés · {1}. Propositions à examiner · {2}.", ajoutees, doublons, aExaminer.length), 'info');
+              } else {
+                notifier(ajoutees ? t("{0} scène(s) ajoutée(s).", ajoutees) : t("Aucune nouvelle scène trouvée dans le texte."), ajoutees ? 'succes' : 'info');
+              }
+              break;
+            }
+            case 'relecturePersonnage':
+              if (projet.characters.some(perso => perso.id === cible?.id)) {
+                setRelecturePersonnage({ id: cible!.id, proposition: resultat });
+              }
+              break;
+            case 'relectureScene': {
+              const scene = sceneRelue;
+              if (!scene || !sceneCorrespond || projetRef.current.donnees.scenes.find(s => s.id === scene.id) !== scene) {
+                notifier(t("La scène a été modifiée pendant la relecture. Relancez la reformulation si nécessaire."), 'info');
+                break;
+              }
+              if (descriptionDejaUtilisee(projetRef.current.donnees.scenes, resultat.description, scene.id)) {
+                notifier(t("La reformulation reproduit la description d’une autre scène. Vérifiez le découpage."), 'info');
+                break;
+              }
+              const title = scene.sourcesVisuelles && scene.descriptionProvisoire && !resultat.descriptionProvisoire
+                ? scene.title.replace(/ \(à reprendre\)$/u, '') : scene.title;
+              setScenes(prev => prev.map(s => s === scene
+                ? imageARevoir({ ...s, ...resultat, title, promptImage: undefined, descriptionDuMoment: resultat.descriptionDuMoment,
+                  descriptionProvisoire: resultat.descriptionProvisoire }) : s));
+              notifier(resultat.descriptionProvisoire ? t("Description provisoire à relire avant l’illustration.")
+                : scene.imageUrl ? t("Description reformulée. Régénérez l’illustration pour l’appliquer.")
+                : t("Description reformulée depuis le récit."), resultat.descriptionProvisoire ? 'info' : 'succes');
+              break;
+            }
+          }
+        } else if (tache === 'recit') {
+          setStep(AppStep.UPLOAD);
+        } else if (tache === 'scenes') {
+          if (travail.remplacement) setPropositionDecoupage({ etat: 'interrompue', scenes: projet.propositionDecoupage?.scenes ?? [] });
+          else if (!projet.scenes.length) setStep(AppStep.GENERATION_HUB);
+        }
+        if (tache === 'scenes') setDecoupageSuivi(undefined);
+        setAnalyseAppliquee(jobId);
+      });
+    }
+    if (!await enregistrerLocalement()) throw new Error(t("L’état final a été reçu. Reprenez le suivi pour terminer la sauvegarde locale."));
+  };
+
+  const analyse = useSuiviAnalyse({
+    id: projetId, compte: compteId, ouvert: ecran === 'travail',
+    sauvegarder: enregistrerLocalement, debut: debutAnalyse, partiel: livrerScenes, fin: terminerAnalyse,
+  });
+  const loading = chargementInterface || analyse.occupe;
+  const extractionEnCours = analyse.occupe && analyse.travail?.tache === 'scenes';
+  const premierDecoupageEnCours = extractionEnCours && !analyse.travail?.remplacement;
+  const sceneEnRelecture = analyse.occupe && analyse.travail?.tache === 'relectureScene' ? analyse.travail.cible?.id : null;
+  const progressionAffichee = analyse.progression || progression;
 
   useEffect(() => {
-    if (projetVide || projetRef.current === dernierInstantane.current) return;
-
-    setSauvegardeAuto('en-cours');
-    // Pendant une génération, l'état change à chaque image terminée. On espace
-    // alors les écritures : le travail est de toute façon repris en entier à
-    // chaque fois, et rien ne serait perdu entre deux images.
+    if (projetVide) return;
+    if (projetRef.current !== dernierLocal.current?.instantane) {
+      setSauvegardeAuto('en-cours');
+      void enregistrerLocalement().then(() => {
+        rafraichirBrouillons();
+        if (!compteId) rafraichirFiches();
+      });
+    }
+    if (!compteId || projetRef.current === dernierInstantane.current) return;
     const delai = generationEnCours ? DELAI_SAUVEGARDE_GENERATION_MS : DELAI_SAUVEGARDE_MS;
     const minuterie = setTimeout(() => { void enregistrerProjet(); }, delai);
 
     return () => clearTimeout(minuterie);
-  }, [projetASauvegarder, projetVide, generationEnCours, enregistrerProjet]);
+  }, [projetASauvegarder, projetVide, generationEnCours, compteId, enregistrerLocalement,
+    enregistrerProjet, rafraichirBrouillons, rafraichirFiches]);
 
-  // Filet de sécurité : prévenir avant de fermer pendant une génération.
   useEffect(() => {
-    if (!generationEnCours && (projetVide || !espaceCompte || !['en-cours', 'echec'].includes(sauvegardeAuto))) return;
+    if (!compteId) return;
+    const reconnecter = () => {
+      rafraichirFiches();
+      if (!projetVide) void enregistrerProjet();
+    };
+    window.addEventListener('online', reconnecter);
+    return () => window.removeEventListener('online', reconnecter);
+  }, [compteId, projetVide, enregistrerProjet, rafraichirFiches]);
+
+  useEffect(() => {
+    if (!generationEnCours && (projetVide || projetRef.current === dernierLocal.current?.instantane ||
+        !['en-cours', 'echec'].includes(sauvegardeAuto))) return;
     const avantFermeture = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avantFermeture);
     return () => window.removeEventListener('beforeunload', avantFermeture);
-  }, [generationEnCours, espaceCompte, projetVide, sauvegardeAuto]);
+  }, [generationEnCours, projetVide, sauvegardeAuto, projetASauvegarder]);
 
   // Fermeture du menu de sauvegarde à la touche Échap et au clic extérieur.
   useEffect(() => {
@@ -364,34 +690,34 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   // --- Sauvegarde et fichiers -------------------------------------------------
 
   const handleSaveLocal = async () => {
-    if (projetVide) { notifier("Il n'y a rien à sauvegarder pour l'instant.", 'info'); return; }
+    if (projetVide) { notifier(t("Il n'y a rien à sauvegarder pour l'instant."), 'info'); return; }
     if (await enregistrerProjet()) {
-        notifier(espaceCompte ? "Projet sauvegardé dans votre compte." : "Projet sauvegardé dans ce navigateur.");
+        notifier(espaceCompte ? t("Projet sauvegardé dans votre compte.") : t("Projet sauvegardé dans ce navigateur."));
         setShowSaveMenu(false);
     }
   };
 
   const handleExportJSON = async () => {
-      if (projetVide) { notifier("Il n'y a rien à exporter pour l'instant.", 'info'); return; }
+      if (projetVide) { notifier(t("Il n'y a rien à exporter pour l'instant."), 'info'); return; }
       try {
-        await exportProjectToJSON({ titre, characters, environments, scenes, stylePrompt, fullText, currentStep: step, resolution });
+        await exportProjectToJSON(projetASauvegarder);
         const poids = estimerPoidsProjet(characters, environments, scenes, fullText);
-        notifier(`Fichier projet téléchargé (${formaterOctets(poids)} environ).`);
+        notifier(t("Fichier projet téléchargé ({0} environ).", formaterOctets(poids)));
         setShowSaveMenu(false);
       } catch (e) {
-        notifierErreur("Export impossible.", e);
+        notifierErreur(t("Export impossible."), e);
       }
   };
 
   const handleExportZIP = async () => {
-      if (projetVide) { notifier("Il n'y a rien à télécharger pour l'instant.", 'info'); return; }
+      if (projetVide) { notifier(t("Il n'y a rien à télécharger pour l'instant."), 'info'); return; }
       setLoading(true);
       try {
         await exportAssetsToZip(characters, environments, scenes, titre);
-        notifier("Images téléchargées au format ZIP.");
+        notifier(t("Images téléchargées au format ZIP."));
         setShowSaveMenu(false);
       } catch (e) {
-        notifierErreur("Téléchargement impossible.", e);
+        notifierErreur(t("Téléchargement impossible."), e);
       } finally {
         setLoading(false);
       }
@@ -413,7 +739,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
       setLoading(true);
       try {
-          if (ecran === 'travail' && !projetVide && !await enregistrerProjet()) return;
+          if (ecran === 'travail' && !projetVide && !await enregistrerLocalement()) return;
           const data = await importProjectFromJSON(file);
           // Un fichier importe devient un recit a part entiere, avec son
           // identifiant : il ne remplace plus celui qui etait ouvert.
@@ -421,9 +747,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           setProjetId(id);
           appliquerProjet(data);
           setEcran('travail');
-          notifier("Projet importé.");
+          notifier(t("Projet importé."));
       } catch (err) {
-          notifierErreur("Import impossible.", err);
+          notifierErreur(t("Import impossible."), err);
       } finally {
           setLoading(false);
           if (fileInputRef.current) fileInputRef.current.value = "";
@@ -438,12 +764,30 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
    * cadrage. Il n'existe plus qu'ici.
    */
   const appliquerProjet = (data: ProjetEnregistre) => {
+      setAnalyseAppliquee(data.analyseAppliquee);
+      setDecoupageSuivi(data.decoupageSuivi);
+      setRelecturePersonnage(data.relecturePersonnage);
       setTitre(data.titre || "");
       setCharacters(reprendreElements(data.characters || []));
-      setScenes(reprendreElements(data.scenes || []));
+      const decoupageInterrompu = data.premierDecoupageIncomplet ?? (data.currentStep === AppStep.EXTRACTING_SCENES);
+      setScenes(reprendreElements(data.scenes || []).map(scene => completerDescriptionScene(
+        decoupageInterrompu && !scene.originalTextExcerpt?.trim() ? restituerExtrait(scene, data.fullText || '') : scene,
+      )));
+      const proposition = data.propositionDecoupage;
+      setPropositionDecoupage(proposition && {
+        ...proposition,
+        etat: proposition.etat === 'prete' ? 'prete' : 'interrompue',
+      });
+      setPropositionsScanner(data.propositionsScanner ?? []);
+      setPremierDecoupageIncomplet(decoupageInterrompu);
       setEnvironments(reprendreElements(data.environments || []));
       setStylePrompt(data.stylePrompt || "");
+      setStyleVisuel(data.styleVisuel);
       setFullText(data.fullText || "");
+      setPerimetrePdf(data.perimetrePdf);
+      setSuiviInventaire(data.suiviInventaire);
+      setNombreScenesDemande(data.nombreScenesDemande);
+      setDecoupagePrecedent(data.decoupagePrecedent);
       // Sans cette ligne, un projet rouvert repartait en 1K sans le signaler.
       if (data.resolution) setResolution(data.resolution);
       switch (data.currentStep) {
@@ -470,40 +814,49 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
       const id = creerIdProjet();
       setProjetId(id);
+      setPropositionDecoupage(undefined);
+      setPerimetrePdf(undefined);
+      setSuiviInventaire(undefined);
+      setNombreScenesDemande(undefined);
+      setDecoupagePrecedent(undefined);
+      setPremierDecoupageIncomplet(false);
       setError(null);
       setEcran('travail');
       setLoading(true);
+      const arret = new AbortController();
+      demonstrationArretRef.current = arret;
+      setDemonstrationEnCours(true);
 
       try {
-          const projet = await chargerDemonstration();
+          const projet = await chargerDemonstration(arret.signal);
+          arret.signal.throwIfAborted();
           demonstrationProjetRef.current = projet;
 
           if (projet.resolution) setResolution(projet.resolution);
 
-          const arret = new AbortController();
-          demonstrationArretRef.current = arret;
-          setDemonstrationEnCours(true);
           setLoading(false);
 
           await deroulerDemonstration(projet, piloteDemonstration, arret.signal);
       } catch (err) {
           // Une interruption n'est pas une panne : le visiteur a simplement
           // repris la main, il n'a pas a lire un message d'erreur.
-          if (!(err instanceof DemonstrationInterrompue)) {
-              notifierErreur("Démonstration indisponible.", err);
+          if (!arret.signal.aborted && !(err instanceof DemonstrationInterrompue)) {
+              notifierErreur(t("Démonstration indisponible."), err);
               setEcran('accueil');
           }
       } finally {
-          setLoading(false);
-          setDemonstrationEnCours(false);
-          demonstrationArretRef.current = null;
+          if (demonstrationArretRef.current === arret) arreterDemonstration();
       }
   };
 
   /** Coupe le rejeu en cours, sans rien effacer de ce qui est deja pose. */
   const arreterDemonstration = () => {
-      demonstrationArretRef.current?.abort();
+      if (demonstrationArretRef.current) {
+        demonstrationArretRef.current.abort();
+        setLoading(false);
+      }
       demonstrationArretRef.current = null;
+      demonstrationProjetRef.current = null;
       setDemonstrationEnCours(false);
       setProgression("");
   };
@@ -523,11 +876,26 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       setProjetId(id);
       setTitre("");
       setFullText("");
+      setPerimetrePdf(undefined);
+      setSuiviInventaire(undefined);
+      setNombreScenesDemande(undefined);
+      setDecoupagePrecedent(undefined);
       setCharacters([]);
       setEnvironments([]);
       setScenes([]);
+      setPropositionsScanner([]);
+      setPropositionDecoupage(undefined);
+      setPremierDecoupageIncomplet(false);
+      setAnalyseAppliquee(undefined);
+      setDecoupageSuivi(undefined);
+      setRelecturePersonnage(undefined);
       setStylePrompt("");
+      setStyleVisuel(undefined);
       setError(null);
+      setLoading(false);
+      setSauvegardeAuto('inactive');
+      setErreurSauvegarde("");
+      setEchecLocal(false);
       setStep(AppStep.UPLOAD);
       setEcran('travail');
   };
@@ -549,50 +917,104 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       if (demonstrationEnCours) arreterDemonstration();
 
       if (!projetVide) {
-          const enregistre = await enregistrerProjet();
+          const enregistre = await enregistrerLocalement();
           if (!enregistre) {
               // On reste sur le recit : partir montrerait une fiche perimee
               // et laisserait croire que le travail est a l'abri.
-              notifier("Enregistrement impossible, le récit reste ouvert pour ne rien perdre.", 'erreur');
+              notifier(t("Enregistrement impossible, le récit reste ouvert pour ne rien perdre."), 'erreur');
               return;
           }
-          notifier("Projet enregistré.");
+          if (compteId) void enregistrerProjet();
       }
 
       rafraichirFiches();
+      rafraichirBrouillons();
       setEcran('accueil');
   };
 
   const ouvrirProjet = async (id: string) => {
       try {
           setLoading(true);
+          if (id === projetId) await synchronisation.current;
           const data = await chargerProjet(id);
           if (!data) {
-              notifier("Ce récit est introuvable.", 'info');
+              notifier(t("Ce récit est introuvable."), 'info');
               rafraichirFiches();
               return;
           }
           arreterGeneration();
           appliquerProjet(data);
+          brancheBrouillon.current = null;
+          ouvertureEnregistree.current = id;
+          conflits.current.delete(id);
           setProjetId(id);
+          setSauvegardeAuto('faite');
+          setErreurSauvegarde("");
+          setEchecLocal(false);
           setEcran('travail');
       } catch (e) {
-          notifierErreur("Ouverture impossible.", e);
+          notifierErreur(t("Ouverture impossible."), e);
       } finally {
           setLoading(false);
       }
   };
 
+  const recupererBrouillon = async (fiche: FicheBrouillonCompte) => {
+      if (!compteId) return;
+      try {
+          setLoading(true);
+          const data = await lireBrouillonCompte(compteId, fiche.id);
+          if (!data) {
+              notifier(t("Ce brouillon n’est plus disponible."), 'info');
+              return;
+          }
+          const id = creerIdProjet();
+          const suffixe = t(" (copie récupérée)");
+          const titreOriginal = data.titre || fiche.titre;
+          const donnees = { ...data, titre: titreOriginal.endsWith(suffixe) ? titreOriginal : titreOriginal + suffixe };
+          // La copie est durable avant de retirer le brouillon de l'accueil.
+          await ecrireBrouillonCompte(compteId, id, donnees);
+          brancheBrouillon.current = { projet: id, id };
+          await effacerBrouillonCompte(compteId, fiche.id, fiche.version).catch(() => {});
+          arreterGeneration();
+          appliquerProjet(donnees);
+          setProjetId(id);
+          setEcran('travail');
+          notifier(t("Copie récupérée dans ce navigateur."));
+      } catch (e) {
+          notifierErreur(t("Récupération du brouillon impossible."), e);
+      } finally {
+          setLoading(false);
+          rafraichirBrouillons();
+      }
+  };
+
+  const supprimerBrouillon = async (fiche: FicheBrouillonCompte) => {
+      if (!compteId || !await confirmer(
+          t("Supprimer ce brouillon local ?"),
+          t("Les modifications présentes uniquement dans ce brouillon seront effacées de ce navigateur."),
+          { libelleConfirmer: t("Supprimer"), dangereux: true },
+      )) return;
+      try {
+          await effacerBrouillonCompte(compteId, fiche.id, fiche.version);
+          rafraichirBrouillons();
+      } catch (e) {
+          notifierErreur(t("Suppression du brouillon impossible."), e);
+      }
+  };
+
   const effacerProjet = async (id: string) => {
+      if (id === projetId) await synchronisation.current;
       try {
           await supprimerProjet(id);
+          await purgerSuivisImages(compteId, id).catch(() => {});
       } catch (e) {
-          notifierErreur("Suppression impossible.", e);
+          notifierErreur(t("Suppression impossible."), e);
           return;
       }
       const liste = await listerProjets().catch(() => [] as FicheProjet[]);
       setFiches(liste);
-      notifier("Récit supprimé.", 'info');
+      notifier(t("Récit supprimé."), 'info');
 
       // Le recit efface etait celui qu'on avait sous les yeux : le laisser a
       // l'ecran donnerait un projet qui n'existe plus et que la sauvegarde
@@ -612,24 +1034,25 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
    */
   const handleRestart = async () => {
       const confirme = await confirmer(
-          "Commencer un nouveau récit ?",
-          "Le récit en cours est conservé : vous le retrouverez dans la liste de vos projets.",
-          { libelleConfirmer: "Nouveau récit" }
+          t("Commencer un nouveau récit ?"),
+          t("Le récit en cours est conservé : vous le retrouverez dans la liste de vos projets."),
+          { libelleConfirmer: t("Nouveau récit") }
       );
       if (!confirme) return;
-      if (!projetVide && !await enregistrerProjet()) return;
+      if (!projetVide && !await enregistrerLocalement()) return;
+      if (!projetVide && compteId) void enregistrerProjet();
       nouveauProjet();
-      notifier("Nouveau récit.", 'info');
+      notifier(t("Nouveau récit."), 'info');
   };
 
   const quitterSansSauvegarder = async () => {
     const confirme = await confirmer(
-      "Quitter ce récit ?",
-      "Les modifications qui n’ont pas été sauvegardées seront perdues. Vous pouvez d’abord les exporter.",
-      { libelleConfirmer: "Quitter le récit", dangereux: true }
+      t("Quitter ce récit ?"),
+      t("Les modifications qui n’ont pas été sauvegardées seront perdues. Vous pouvez d’abord les exporter."),
+      { libelleConfirmer: t("Quitter le récit"), dangereux: true }
     );
     if (!confirme) return;
-    await ecritureEnCoursRef.current;
+    await ecritureLocale.current?.promesse;
     nouveauProjet();
     setSauvegardeAuto('inactive');
     setErreurSauvegarde("");
@@ -642,62 +1065,39 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   // `octets` a deja ete lu par la verification d'import : on ne relit pas le
   // fichier, qui peut avoir change d'etat entre-temps.
   const handleFileSelect = async (file: File, octets: Uint8Array) => {
+    if (analyse.travail || analyse.occupe) return;
     try {
       setLoading(true);
       setError(null);
-      const text = await extractTextFromFile(file, octets);
-      if (text.trim().length < 50) throw new Error("Le récit doit contenir au moins 50 caractères de texte pour être analysé.");
+      let pdf: PerimetrePdf | undefined;
+      const text = await extractTextFromFile(file, octets, bilan => { pdf = bilan; });
+      if (!text.trim()) throw new Error(t("Le récit ne contient pas de texte."));
 
       // Le nom du fichier sert de titre de départ, modifiable ensuite.
       const titreDeduit = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-      setTitre(titreDeduit);
-      setFullText(text);
-      // Volontairement non attendu : l'analyse gère son propre indicateur de
-      // chargement et ses propres erreurs, et peut durer plusieurs minutes.
-      void handleStartAnalysis(null, text);
+      flushSync(() => {
+        setTitre(titreDeduit);
+        setFullText(text);
+        setPerimetrePdf(pdf);
+        setSuiviInventaire(undefined);
+        setNombreScenesDemande(undefined);
+      });
+      setLectureDocumentOuverte(true);
     } catch (err) {
       setError(messageDe(err));
-      notifierErreur("Lecture du fichier impossible.", err);
+      notifierErreur(t("Lecture du fichier impossible."), err);
+    } finally {
       setLoading(false);
     }
   };
 
   const handleStartAnalysis = async (count: number | null, textOverride?: string) => {
-    const textToAnalyze = textOverride || fullText;
-    setLoading(true);
     setError(null);
-    setProgression("");
-    setStep(AppStep.ANALYZING);
-
-    const controleur = new AbortController();
-    controleurRef.current = controleur;
-
-    try {
-      const analysis: AnalysisResult = await analyzeStory(
-        textToAnalyze,
-        count || undefined,
-        controleur.signal,
-        setProgression
-      );
-
-      const persos = (analysis.characters || []).map(c => ({...c, id: uuidv4(), status: 'pending' as const}));
-      const decors = (analysis.environments || []).map(e => ({...e, id: uuidv4(), status: 'pending' as const}));
-
-      setCharacters(persos);
-      setEnvironments(decors);
-      setStylePrompt(analysis.suggestedStyle || "Concept art réaliste");
-      setStep(AppStep.REVIEW_CHARS);
-      notifier(`${persos.length} personnages et ${decors.length} décors détectés.`);
-    } catch (err) {
-      if ((err as any)?.name === 'AbortError') { setStep(AppStep.UPLOAD); return; }
-      setError(messageDe(err));
-      notifierErreur("L'analyse du récit a échoué.", err);
-      setStep(AppStep.UPLOAD);
-    } finally {
-      setLoading(false);
-      setProgression("");
-      relacherControleur(controleur);
-    }
+    await analyse.executer({
+      tache: 'recit', text: textOverride || fullText,
+      charCount: suiviInventaire?.nombreDemande ?? (count || undefined),
+      repriseInventaire: suiviInventaire,
+    });
   };
 
   // --- Personnages ------------------------------------------------------------
@@ -716,18 +1116,46 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
       const avecImage = Boolean(perso.imageUrl);
       const confirme = await confirmer(
-          `Supprimer « ${perso.name} » ?`,
+          t("Supprimer « {0} » ?", perso.name),
           avecImage
-              ? "Sa fiche et l'illustration déjà générée seront effacées. Cette action ne peut pas être annulée."
-              : "Sa fiche sera effacée. Cette action ne peut pas être annulée.",
-          { libelleConfirmer: "Supprimer", dangereux: true }
+              ? t("Sa fiche et l'illustration déjà générée seront effacées. Cette action ne peut pas être annulée.")
+              : t("Sa fiche sera effacée. Cette action ne peut pas être annulée."),
+          { libelleConfirmer: t("Supprimer"), dangereux: true }
       );
       if (!confirme) return;
 
       setCharacters(prev => prev.filter(c => c.id !== id));
-      notifier(`Personnage « ${perso.name} » supprimé.`, 'info');
+      setScenes(prev => prev.map(s => s.charactersPresent?.some(nom => personnageDuCasting(nom, characters)?.id === id) ? imageARevoir(s) : s));
+      notifier(t("Personnage « {0} » supprimé.", perso.name), 'info');
   };
-  const handleUpdateCharacter = (id: string, data: Partial<Character>) => setCharacters(prev => prev.map(c => c.id === id ? { ...c, ...data } : c));
+  const handleUpdateCharacter = (id: string, data: Partial<Character>) => {
+      const ancienCasting = projetRef.current.donnees.characters;
+      const ancienNom = ancienCasting.find(c => c.id === id)?.name;
+      const nouveauNom = data.name?.trim();
+      setCharacters(prev => prev.map(c => {
+        if (c.id !== id) return c;
+        const name = nouveauNom || c.name;
+        const anciensNoms = name !== c.name
+          ? [...new Set([c.name, ...(Array.isArray(c.anciensNoms) ? c.anciensNoms : [])])].filter(nom => nom !== name).slice(0, 12)
+          : c.anciensNoms;
+        return { ...c, ...data, name, anciensNoms };
+      }));
+      setRelecturePersonnage(prev => prev?.id === id ? undefined : prev);
+      if (['name', 'physicalDescription', 'promptImage', 'customVisualPrompt'].some(cle => cle in data)) {
+        const concerne = (nom: string) => personnageDuCasting(nom, ancienCasting)?.id === id;
+        const mettreAJour = (liste: Scene[]) => liste.map(scene => {
+          if (!scene.charactersPresent?.some(concerne)) return scene;
+          const charactersPresent = nouveauNom && nouveauNom !== ancienNom
+            ? [...new Set(scene.charactersPresent.map(nom => concerne(nom) ? nouveauNom : nom))]
+            : scene.charactersPresent;
+          return imageARevoir({ ...scene, charactersPresent });
+        });
+        setScenes(mettreAJour);
+        setDecoupagePrecedent(prev => prev && mettreAJour(prev));
+        setPropositionDecoupage(prev => prev && { ...prev, scenes: mettreAJour(prev.scenes) });
+        setPropositionsScanner(mettreAJour);
+      }
+  };
 
   const handleAddCharacter = async (method: 'manual'|'ai', data: any) => {
       setLoading(true);
@@ -736,30 +1164,20 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               ? { ...data, id: uuidv4(), status: 'pending' }
               : { ...(await createCharacterFromPrompt(data.prompt)), id: uuidv4(), status: 'pending' };
           setCharacters(prev => [...prev, nouveau]);
-          notifier(`Personnage « ${nouveau.name} » ajouté.`);
+          notifier(t("Personnage « {0} » ajouté.", nouveau.name));
       } catch (e) {
-          notifierErreur("Ajout du personnage impossible.", e);
+          notifierErreur(t("Ajout du personnage impossible."), e);
       } finally {
           setLoading(false);
       }
   };
 
-  const handleRegenerateCharacterText = async (_id: string, name: string) => await regenerateCharacterDescription(fullText, name);
+  const handleRegenerateCharacterText = async (id: string, name: string) =>
+    await analyse.executer({ tache: 'relecturePersonnage', text: fullText, characterName: name },
+      { cible: { id, empreinte: '' } }) || {};
 
-  const handleFindMoreCharacters = async (count?: number, hints?: string) => {
-      setLoading(true);
-      try {
-          const nouveaux = await findMissingCharacters(fullText, characters.map(c => c.name), count, hints);
-          const ajoutes: Character[] = nouveaux.map((c: any) => ({ ...c, id: uuidv4(), status: 'pending' }));
-          setCharacters(prev => [...prev, ...ajoutes]);
-          notifier(ajoutes.length > 0
-              ? `${ajoutes.length} personnage${ajoutes.length > 1 ? 's' : ''} trouvé${ajoutes.length > 1 ? 's' : ''}.`
-              : "Aucun nouveau personnage trouvé dans le texte.", ajoutes.length > 0 ? 'succes' : 'info');
-      } catch(e) {
-          notifierErreur("Recherche de personnages impossible.", e);
-      } finally {
-          setLoading(false);
-      }
+  const handleFindMoreCharacters = async (countHint?: number, hints?: string) => {
+    await analyse.executer({ tache: 'personnagesManquants', text: fullText, existingNames: characters.map(c => c.name), countHint, hints });
   };
 
   // --- Décors -----------------------------------------------------------------
@@ -777,27 +1195,32 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
       const scenesLiees = scenes.filter(s => s.environmentId === id).length;
       const detail = [
-          decor.imageUrl ? "L'illustration déjà générée sera effacée." : null,
+          decor.imageUrl ? t("L'illustration déjà générée sera effacée.") : null,
           scenesLiees > 0
-              ? `${scenesLiees} scène${scenesLiees > 1 ? 's' : ''} qui s'y déroule${scenesLiees > 1 ? 'nt' : ''} perdra${scenesLiees > 1 ? 'ont' : ''} son décor de référence.`
+              ? t("{0} scène{1} qui s'y déroule{2} perdra{3} son décor de référence.", scenesLiees, scenesLiees > 1 ? 's' : '', scenesLiees > 1 ? 'nt' : '', scenesLiees > 1 ? 'ont' : '')
               : null,
-          "Cette action ne peut pas être annulée.",
+          t("Cette action ne peut pas être annulée."),
       ].filter(Boolean).join(' ');
 
       const confirme = await confirmer(
-          `Supprimer le décor « ${decor.name} » ?`,
+          t("Supprimer le décor « {0} » ?", decor.name),
           detail,
-          { libelleConfirmer: "Supprimer", dangereux: true }
+          { libelleConfirmer: t("Supprimer"), dangereux: true }
       );
       if (!confirme) return;
 
       setEnvironments(prev => prev.filter(e => e.id !== id));
       // Les scènes gardent leur description écrite du lieu, elles perdent seulement
       // le renvoi vers une fiche qui n'existe plus.
-      setScenes(prev => prev.map(s => s.environmentId === id ? { ...s, environmentId: undefined } : s));
-      notifier(`Décor « ${decor.name} » supprimé.`, 'info');
+       setScenes(prev => prev.map(s => s.environmentId === id ? imageARevoir({ ...s, environmentId: undefined }) : s));
+      notifier(t("Décor « {0} » supprimé.", decor.name), 'info');
   };
-  const handleUpdateEnvironment = (id: string, data: Partial<Environment>) => setEnvironments(prev => prev.map(e => e.id === id ? { ...e, ...data } : e));
+  const handleUpdateEnvironment = (id: string, data: Partial<Environment>) => {
+    setEnvironments(prev => prev.map(e => e.id === id ? { ...e, ...data } : e));
+    if (['name', 'description', 'mood', 'promptImage', 'customVisualPrompt'].some(cle => cle in data)) {
+      setScenes(prev => prev.map(s => s.environmentId === id ? imageARevoir(s) : s));
+    }
+  };
 
   const handleAddEnvironment = async (method: 'manual'|'ai', data: any): Promise<string | void> => {
       setLoading(true);
@@ -806,36 +1229,23 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               ? { ...data, id: uuidv4(), status: 'pending' }
               : { ...(await createEnvironmentFromPrompt(data.prompt)), id: uuidv4(), status: 'pending' };
           setEnvironments(prev => [...prev, nouveau]);
-          notifier(`Décor « ${nouveau.name} » ajouté.`);
+          notifier(t("Décor « {0} » ajouté.", nouveau.name));
           return nouveau.id;
       } catch(e) {
-          notifierErreur("Ajout du décor impossible.", e);
+          notifierErreur(t("Ajout du décor impossible."), e);
       } finally {
           setLoading(false);
       }
   };
 
-  const handleFindMoreEnvironments = async (count?: number, hints?: string) => {
-      setLoading(true);
-      try {
-          const nouveaux = await findMissingEnvironments(fullText, environments.map(e => e.name), count, hints);
-          const ajoutes: Environment[] = nouveaux.map((e: any) => ({ ...e, id: uuidv4(), status: 'pending' }));
-          setEnvironments(prev => [...prev, ...ajoutes]);
-          notifier(ajoutes.length > 0
-              ? `${ajoutes.length} décor${ajoutes.length > 1 ? 's' : ''} trouvé${ajoutes.length > 1 ? 's' : ''}.`
-              : "Aucun nouveau décor trouvé dans le texte.", ajoutes.length > 0 ? 'succes' : 'info');
-      } catch(e) {
-          notifierErreur("Recherche de décors impossible.", e);
-      } finally {
-          setLoading(false);
-      }
+  const handleFindMoreEnvironments = async (countHint?: number, hints?: string) => {
+    await analyse.executer({ tache: 'decorsManquants', text: fullText, existingNames: environments.map(e => e.name), countHint, hints });
   };
 
   // --- Génération des images --------------------------------------------------
 
   /** Interrompt la file d'attente en cours, en gardant ce qui est déjà produit. */
   const arreterGeneration = useCallback(() => {
-      arretDemandeRef.current = true;
       controleurRef.current?.abort();
       controleurRef.current = null;
       setGenerationEnCours(false);
@@ -846,212 +1256,208 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   const handleArretDemande = () => {
       arreterGeneration();
-      notifier("Génération interrompue. Les images déjà produites sont conservées.", 'info');
+      notifier(t("File de génération arrêtée. Un appel déjà envoyé peut encore se terminer côté serveur."), 'info');
   };
 
-  const handleGenerateAssets = async () => {
-    setStep(AppStep.GENERATION_HUB);
-    arretDemandeRef.current = false;
-    setGenerationEnCours(true);
+  type CibleIllustration = { type: 'char' | 'env' | 'scene'; id: string };
+  const genererIllustration = async (cible: CibleIllustration, signal: AbortSignal, reprise = false) => {
+    const instantane = projetRef.current;
+    const cle = cleSuiviImage(compteId, instantane.id, cible.type, cible.id);
+    if (travauxImageActifs.current.has(cle)) return;
+    travauxImageActifs.current.add(cle);
+    const decrire = (projet: ProjetASauvegarder) => {
+      const element = cible.type === 'char' ? projet.characters.find(c => c.id === cible.id)
+        : cible.type === 'env' ? projet.environments.find(e => e.id === cible.id) : projet.scenes.find(s => s.id === cible.id);
+      if (!element) return;
+      const entree = cible.type === 'scene' ? champsVisuelsScene.map(champ => (element as Scene)[champ])
+        : Object.entries(element).filter(([champ]) => !['status', 'imageUrl', 'errorMessage'].includes(champ));
+      return { element, empreinte: JSON.stringify([projet.stylePrompt, projet.styleVisuel, projet.resolution, entree]) };
+    };
+    const attendu = decrire(instantane.donnees);
+    const maj = (status: Scene['status'], imageUrl?: string, erreur?: string) => {
+      if (projetRef.current.id !== instantane.id) return;
+      const actualiser = <T extends Character | Environment | Scene>(elements: T[]): T[] => elements.map(element => {
+        if (element.id !== cible.id) return element;
+        const image = imageUrl ? { imageUrl, ...(cible.type === 'scene'
+          ? { imagePrecedente: element.imageUrl === imageUrl ? (element as Scene).imagePrecedente : element.imageUrl,
+              validationImage: 'generee' as const } : {}) } : {};
+        return { ...element, ...image, status, errorMessage: erreur };
+      });
+      if (cible.type === 'char') setCharacters(actualiser);
+      else if (cible.type === 'env') setEnvironments(actualiser);
+      else setScenes(actualiser);
+    };
+    try {
+      if (!attendu || (reprise && !await lireSuiviImage(cle))) return;
+      if (!reprise && cible.type === 'scene' && planAConfirmer(attendu.element as Scene)) return;
+      signal.throwIfAborted();
+      if (!reprise && !await enregistrerLocalement()) throw new Error(t("Enregistrez le récit avant de lancer une illustration."));
+      signal.throwIfAborted();
+      const suivi: SuiviImageOptions = {
+        cle, reprise,
+        sauvegarder: async url => {
+          signal.throwIfAborted();
+          if (projetRef.current.id !== instantane.id || decrire(projetRef.current.donnees)?.empreinte !== attendu.empreinte) {
+            throw new ErreurGenerationImage(t("La fiche a changé pendant la génération. Relancez l’illustration avec les réglages actuels."));
+          }
+          flushSync(() => maj('completed', url));
+          if (!await enregistrerLocalement()) throw new Error(t("Le résultat reste disponible. Rouvrez ce récit pour terminer sa sauvegarde."));
+        },
+      };
+      maj('generating');
+      const { stylePrompt, styleVisuel, characters, environments } = instantane.donnees;
+      const styleImage = styleVisuel?.imageUrl;
+      if (cible.type === 'char') await generateCharacterImage(attendu.element as Character, stylePrompt, { ...genConfig, aspectRatio: RATIO_PLANCHE }, signal, suivi, styleImage);
+      else if (cible.type === 'env') await generateEnvironmentImage(attendu.element as Environment, stylePrompt, genConfig, signal, suivi, styleImage);
+      else await generateSceneImage(attendu.element as Scene, stylePrompt, characters, environments, genConfig, signal, suivi, styleImage);
+      if (reprise && decrire(projetRef.current.donnees)?.element.status === 'generating') maj('pending');
+    } catch (e) {
+      if (signal.aborted || (e as Error)?.name === 'AbortError') return;
+      maj('error', undefined, messageDe(e));
+      throw e;
+    } finally {
+      travauxImageActifs.current.delete(cle);
+    }
+  };
 
-    let echecs = 0;
+  useEffect(() => {
+    if (ecran !== 'travail' || demonstrationEnCours) return;
+    const controleur = new AbortController();
+    const { characters, environments, scenes } = projetRef.current.donnees;
+    const cibles: CibleIllustration[] = [
+      ...characters.map(({ id }) => ({ id, type: 'char' as const })),
+      ...environments.map(({ id }) => ({ id, type: 'env' as const })),
+      ...scenes.map(({ id }) => ({ id, type: 'scene' as const })),
+    ];
+    void traiterEnParallele(cibles, GENERATIONS_SIMULTANEES, async cible => {
+      await genererIllustration(cible, controleur.signal, true).catch(() => {});
+    }, () => controleur.signal.aborted);
+    return () => controleur.abort();
+  }, [compteId, projetId, ecran, demonstrationEnCours]);
+
+  const lancerLotImages = async (cibles: CibleIllustration[], etape: AppStep) => {
+    if (controleurRef.current) return;
+    if (compteId && cibles.length >= 5) {
+      const poids = estimerPoidsProjet(characters, environments, [...scenes, ...(decoupagePrecedent ?? [])], fullText);
+      const plafond = MAX_PARTIES * OCTETS_PAR_PARTIE;
+      if (poids >= plafond * 0.75) {
+        const id = projetRef.current.id;
+        const continuer = await confirmer(t("Espace du récit à vérifier"),
+          t("Poids estimé · {0}. Limite de synchronisation · {1}. Le lot contient {2} illustrations supplémentaires.",
+            formaterOctets(poids), formaterOctets(plafond), cibles.length),
+          { libelleConfirmer: t("Lancer le lot") });
+        if (!continuer || projetRef.current.id !== id || controleurRef.current) return;
+      }
+    }
     const controleur = new AbortController();
     controleurRef.current = controleur;
-
-    const enAttente = () => arretDemandeRef.current;
-
+    setStep(etape);
+    setGenerationEnCours(true);
+    let echecs = 0;
+    let facturation = false;
     try {
-      // Les personnages d'abord, en entier : leurs fiches servent d'image de
-      // référence aux scènes, l'ordre entre les deux familles compte donc.
-      await traiterEnParallele(
-        characters.filter(c => c.status !== 'completed'),
-        GENERATIONS_SIMULTANEES,
-        async (char) => {
-          setCharacters(p => p.map(c => c.id === char.id ? { ...c, status: 'generating', errorMessage: undefined } : c));
-          try {
-            const imageUrl = await generateCharacterImage(char, stylePrompt, { ...genConfig, aspectRatio: RATIO_PLANCHE }, controleur.signal);
-            setCharacters(p => p.map(c => c.id === char.id ? { ...c, imageUrl, status: 'completed', errorMessage: undefined } : c));
-          } catch (e) {
-            // Une annulation n'est pas un échec : la vignette est remise en
-            // attente par arreterGeneration, il n'y a rien à signaler.
-            if ((e as any)?.name === 'AbortError') return;
-            echecs++;
-            setCharacters(p => p.map(c => c.id === char.id ? { ...c, status: 'error', errorMessage: messageDe(e) } : c));
-          }
-        },
-        enAttente
-      );
-
-      await traiterEnParallele(
-        environments.filter(e => e.status !== 'completed'),
-        GENERATIONS_SIMULTANEES,
-        async (env) => {
-          setEnvironments(p => p.map(e => e.id === env.id ? { ...e, status: 'generating', errorMessage: undefined } : e));
-          try {
-            const imageUrl = await generateEnvironmentImage(env, stylePrompt, genConfig, controleur.signal);
-            setEnvironments(p => p.map(e => e.id === env.id ? { ...e, imageUrl, status: 'completed', errorMessage: undefined } : e));
-          } catch(e) {
-            if ((e as any)?.name === 'AbortError') return;
-            echecs++;
-            setEnvironments(p => p.map(e => e.id === env.id ? { ...e, status: 'error', errorMessage: messageDe(e) } : e));
-          }
-        },
-        enAttente
-      );
-
-      if (!arretDemandeRef.current) {
-        notifier(echecs === 0
-            ? "Toutes les images sont prêtes."
-            : `Génération terminée, ${echecs} image${echecs > 1 ? 's ont' : ' a'} échoué. Survolez les vignettes rouges pour savoir pourquoi.`,
-            echecs === 0 ? 'succes' : 'info');
+      await traiterEnParallele(cibles, GENERATIONS_SIMULTANEES, async cible => {
+        try {
+          await genererIllustration(cible, controleur.signal);
+        } catch (e) {
+          echecs++;
+          if (erreurFacturationImage(e)) facturation = true;
+        }
+      }, () => controleur.signal.aborted || facturation);
+      if (facturation) notifier(t("Lot suspendu à cause de la facturation. Les images déjà reçues sont conservées."), 'info');
+      else if (!controleur.signal.aborted) {
+        notifier(echecs ? t("Génération terminée · {0} illustration(s) en échec.", echecs) : t("Génération terminée."), echecs ? 'info' : 'succes');
       }
     } finally {
-      setGenerationEnCours(false);
+      if (controleurRef.current === controleur) setGenerationEnCours(false);
       relacherControleur(controleur);
     }
   };
 
-  const handleRetryAsset = async (id: string, type: 'char' | 'env') => {
-      const controleur = new AbortController();
-      controleurRef.current = controleur;
+  const handleGenerateAssets = () => lancerLotImages([
+    ...characters.filter(c => c.status !== 'completed').map(({ id }) => ({ id, type: 'char' as const })),
+    ...environments.filter(e => e.status !== 'completed').map(({ id }) => ({ id, type: 'env' as const })),
+  ], AppStep.GENERATION_HUB);
 
-      try {
-        if (type === 'char') {
-            const char = characters.find(c => c.id === id);
-            if (!char) return;
-            setCharacters(p => p.map(c => c.id === id ? {...c, status: 'generating', errorMessage: undefined} : c));
-            try {
-              const url = await generateCharacterImage(char, stylePrompt, {...genConfig, aspectRatio: RATIO_PLANCHE}, controleur.signal);
-              setCharacters(p => p.map(c => c.id === id ? {...c, imageUrl: url, status: 'completed', errorMessage: undefined} : c));
-            } catch(e) {
-              if ((e as any)?.name === 'AbortError') return;
-              setCharacters(p => p.map(c => c.id === id ? {...c, status: 'error', errorMessage: messageDe(e)} : c));
-              notifierErreur(`Génération de « ${char.name} » impossible.`, e);
-            }
-        } else {
-            const env = environments.find(e => e.id === id);
-            if (!env) return;
-            setEnvironments(p => p.map(e => e.id === id ? {...e, status: 'generating', errorMessage: undefined} : e));
-            try {
-                const url = await generateEnvironmentImage(env, stylePrompt, genConfig, controleur.signal);
-                setEnvironments(p => p.map(e => e.id === id ? {...e, imageUrl: url, status: 'completed', errorMessage: undefined} : e));
-            } catch(e) {
-                if ((e as any)?.name === 'AbortError') return;
-                setEnvironments(p => p.map(e => e.id === id ? {...e, status: 'error', errorMessage: messageDe(e)} : e));
-                notifierErreur(`Génération de « ${env.name} » impossible.`, e);
-            }
-        }
-      } finally {
-          relacherControleur(controleur);
-      }
+  const handleRetryAsset = async (id: string, type: CibleIllustration['type']) => {
+    if (controleurRef.current) return;
+    const controleur = new AbortController();
+    controleurRef.current = controleur;
+    try {
+      await genererIllustration({ type, id }, controleur.signal);
+    } catch (e) {
+      notifierErreur(t("Génération impossible."), e);
+    } finally {
+      relacherControleur(controleur);
+    }
   };
 
   // --- Scènes -----------------------------------------------------------------
 
-  /**
-   * Lance le decoupage en scenes.
-   *
-   * Les scenes arrivent au fil de l'eau : l'ecran de relecture s'ouvre des la
-   * premiere, et les suivantes s'ajoutent pendant que l'utilisateur relit deja.
-   * Seules les scenes NOUVELLES sont ajoutees, jamais la liste entiere : sans
-   * cela, une correction faite pendant l'attente serait ecrasee au sondage
-   * suivant.
-   */
-  const handleStartSceneExtraction = async (count: number | null) => {
+  const handleStartSceneExtraction = async (count: number | null, debutSuite?: number) => {
+    if (loading || generationEnCours || !fullText.trim()) return;
     setShowSceneAnalysisConfig(false);
-    setLoading(true);
-    setScenes([]);
-    setProgression("");
-    scenesArrivees.current = 0;
-    idsScenesArrivees.current = [];
-    setStep(AppStep.EXTRACTING_SCENES);
+    setError(null);
+    await analyse.executer({
+      tache: 'scenes', text: fullText.slice(debutSuite ?? 0), sceneCount: count || undefined,
+      contexteReprise: debutSuite === undefined ? undefined : fullText.slice(Math.max(0, debutSuite - TAILLE_CONTEXTE_REPERAGE), debutSuite),
+      knownCharacters: characters.map(({ name, anciensNoms, role, shortDescription }) => ({ name, anciensNoms, role, shortDescription })),
+      knownEnvironments: environments.map(({ id, name }) => ({ id, name })),
+    }, { remplacement: scenes.length > 0 && debutSuite === undefined, debutSuite });
+  };
+  const debutSuiteDecoupage = useMemo(() => premierDecoupageIncomplet ? finDuPrefixeDecoupe(fullText, scenes) : undefined,
+    [premierDecoupageIncomplet, fullText, scenes]);
 
-    const controleur = new AbortController();
-    controleurRef.current = controleur;
+  const appliquerProposition = async () => {
+    if (propositionDecoupage?.etat !== 'prete' || loading || generationEnCours || editingImage || sceneEnRelecture) return;
+    const id = projetId;
+    const valide = await confirmer(
+      t("Appliquer le nouveau découpage ?"),
+      t("Les scènes portant le même extrait gardent leurs corrections et illustrations. Le découpage actuel reste restaurable."),
+      { libelleConfirmer: t("Remplacer les scènes"), dangereux: true },
+    );
+    if (!valide || projetRef.current.id !== id ||
+        projetRef.current.donnees.propositionDecoupage !== propositionDecoupage) return;
+    setDecoupagePrecedent(projetRef.current.donnees.scenes);
+    setScenes(appliquerDecoupage(projetRef.current.donnees.scenes, propositionDecoupage.scenes));
+    setNombreScenesDemande(propositionDecoupage.nombreDemande);
+    setPropositionDecoupage(undefined);
+    setPremierDecoupageIncomplet(false);
+    setStep(AppStep.SCENE_REVIEW);
+    notifier(t("Nouveau découpage appliqué."));
+  };
 
-    // Les identifiants sont fabriques hors du setState : une fonction de mise a
-    // jour peut etre rejouee par React, et rejouer un uuidv4 donnerait deux
-    // identifiants differents pour la meme scene.
-    const ajouterLesNouvelles = (arrivees: any[]) => {
-        if (arrivees.length <= scenesArrivees.current) return;
+  const restaurerDecoupage = async () => {
+    if (!decoupagePrecedent || loading || generationEnCours) return;
+    const id = projetRef.current.id;
+    if (!await confirmer(t("Restaurer le découpage précédent ?"), t("Le découpage actuel restera disponible pour restauration."),
+      { libelleConfirmer: t("Restaurer") }) || projetRef.current.id !== id) return;
+    setDecoupagePrecedent(projetRef.current.donnees.scenes);
+    setScenes(decoupagePrecedent);
+    setNombreScenesDemande(undefined);
+  };
 
-        const nouvelles: Scene[] = arrivees.slice(scenesArrivees.current).map((s: any, k: number) => {
-            const id = uuidv4();
-            idsScenesArrivees.current[scenesArrivees.current + k] = id;
-            return { ...s, id, status: 'pending' as const };
-        });
-
-        scenesArrivees.current = arrivees.length;
-        setScenes(prev => [...prev, ...nouvelles]);
-    };
-
-    /**
-     * Rend a chaque scene le passage du recit qui lui revient.
-     *
-     * Les livraisons intermediaires arrivent sans leur texte, qui pese le roman
-     * entier et serait retelecharge a chaque sondage. Le resultat final le
-     * porte : on le recolle ici, scene par scene, en respectant ce que
-     * l'utilisateur a pu corriger pendant l'attente.
-     */
-    const rendreLesPassages = (completes: any[]) => {
-        setScenes(prev => prev.map(scene => {
-            const rang = idsScenesArrivees.current.indexOf(scene.id);
-            if (rang === -1) return scene;
-
-            const complete = completes[rang];
-            // Une correction faite pendant l'attente prime sur le texte du serveur.
-            if (!complete || scene.originalTextExcerpt) return scene;
-
-            return { ...scene, originalTextExcerpt: complete.originalTextExcerpt || "" };
-        }));
-    };
-
-    try {
-        const result = await analyzeScenes(
-            fullText,
-            characters.map(c => c.name),
-            count || undefined,
-            controleur.signal,
-            setProgression,
-            (partiel) => {
-                ajouterLesNouvelles(partiel.scenes || []);
-                // Des la premiere scene prete, on quitte l'ecran d'attente.
-                setStep(AppStep.SCENE_REVIEW);
-            },
-            environments.map(e => ({ id: e.id, name: e.name }))
-        );
-        ajouterLesNouvelles(result.scenes);
-        rendreLesPassages(result.scenes);
-        setStep(AppStep.SCENE_REVIEW);
-        notifier(`${result.scenes.length} scènes extraites du récit.`);
-    } catch (err) {
-        if ((err as any)?.name === 'AbortError') {
-            // Les scenes deja affichees n'ont pas encore recu leur passage du
-            // recit : les garder donnerait un sequencier dont les pages seraient
-            // vides au moment de fabriquer le livre. On repart propre.
-            setScenes([]);
-            setStep(AppStep.GENERATION_HUB);
-            return;
-        }
-        // Meme raison qu'au dessus : des scenes sans leur passage ne servent a
-        // rien, et le message d'erreur promet justement que rien d'autre n'a bouge.
-        setScenes([]);
-        setError(messageDe(err));
-        notifierErreur("Le découpage en scènes a échoué.", err);
-        setStep(AppStep.GENERATION_HUB);
-    } finally {
-        setLoading(false);
-        setProgression("");
-        relacherControleur(controleur);
+  const ouvrirReglagesDecoupage = () => {
+    if (propositionDecoupage) {
+      document.getElementById('proposition-decoupage')?.scrollIntoView({ block: 'center' });
+    } else if (!loading && !generationEnCours && !extractionEnCours) {
+      setShowSceneAnalysisConfig(true);
     }
   };
 
   const handleAddScene = async (method: 'manual'|'ai', data: any, insertIndex?: number) => {
       setLoading(true);
       try {
-          const nouvelle: Scene = method === 'manual'
-              ? { ...data, id: uuidv4(), status: 'pending' }
-              : { ...(await createSceneFromPrompt(data.prompt, characters.map(c => c.name))), id: uuidv4(), status: 'pending' };
+          const scene = method === 'manual' ? data : await createSceneFromPrompt(data.prompt, characters.map(c => c.name));
+          const nouvelle: Scene = {
+              ...completerDescriptionScene(scene, method === 'ai' ? data.prompt : ''),
+              id: uuidv4(),
+              status: 'pending',
+          };
+          if (descriptionDejaUtilisee(projetRef.current.donnees.scenes, nouvelle.description)) {
+              notifier(t("Cette description existe déjà. Vérifiez le découpage de la scène."), 'info');
+              return false;
+          }
 
           setScenes(prev => {
               const liste = [...prev];
@@ -1059,32 +1465,81 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               else liste.push(nouvelle);
               return liste;
           });
-          notifier(`Scène « ${nouvelle.title} » ajoutée.`);
+          notifier(t("Scène « {0} » ajoutée.", nouvelle.title));
+          return true;
       } catch(e) {
-          notifierErreur("Ajout de la scène impossible.", e);
+          notifierErreur(t("Ajout de la scène impossible."), e);
+          return false;
       } finally {
           setLoading(false);
       }
   };
 
-  const handleFindMoreScenes = async (count?: number, hints?: string) => {
-      setLoading(true);
-      try {
-          const nouvelles = await findMissingScenes(
-              fullText, scenes.map(s => s.title), characters.map(c => c.name), count, hints,
-              environments.map(e => ({ id: e.id, name: e.name })), setProgression
-          );
-          const ajoutees: Scene[] = nouvelles.map((s: any) => ({ ...s, id: uuidv4(), status: 'pending' }));
-          setScenes(prev => [...prev, ...ajoutees]);
-          notifier(ajoutees.length > 0
-              ? `${ajoutees.length} scène${ajoutees.length > 1 ? 's' : ''} trouvée${ajoutees.length > 1 ? 's' : ''}.`
-              : "Aucune nouvelle scène trouvée dans le texte.", ajoutees.length > 0 ? 'succes' : 'info');
-      } catch (e) {
-          notifierErreur("Recherche de scènes impossible.", e);
-      } finally {
-          setLoading(false);
-          setProgression("");
+  const handleFindMoreScenes = async (countHint?: number, hints?: string) => {
+    await analyse.executer({
+      tache: 'scenesManquantes', text: fullText, existingTitles: scenes.map(s => s.title), countHint, hints,
+      couvertureConnue: couvertureDuScript(fullText, scenes),
+      knownCharacters: characters.map(({ name, anciensNoms, role, shortDescription }) => ({ name, anciensNoms, role, shortDescription })),
+      knownEnvironments: environments.map(({ id, name }) => ({ id, name })),
+    });
+  };
+
+  const examinerSuggestionScanner = (proposee: Scene) => {
+    if (loading || generationEnCours || sceneEnRelecture) return;
+    const projet = projetRef.current.donnees;
+    const recouvertes = scenesRecouvertes(projet.fullText, proposee, projet.scenes);
+    if (!recouvertes.length) {
+      const { scenes: ordre, ajoutees } = integrerResultatsScanner(projet.fullText, projet.scenes, [proposee]);
+      if (ajoutees) setScenes(ordre);
+      else { notifier(t("La proposition doit être vérifiée dans le manuscrit."), 'info'); return; }
+    } else {
+      const actuelle = recouvertes.length === 1 ? recouvertes[0] : undefined;
+      if (actuelle && descriptionDejaUtilisee(projet.scenes, proposee.description, actuelle.id)) {
+        notifier(t("Cette description existe déjà. Vérifiez le découpage de la scène."), 'info');
+        return;
       }
+      const remplacement = actuelle && appliquerSuggestionScanner(projet.fullText, actuelle, proposee);
+      if (!remplacement || !actuelle) {
+        notifier(t("Comparez les extraits indiqués et ajustez leurs limites dans le Script."), 'info');
+        return;
+      }
+      setDecoupagePrecedent(projet.scenes);
+      setScenes(prev => prev.flatMap(scene => scene.id === actuelle.id ? remplacement : [scene]));
+    }
+    setPropositionsScanner(prev => prev.filter(scene => scene.id !== proposee.id));
+  };
+
+  const handleUpdateScene = (id: string, corrections: Partial<Scene>) => {
+    const actuelles = projetRef.current.donnees.scenes;
+    const actuelle = actuelles.find(scene => scene.id === id);
+    if ('description' in corrections && corrections.description !== actuelle?.description &&
+        descriptionDejaUtilisee(actuelles, corrections.description, id)) {
+      notifier(t("Cette description existe déjà. Vérifiez les extraits des deux scènes."), 'info');
+      return false;
+    }
+    setScenes(prev => prev.map(scene => scene.id === id ? appliquerCorrectionsScene(scene, corrections) : scene));
+    return true;
+  };
+
+  const handleRelireDescription = async (id: string) => {
+    if (loading || generationEnCours || sceneEnRelecture) return;
+    const idProjet = projetRef.current.id;
+    const scene = projetRef.current.donnees.scenes.find(s => s.id === id);
+    if (!scene?.originalTextExcerpt?.trim() || !fullText.trim()) return;
+    const { title, location, charactersPresent, originalTextExcerpt, plageRecit, momentIllustration } = scene;
+    const position = localiserExtraitExact(fullText, originalTextExcerpt, plageRecit);
+    if (position.etat !== 'trouve') {
+      notifier(t(position.etat === 'ambigu' ? "Cet extrait figure plusieurs fois dans le manuscrit. Précisez le passage avant de reformuler la scène."
+        : "L’extrait de la scène est introuvable dans le manuscrit. Corrigez-le avant de le reformuler."), 'info');
+      return;
+    }
+    const empreinte = await empreinteSceneRelue(scene);
+    if (projetRef.current.id !== idProjet) return;
+    await analyse.executer({ tache: 'relectureScene', text: fullText, scene: {
+      title, location, charactersPresent, originalTextExcerpt, plageRecit: [position.debut, position.fin], momentIllustration,
+      knownCharacters: projetRef.current.donnees.characters.map(({ name, anciensNoms }) => ({ name, anciensNoms })),
+    } },
+      { cible: { id, empreinte } });
   };
 
   /**
@@ -1096,16 +1551,16 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       if (!scene) return;
 
       const confirme = await confirmer(
-          `Supprimer la scène « ${scene.title} » ?`,
+          t("Supprimer la scène « {0} » ?", scene.title),
           scene.imageUrl
-              ? "Le passage du récit et l'illustration déjà générée seront effacés. Cette action ne peut pas être annulée."
-              : "Le passage du récit qu'elle contient sera effacé. Cette action ne peut pas être annulée.",
-          { libelleConfirmer: "Supprimer", dangereux: true }
+              ? t("Le passage du récit et l'illustration déjà générée seront effacés. Cette action ne peut pas être annulée.")
+              : t("Le passage du récit qu'elle contient sera effacé. Cette action ne peut pas être annulée."),
+          { libelleConfirmer: t("Supprimer"), dangereux: true }
       );
       if (!confirme) return;
 
       setScenes(prev => prev.filter(s => s.id !== id));
-      notifier(`Scène « ${scene.title} » supprimée.`, 'info');
+      notifier(t("Scène « {0} » supprimée.", scene.title), 'info');
   };
 
   const handleMoveScene = (id: string, direction: 'up' | 'down') => {
@@ -1122,118 +1577,108 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       });
   };
 
-  /**
-   * Remet les scènes dans l'ordre du récit d'origine, en cherchant la position
-   * de chaque extrait dans le texte importé. Ce bouton ne faisait rien auparavant.
-   */
-  const handleAutoSort = async () => {
-      if (!fullText) { notifier("Aucun texte de référence : importez d'abord un récit.", 'info'); return; }
+  const handleAutoSort = () => {
+      if (!fullText) { notifier(t("Aucun texte de référence : importez d'abord un récit."), 'info'); return; }
 
-      const positions = new Map<string, number>();
-      scenes.forEach((scene, index) => {
-          const repere = (scene.originalTextExcerpt || '').trim().slice(0, 150);
-          const position = repere.length > 20 ? fullText.indexOf(repere) : -1;
-          // Une scène ajoutée à la main n'existe pas dans le texte : elle garde sa place relative.
-          positions.set(scene.id, position >= 0 ? position : Number.MAX_SAFE_INTEGER - scenes.length + index);
-      });
-
-      const triees = [...scenes].sort((a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0));
-      const dejaDansLOrdre = triees.every((s, i) => s.id === scenes[i].id);
-
-      if (dejaDansLOrdre) { notifier("Les scènes sont déjà dans l'ordre du texte.", 'info'); return; }
-
-      const introuvables = [...positions.values()].filter(v => v >= Number.MAX_SAFE_INTEGER - scenes.length).length;
-      setScenes(triees);
-      notifier(introuvables > 0
-          ? `Scènes réordonnées. ${introuvables} scène${introuvables > 1 ? 's ajoutées à la main ont' : ' ajoutée à la main a'} été placée${introuvables > 1 ? 's' : ''} à la fin.`
-          : "Scènes remises dans l'ordre du récit.");
+      const { ordre, ambigues, introuvables } = reordonnerScenes(fullText, scenes);
+      const change = ordre.some((scene, i) => scene !== scenes[i]);
+      if (change) setScenes(ordre);
+      if (ambigues || introuvables) {
+        notifier(t("Vérifiez les scènes dont la position reste incertaine · {0} répétées ou ambiguës · {1} sans extrait retrouvé.", ambigues, introuvables), 'info');
+      } else {
+        notifier(change ? t("Scènes remises dans l'ordre du récit.") : t("Les scènes sont déjà dans l'ordre du texte."), change ? 'succes' : 'info');
+      }
   };
 
   const handleGenerateScenes = async () => {
+    if (premierDecoupageEnCours || sceneEnRelecture || controleurRef.current) return;
+    if (indicesDescriptionsIdentiques(scenes).size) {
+      notifier(t("Vérifiez le découpage des scènes aux descriptions identiques avant de les illustrer."), 'info');
+      setStep(AppStep.SCENE_REVIEW);
+      return;
+    }
+    const restants = scenes.filter(illustrationAAchever);
+    const aFaire = restants.filter(scene => !planAConfirmer(scene));
+    const aConfirmer = restants.length - aFaire.length;
+    if (aConfirmer > 0) {
+      notifier(t("Scènes à vérifier dans le Script avant génération · {0}", aConfirmer), 'info');
+      if (!aFaire.length && !scenes.some(scene => scene.imageUrl)) return;
+    }
+    const essais = scenes.filter(scene => scene.validationImage === 'generee').length;
+    const grandeSerie = aFaire.length > 0 && aFaire.length + essais >= 8 && !scenes.some(scene => scene.validationImage === 'validee');
+    if (grandeSerie && scenes.some(scene => scene.validationImage === 'generee')) {
+      notifier(t("Validez une planche d’essai dans le storyboard pour continuer la série."), 'info');
       setStep(AppStep.SCENE_GALLERY);
-      arretDemandeRef.current = false;
-      setGenerationEnCours(true);
-
-      let echecs = 0;
-      const controleur = new AbortController();
-      controleurRef.current = controleur;
-
-      try {
-        await traiterEnParallele(
-            scenes.filter(s => s.status !== 'completed'),
-            GENERATIONS_SIMULTANEES,
-            async (scene) => {
-                setScenes(p => p.map(s => s.id === scene.id ? { ...s, status: 'generating', errorMessage: undefined } : s));
-                try {
-                    const imageUrl = await generateSceneImage(scene, stylePrompt, characters, environments, genConfig, controleur.signal);
-                    setScenes(p => p.map(s => s.id === scene.id ? { ...s, imageUrl, status: 'completed', errorMessage: undefined } : s));
-                } catch (e) {
-                    if ((e as any)?.name === 'AbortError') return;
-                    echecs++;
-                    setScenes(p => p.map(s => s.id === scene.id ? { ...s, status: 'error', errorMessage: messageDe(e) } : s));
-                }
-            },
-            () => arretDemandeRef.current
-        );
-
-        if (!arretDemandeRef.current) {
-          notifier(echecs === 0
-              ? "Storyboard terminé."
-              : `Storyboard terminé, ${echecs} scène${echecs > 1 ? 's ont' : ' a'} échoué.`,
-              echecs === 0 ? 'succes' : 'info');
-        }
-      } finally {
-        setGenerationEnCours(false);
-        relacherControleur(controleur);
-      }
+      return;
+    }
+    const lot = grandeSerie ? aFaire.slice(0, 2) : aFaire;
+    if (lot.length >= 8 || grandeSerie) {
+      const projet = projetRef.current.id;
+      const accord = await confirmer(t("Lancer {0} illustrations ?", lot.length),
+        t("Prévision · {0} demandes en résolution {1}. Le coût dépend du fournisseur et de votre projet.", lot.length, genConfig.resolution),
+        { libelleConfirmer: grandeSerie ? t("Générer les planches d’essai") : t("Lancer le lot") });
+      if (!accord || projetRef.current.id !== projet) return;
+    }
+    await lancerLotImages(lot.map(({ id }) => ({ id, type: 'scene' })), AppStep.SCENE_GALLERY);
+    if (grandeSerie) notifier(t("Validez une planche d’essai dans le storyboard pour continuer la série."), 'info');
   };
 
-  const handleRetryScene = async (id: string) => {
-      const scene = scenes.find(s => s.id === id);
-      if (!scene) return;
-
-      const controleur = new AbortController();
-      controleurRef.current = controleur;
-
-      setScenes(p => p.map(s => s.id === id ? { ...s, status: 'generating', errorMessage: undefined } : s));
-      try {
-          const url = await generateSceneImage(scene, stylePrompt, characters, environments, genConfig, controleur.signal);
-          setScenes(p => p.map(s => s.id === id ? { ...s, imageUrl: url, status: 'completed', errorMessage: undefined } : s));
-      } catch(e) {
-          if ((e as any)?.name === 'AbortError') return;
-          setScenes(p => p.map(s => s.id === id ? { ...s, status: 'error', errorMessage: messageDe(e) } : s));
-          notifierErreur(`Génération de « ${scene.title} » impossible.`, e);
-      } finally {
-          relacherControleur(controleur);
-      }
+  const handleRetryScene = (id: string) => {
+    const scene = scenes.find(s => s.id === id);
+    if (!scene) return;
+    if (descriptionDejaUtilisee(scenes, scene.description, id)) {
+      notifier(t("Vérifiez le découpage de cette scène dans le Script avant de l’illustrer."), 'info');
+      setStep(AppStep.SCENE_REVIEW);
+      return;
+    }
+    if (planAConfirmer(scene)) {
+      notifier(t("Vérifiez l’extrait et la description dans le Script avant de générer cette planche."), 'info');
+      setStep(AppStep.SCENE_REVIEW);
+      return;
+    }
+    return handleRetryAsset(id, 'scene');
   };
 
   // --- Retouche d'image -------------------------------------------------------
 
   const handleEditImageRequest = (url: string, type: 'char'|'scene'|'env', id: string) => {
-      if (!url) { notifier("Cette image n'a pas encore été générée.", 'info'); return; }
+      if (!url) { notifier(t("Cette image n'a pas encore été générée."), 'info'); return; }
       setEditingImage({ url, type, id });
   };
 
-  const handleSaveEditedImage = (newUrl: string) => {
-      if (!editingImage) return;
-      if (editingImage.type === 'char') setCharacters(p => p.map(c => c.id === editingImage.id ? { ...c, imageUrl: newUrl } : c));
-      else if (editingImage.type === 'env') setEnvironments(p => p.map(e => e.id === editingImage.id ? { ...e, imageUrl: newUrl } : e));
-      else setScenes(p => p.map(s => s.id === editingImage.id ? { ...s, imageUrl: newUrl } : s));
+  const handleSaveEditedImage = async (newUrl: string): Promise<boolean> => {
+      if (!editingImage) return false;
+      if (editingImage.url !== newUrl) {
+        flushSync(() => {
+          if (editingImage.type === 'char') {
+            setCharacters(p => p.map(c => c.id === editingImage.id ? { ...c, imageUrl: newUrl } : c));
+            setScenes(p => p.map(s => s.charactersPresent?.some(nom => personnageDuCasting(nom, characters)?.id === editingImage.id) ? imageARevoir(s) : s));
+          } else if (editingImage.type === 'env') {
+            setEnvironments(p => p.map(e => e.id === editingImage.id ? { ...e, imageUrl: newUrl } : e));
+            setScenes(p => p.map(s => s.environmentId === editingImage.id ? imageARevoir(s) : s));
+          } else {
+            setScenes(p => p.map(s => s.id === editingImage.id && s.imageUrl !== newUrl
+              ? { ...s, imageUrl: newUrl, imagePrecedente: s.imageUrl, status: 'completed', validationImage: 'generee' } : s));
+          }
+        });
+        if (!await enregistrerLocalement()) return false;
+      }
       setEditingImage(null);
-      notifier("Image mise à jour.");
+      notifier(t("Image mise à jour."));
+      return true;
   };
 
   // --- Navigation -------------------------------------------------------------
 
-  const livreDisponible = scenes.some(scene => scene.status === 'completed' && scene.imageUrl);
+  const livreDisponible = scenes.length > 0;
+  const inventaireDisponible = characters.length > 0 || environments.length > 0 || livreDisponible ||
+    Boolean(fullText.trim() && (stylePrompt.trim() || step >= AppStep.REVIEW_CHARS));
 
   const isStepAccessible = (targetStep: AppStep) => {
-      if (loading) return false;
+      if (chargementInterface || (analyse.occupe && !analyse.travail?.remplacement)) return false;
       if (targetStep === AppStep.UPLOAD) return true;
-      if (targetStep === AppStep.REVIEW_CHARS) return characters.length > 0;
-      if (targetStep === AppStep.REVIEW_ENVIRONMENTS) return characters.length > 0;
-      if (targetStep === AppStep.GENERATION_HUB) return characters.length > 0;
+      if (targetStep === AppStep.REVIEW_CHARS || targetStep === AppStep.REVIEW_ENVIRONMENTS ||
+          targetStep === AppStep.GENERATION_HUB) return inventaireDisponible;
       if (targetStep === AppStep.SCENE_REVIEW) return scenes.length > 0;
       if (targetStep === AppStep.SCENE_GALLERY) return scenes.some(s => s.status !== 'pending');
       if (targetStep === AppStep.FINAL_BOOK) return livreDisponible;
@@ -1241,13 +1686,13 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   const navItems = [
-    { label: "Importer", value: AppStep.UPLOAD, icon: "fa-file-upload" },
+    { label: t("Le texte"), value: AppStep.UPLOAD, icon: "fa-file-lines" },
     { label: "Casting", value: AppStep.REVIEW_CHARS, icon: "fa-users" },
-    { label: "Décors", value: AppStep.REVIEW_ENVIRONMENTS, icon: "fa-tree" },
-    { label: "Galerie", value: AppStep.GENERATION_HUB, icon: "fa-images" },
+    { label: t("Décors"), value: AppStep.REVIEW_ENVIRONMENTS, icon: "fa-tree" },
+    { label: t("Galerie"), value: AppStep.GENERATION_HUB, icon: "fa-images" },
     { label: "Script", value: AppStep.SCENE_REVIEW, icon: "fa-list-ol" },
     { label: "Storyboard", value: AppStep.SCENE_GALLERY, icon: "fa-film" },
-    { label: "Livre", value: AppStep.FINAL_BOOK, icon: "fa-book-open" },
+    { label: t("Livre"), value: AppStep.FINAL_BOOK, icon: "fa-book-open" },
   ];
 
   const etapeRailCourante = step === AppStep.ANALYZING ? AppStep.UPLOAD
@@ -1268,10 +1713,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     Ce que le rail affiche en plus d'un simple libelle : ce qui est fait, et
     combien il y a dedans.
 
-    « Fait » et « accessible » sont deux questions differentes, et les
-    confondre serait faux : l'etape Decors est accessible des qu'il y a des
-    personnages, mais elle n'est faite que lorsqu'un decor existe. Le compteur,
-    lui, ne repete jamais l'etat : il dit une quantite, pas un statut.
+    Une étape de préparation reste accessible après l’inventaire, même lorsque
+    le récit emploie peu de personnages ou de décors. Le compteur indique la
+    quantité de fiches disponibles.
   */
   const imagesTotal = characters.length + environments.length;
   const imagesFaites =
@@ -1342,14 +1786,54 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       }
     }
     rafraichirFiches();
-    return echecs ? `${copies} récit(s) copié(s), ${echecs} transfert(s) en échec. Les originaux sont sur cet appareil.`
-      : copies ? `${copies} récit(s) copié(s) dans votre compte.` : "Aucun nouveau récit local à copier.";
+    return echecs ? t("{0} récit(s) copié(s), {1} transfert(s) en échec. Les originaux sont sur cet appareil.", copies, echecs)
+      : copies ? t("{0} récit(s) copié(s) dans votre compte.", copies) : t("Aucun nouveau récit local à copier.");
+  };
+
+  const ouvrirSeeds = () => setSeedsOuvertes(true);
+  const appliquerSeed = async (seed: SeedVisuelle, cible?: string) => {
+    const projet = projetRef.current.donnees;
+    const id = cible ?? `seed-${uuidv4()}`;
+    let concerne: (scene: Scene) => boolean;
+    let appliquer: () => void;
+    if (seed.type === 'personnage') {
+      const fiche = seed.fiche;
+      const destination = cible && projet.characters.find(item => item.id === cible);
+      if (!destination && personnageDuCasting(fiche.name, projet.characters)) throw new Error(t('Choisis la fiche existante pour cette référence.'));
+      appliquer = () => setCharacters(liste => destination
+        ? liste.map(item => item.id === id ? { ...item, imageUrl: fiche.imageUrl, status: 'completed', errorMessage: undefined } : item)
+        : [...liste, { ...fiche, id, status: 'completed' }]);
+      const casting = destination ? projet.characters : [...projet.characters, { ...fiche, id, status: 'completed' as const }];
+      concerne = scene => scene.charactersPresent?.some(nom => personnageDuCasting(nom, casting)?.id === id);
+    } else if (seed.type === 'decor') {
+      const fiche = seed.fiche;
+      const destination = cible && projet.environments.find(item => item.id === cible);
+      if (!destination && projet.environments.some(item => memeLieu(item.name, fiche.name))) throw new Error(t('Choisis la fiche existante pour cette référence.'));
+      appliquer = () => setEnvironments(liste => destination
+        ? liste.map(item => item.id === id ? { ...item, imageUrl: fiche.imageUrl, status: 'completed', errorMessage: undefined } : item)
+        : [...liste, { ...fiche, id, status: 'completed' }]);
+      concerne = scene => scene.environmentId === id;
+    } else {
+      appliquer = () => {
+        setStylePrompt(seed.prompt);
+        setStyleVisuel({ nom: seed.nom, imageUrl: seed.imageUrl });
+      };
+      concerne = () => true;
+    }
+    const actualiser = (scenes: Scene[]) => scenes.map(scene => concerne(scene) ? imageARevoir(scene) : scene);
+    flushSync(() => {
+      appliquer();
+      setScenes(actualiser);
+      setDecoupagePrecedent(precedent => precedent && actualiser(precedent));
+      setPropositionDecoupage(precedent => precedent && { ...precedent, scenes: actualiser(precedent.scenes) });
+    });
+    if (!await enregistrerProjet()) throw new Error(t('Le projet attend sa sauvegarde. Réessaie depuis le menu Sauvegarder.'));
   };
 
   return (
     <div className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}${demonstrationEnCours ? ' coquille--demonstration' : ''}`}>
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
-        Aller au contenu
+        {t("Aller au contenu")}
       </a>
 
       {ecran === 'travail' && (
@@ -1358,17 +1842,17 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           courante={etapeRailCourante}
           onEtape={changerEtapeDepuisNavigation}
           titreProjet={titre}
-          sousTitre={`Étape ${indexEtape + 1} sur ${navItems.length} · ${etapeCourante}`}
+          sousTitre={t("Étape {0} sur {1} · {2}", indexEtape + 1, navItems.length, etapeCourante)}
           onAccueil={() => { void revenirAccueil(); }}
           pied={
             <>
               {generationEnCours && (
                 <button
                   onClick={handleArretDemande}
-                  aria-label="Arrêter la génération en cours"
+                  aria-label={t("Arrêter la génération en cours")}
                   className="w-full min-h-[38px] px-3 bg-red-500/15 hover:bg-red-500/25 text-red-300 hover:text-red-200 rounded-lg transition font-bold text-xs border border-red-500/30 flex items-center justify-center gap-2"
                 >
-                  <i className="fas fa-stop" aria-hidden="true"></i> <span className="rail-mot">Arrêter</span>
+                  <i className="fas fa-stop" aria-hidden="true"></i> <span className="rail-mot">{t("Arrêter")}</span>
                 </button>
               )}
 
@@ -1377,12 +1861,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                   onClick={() => setShowSaveMenu(!showSaveMenu)}
                   aria-expanded={showSaveMenu}
                   aria-haspopup="menu"
-                  aria-label="Sauvegarder le projet"
+                  aria-label={t("Sauvegarder le projet")}
                   className="w-full min-h-[38px] px-3 flex items-center justify-center gap-2 bg-primary/20 hover:bg-primary/30 text-primary hover:text-white rounded-lg transition font-bold text-xs border border-primary/20"
                 >
                   <i className="fas fa-save" aria-hidden="true"></i>
-                  <span className="rail-mot">Sauvegarder</span>
-                  {sauvegardeAuto === 'faite' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Projet enregistré" aria-hidden="true"></span>}
+                  <span className="rail-mot">{t("Sauvegarder")}</span>
+                  {sauvegardeAuto === 'faite' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title={t("Projet enregistré")} aria-hidden="true"></span>}
                 </button>
 
                  {showSaveMenu && (
@@ -1391,49 +1875,49 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                         le bas de la fenetre. */
                      <div role="menu" className="absolute bottom-full left-0 mb-2 w-[min(17rem,calc(100vw-2rem))] bg-surface border border-white/10 rounded-xl shadow-2xl overflow-hidden z-[60] animate-fade-in">
                          <div className="p-3 border-b border-white/5 bg-white/5">
-                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Projet</p>
+                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t("Projet")}</p>
                              {sauvegardeAuto === 'echec' ? (
                                 <p className="text-xs text-red-300 mt-1" role="status">{erreurSauvegarde}</p>
                              ) : sauvegardeAuto !== 'inactive' && (
                                 <p className="text-[11px] text-emerald-400 mt-1">
                                     <i className="fas fa-circle-check mr-1" aria-hidden="true"></i>
-                                    {sauvegardeAuto === 'faite' ? (espaceCompte ? 'Enregistré dans votre compte' : 'Enregistré automatiquement') : 'Enregistrement…'}
+                                    {sauvegardeAuto === 'faite' ? (espaceCompte ? t("Enregistré dans votre compte") : t("Enregistré automatiquement")) : t("Enregistrement…")}
                                 </p>
                              )}
                          </div>
                          <button role="menuitem" onClick={handleSaveLocal} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
-                             <i className="fas fa-hdd w-5" aria-hidden="true"></i> Enregistrer maintenant
+                             <i className="fas fa-hdd w-5" aria-hidden="true"></i>{" " + t("Enregistrer maintenant")}
                          </button>
                          {etatCompte.compte && (
                             <button role="menuitem" onClick={() => { setShowSaveMenu(false); setCompteOuvert(true); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white">
-                                <i className="fas fa-user w-5" aria-hidden="true"></i> Mon compte
+                                <i className="fas fa-user w-5" aria-hidden="true"></i>{" " + t("Mon compte")}
                             </button>
                          )}
                          {/* « Restaurer la sauvegarde » a disparu d'ici : il n'y a plus
                              une sauvegarde unique a restaurer mais une liste de recits,
                              et elle a sa propre page. */}
                          <button role="menuitem" onClick={() => { setShowSaveMenu(false); void revenirAccueil(); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
-                             <i className="fas fa-layer-group w-5" aria-hidden="true"></i> Tous mes récits
+                             <i className="fas fa-layer-group w-5" aria-hidden="true"></i>{" " + t("Tous mes récits")}
                          </button>
                          <button role="menuitem" onClick={handleExportJSON} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
-                             <i className="fas fa-file-export w-5" aria-hidden="true"></i> Exporter le projet (.json)
+                             <i className="fas fa-file-export w-5" aria-hidden="true"></i>{" " + t("Exporter le projet (.json)")}
                          </button>
                          <button role="menuitem" onClick={handleImportClick} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
-                             <i className="fas fa-file-import w-5" aria-hidden="true"></i> Importer un projet (.json)
+                             <i className="fas fa-file-import w-5" aria-hidden="true"></i>{" " + t("Importer un projet (.json)")}
                          </button>
 
                          <div className="p-3 border-t border-b border-white/5 bg-white/5 mt-1">
-                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Téléchargement</p>
+                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t("Téléchargement")}</p>
                          </div>
                          <button role="menuitem" onClick={handleExportZIP} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-emerald-400 hover:text-emerald-300 transition">
-                             <i className="fas fa-file-zipper w-5" aria-hidden="true"></i> Toutes les images (.zip)
+                             <i className="fas fa-file-zipper w-5" aria-hidden="true"></i>{" " + t("Toutes les images (.zip)")}
                          </button>
 
                          {espace && espace.disponibleOctets > 0 && (
                             <div className="px-4 py-3 border-t border-white/5">
                                 <div className="flex justify-between text-[10px] text-slate-400 mb-1.5">
-                                    <span>Espace utilisé</span>
-                                    <span className="tabular-nums">{formaterOctets(espace.utiliseOctets)} sur {formaterOctets(espace.disponibleOctets)}</span>
+                                    <span>{t("Espace utilisé")}</span>
+                                    <span className="tabular-nums">{formaterOctets(espace.utiliseOctets)}{" " + t("sur") + " "}{formaterOctets(espace.disponibleOctets)}</span>
                                 </div>
                                 <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
                                     <div
@@ -1451,29 +1935,34 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 type="button"
                 onClick={() => ouvrirAccesGemini()}
                 className="w-[38px] h-[38px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition"
-                aria-label="Configurer l’accès IA"
-                title="Accès IA"
+                aria-label={t("Configurer l’accès IA")}
+                title={t("Accès IA")}
               >
                 <i className="fas fa-key" aria-hidden="true"></i>
               </button>
               <button
                 onClick={() => setShowHelpModal(true)}
                 className="w-[38px] h-[38px] flex items-center justify-center shrink-0 text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition"
-                aria-label="Ouvrir l'aide"
+                aria-label={t("Ouvrir l'aide")}
               >
                 <i className="fas fa-question" aria-hidden="true"></i>
               </button>
+              <BoutonLangue className="bouton-langue-rail" />
             </>
           }
         />
       )}
 
-      <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportFile} aria-label="Choisir un fichier projet à importer" />
+      <input type="file" ref={fileInputRef} className="hidden" accept=".json" onChange={handleImportFile} aria-label={t("Choisir un fichier projet à importer")} />
 
+      <Suspense fallback={<p role="status" className="p-6 text-slate-300">{t("Chargement de l’espace de travail…")}</p>}>
       <div className="coquille__contenu">
       {ecran === 'accueil' ? (
         <Accueil
           fiches={fiches}
+          brouillons={brouillons}
+          onRecupererBrouillon={recupererBrouillon}
+          onSupprimerBrouillon={supprimerBrouillon}
           onOuvrir={ouvrirProjet}
           onNouveau={nouveauProjet}
           onImporter={handleImportClick}
@@ -1484,31 +1973,62 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           changementCompteBloque={loading || generationEnCours || demonstrationEnCours}
           onCompte={() => setCompteOuvert(true)}
           erreurListe={erreurListe}
-          onRecharger={rafraichirFiches}
+          onRecharger={() => { rafraichirFiches(); rafraichirBrouillons(); }}
           onSupprimer={effacerProjet}
-          libelleEtape={(valeur) => navItems.find(item => item.value === valeur)?.label ?? 'Analyse'}
+          libelleEtape={(valeur) => navItems.find(item => item.value === valeur)?.label ?? t("Analyse")}
           rangEtape={(valeur) => { const i = navItems.findIndex(item => item.value === valeur); return i >= 0 ? i + 1 : 1; }}
           nbEtapes={navItems.length}
         />
       ) : (
       <main id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
-          <nav className="actions-projet-mobile" aria-label="Actions du récit">
+          <nav className="actions-projet-mobile" aria-label={t("Actions du récit")}>
             <button type="button" onClick={() => { void revenirAccueil(); }}
-              aria-label={titre.trim() ? `${titre}, revenir à tous mes récits` : undefined}>
+              aria-label={titre.trim() ? t("{0}, revenir à tous mes récits", titre) : undefined}>
               <i className="fas fa-arrow-left" aria-hidden="true"></i>
-              <span>{titre.trim() || 'Tous mes récits'}</span>
+              <span>{titre.trim() || t("Tous mes récits")}</span>
             </button>
-            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>Exporter le projet</button>}
-            {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>Mon compte</button>}
+            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>{t("Exporter le projet")}</button>}
+            {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>{t("Mon compte")}</button>}
+            <BoutonLangue className="bouton-langue-mobile" />
           </nav>
+          {compteId && !demonstrationEnCours && (
+            <div className="mt-3 flex justify-end">
+              <button type="button" className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm hover:bg-white/10 disabled:opacity-50"
+                aria-haspopup="dialog" disabled={loading || generationEnCours || Boolean(analyse.travail)} onClick={ouvrirSeeds}>
+                <i className="fas fa-bookmark mr-2" aria-hidden="true"></i>{t('Seeds visuelles')}
+              </button>
+            </div>
+          )}
           {sauvegardeAuto === 'echec' && (
             <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/15 p-3 text-sm text-red-200" role="status">
               <p>{erreurSauvegarde}</p>
-              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void enregistrerProjet(); }}>Réessayer</button>
-              {espaceCompte && <button type="button" className="mr-3 min-h-11 underline" onClick={() => setCompteOuvert(true)}>Renouveler la connexion</button>}
-              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void handleExportJSON(); }}>Exporter le projet</button>
-              <button type="button" className="min-h-11 underline" onClick={() => { void quitterSansSauvegarder(); }}>Quitter le récit</button>
+              {!conflits.current.has(projetId) && <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void enregistrerProjet(); }}>{t("Réessayer")}</button>}
+              {espaceCompte && !conflits.current.has(projetId) && <button type="button" className="mr-3 min-h-11 underline" onClick={() => setCompteOuvert(true)}>{t("Renouveler la connexion")}</button>}
+              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void handleExportJSON(); }}>{t("Exporter le projet")}</button>
+              <button type="button" className="min-h-11 underline" onClick={() => {
+                void (echecLocal ? quitterSansSauvegarder() : revenirAccueil());
+              }}>{echecLocal ? t("Quitter le récit") : t("Retrouver les brouillons locaux")}</button>
             </div>
+          )}
+          {(analyse.travail || analyse.message || analyse.progression) && (
+            <section className="mb-4 space-y-2 rounded-xl border border-sky-300/30 bg-sky-300/10 p-4 text-sm text-sky-100" aria-label={t("Suivi de l’analyse IA")}>
+              <div role="status">
+                {analyse.travail && <p className="font-semibold">{t(nomAnalyse[analyse.travail.tache])}</p>}
+                {analyse.progression && <p>{analyse.progression}</p>}
+                {analyse.message && <p>{analyse.message}</p>}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {analyse.travail && !analyse.occupe && (
+                  <button type="button" className="min-h-11 underline" onClick={() => { void analyse.executer(); }}>{t("Reprendre le suivi")}</button>
+                )}
+                {analyse.travail && !analyse.arretEnCours && (
+                  <button type="button" className="min-h-11 underline" onClick={() => { void analyse.arreter(); }}>{t("Arrêter l’analyse")}</button>
+                )}
+                {analyse.sessionExpiree && (
+                  <button type="button" className="min-h-11 underline" onClick={() => setCompteOuvert(true)}>{t("Renouveler la connexion")}</button>
+                )}
+              </div>
+            </section>
           )}
           {error && (
             <div role="alert" className="bg-red-500/15 border border-red-500/30 text-red-200 p-4 rounded-xl mt-4 flex items-start gap-3">
@@ -1521,19 +2041,110 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                         <p key={i} className={`text-sm ${i > 0 ? 'mt-2' : ''}`}>{ligne}</p>
                     ))}
                 </div>
-                <button onClick={() => setError(null)} className="w-11 h-11 -m-2 flex items-center justify-center text-red-300 hover:text-white transition" aria-label="Masquer ce message">
+                <button onClick={() => setError(null)} className="w-11 h-11 -m-2 flex items-center justify-center text-red-300 hover:text-white transition" aria-label={t("Masquer ce message")}>
                     <i className="fas fa-times text-xs" aria-hidden="true"></i>
                 </button>
             </div>
           )}
 
+          {suiviInventaire && (
+            <section className="my-4 space-y-2 rounded-xl border border-amber-300/40 p-4 text-amber-100">
+              <p>{t("Inventaire partiel · {0} sur {1} parties traitées",
+                suiviInventaire.tranches.filter(Boolean).length, suiviInventaire.tranches.length)}</p>
+              <p>{t("Parties à reprendre · {0}", suiviInventaire.tranches.flatMap((partie, index) => partie ? [] : [index + 1]).join(", "))}</p>
+              <button type="button" className="min-h-11 underline" onClick={() => { void handleStartAnalysis(null); }}
+                disabled={loading || generationEnCours}>{t("Reprendre les parties manquantes")}</button>
+            </section>
+          )}
+          {step === AppStep.SCENE_REVIEW && nombreScenesDemande && scenes.length !== nombreScenesDemande && (
+            <p className="my-3 text-sm text-amber-100">
+              {t("Découpage · {0} scènes disponibles sur {1} demandées.", scenes.length, nombreScenesDemande)}
+            </p>
+          )}
+          {step === AppStep.SCENE_REVIEW && decoupagePrecedent && (
+            <button type="button" className="self-start min-h-11 underline" onClick={() => { void restaurerDecoupage(); }}
+              disabled={loading || generationEnCours}>{t("Restaurer le découpage précédent")}</button>
+          )}
+          {propositionDecoupage && (
+            <section id="proposition-decoupage" aria-labelledby="titre-proposition-decoupage"
+              className="my-4 space-y-3 rounded-xl border border-primary/40 bg-primary/10 p-4">
+              <h2 id="titre-proposition-decoupage" className="font-heading text-lg font-bold text-white">{t("Nouveau découpage")}</h2>
+              <p role="status" className="text-sm">
+                {propositionDecoupage.etat === 'en-cours' ? progressionAffichee || t("Lecture du récit en cours.")
+                  : propositionDecoupage.etat === 'prete' ? t("Vérifiez la proposition avant de remplacer les scènes actuelles.")
+                  : propositionDecoupage.scenes.length ? t("Découpage interrompu. Les scènes reçues restent consultables.")
+                  : t("Découpage interrompu.")}
+              </p>
+              {propositionDecoupage.nombreDemande && propositionDecoupage.scenes.length !== propositionDecoupage.nombreDemande && (
+                <p className="text-sm text-amber-100">
+                  {t("Découpage · {0} scènes disponibles sur {1} demandées.", propositionDecoupage.scenes.length, propositionDecoupage.nombreDemande)}
+                </p>
+              )}
+              {propositionDecoupage.scenes.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer">{t("Voir les scènes proposées (")}{propositionDecoupage.scenes.length})</summary>
+                  <ol className="mt-2 list-decimal space-y-3 pl-6">
+                    {propositionDecoupage.scenes.map(scene => {
+                      const actuelle = identifierSceneConservee(scene, scenes, propositionDecoupage.scenes);
+                      return (
+                      <li key={scene.id}>
+                        <strong>{scene.title}</strong>
+                        <p className="text-sm">{scene.description}</p>
+                        {actuelle && propositionDecoupage.etat === 'prete' && (
+                          <div className="space-y-1 text-sm text-slate-300">
+                            <p>{t("Scène actuelle · {0}", actuelle.title)}. {actuelle.description}</p>
+                            <button type="button" className="min-h-11 underline" disabled={loading || generationEnCours}
+                              onClick={() => {
+                                setDecoupagePrecedent(scenes);
+                                handleUpdateScene(actuelle.id, {
+                                  description: scene.description, environmentDetail: scene.environmentDetail,
+                                  location: scene.location, environmentId: scene.environmentId, charactersPresent: scene.charactersPresent,
+                                  sourcesVisuelles: scene.sourcesVisuelles, momentIllustration: scene.momentIllustration,
+                                  descriptionProvisoire: scene.descriptionProvisoire, reperageIncertain: scene.reperageIncertain,
+                                });
+                              }}>{t("Appliquer à cette scène")}</button>
+                          </div>
+                        )}
+                        {scene.originalTextExcerpt && <details className="mt-1 text-sm">
+                          <summary className="cursor-pointer">{t("Extrait du récit")}</summary>
+                          <blockquote className="whitespace-pre-wrap">{scene.originalTextExcerpt}</blockquote>
+                        </details>}
+                      </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+              )}
+              <div className="flex flex-wrap gap-3">
+                {propositionDecoupage.etat === 'prete' && (
+                  <button type="button" className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950 disabled:opacity-50"
+                    disabled={loading || generationEnCours || Boolean(editingImage || sceneEnRelecture)}
+                    onClick={() => { void appliquerProposition(); }}>{t("Appliquer ce découpage")}</button>
+                )}
+                {propositionDecoupage.etat !== 'en-cours' && (
+                  <button type="button" className="min-h-11 underline" onClick={() => setPropositionDecoupage(undefined)}>{t("Écarter la proposition")}</button>
+                )}
+              </div>
+            </section>
+          )}
+
           {step === AppStep.UPLOAD || step === AppStep.ANALYZING ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
-                <FileUpload onFileSelect={handleFileSelect} isLoading={step === AppStep.ANALYZING} progression={progression} />
-                {step === AppStep.UPLOAD && fullText && (
+                <FileUpload onFileSelect={handleFileSelect} isLoading={chargementInterface || analyse.travail?.tache === 'recit'} progression={progressionAffichee} />
+                <button
+                    type="button"
+                    disabled={!fullText.trim()}
+                    aria-haspopup="dialog"
+                    onClick={() => setLectureDocumentOuverte(true)}
+                    className="min-h-11 rounded-full border border-white/15 px-5 text-sm font-semibold text-slate-200 transition enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <i className="fas fa-book-open mr-2" aria-hidden="true"></i>
+                    {t("Lire le document")}
+                </button>
+                {step === AppStep.UPLOAD && fullText && !analyse.travail && (
                   <button type="button" disabled={loading} className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
-                    onClick={() => { void handleStartAnalysis(null); }}>
-                    Relancer l’analyse du récit enregistré
+                    onClick={() => setLectureDocumentOuverte(true)}>
+                    {t("Vérifier le texte avant l’analyse")}
                   </button>
                 )}
             </div>
@@ -1542,11 +2153,16 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 <CharacterReview
                     characters={characters}
                     stylePrompt={stylePrompt}
-                    onStyleChange={setStylePrompt}
+                    onStyleChange={style => {
+                      if (style !== stylePrompt) setScenes(prev => prev.map(imageARevoir));
+                      setStylePrompt(style);
+                    }}
                     onRemoveCharacter={handleRemoveCharacter}
                     onAddCharacter={handleAddCharacter}
                     onUpdateCharacter={handleUpdateCharacter}
                     onRegenerateText={handleRegenerateCharacterText}
+                    relecture={relecturePersonnage}
+                    onArreterRelecture={analyse.travail?.tache === 'relecturePersonnage' && !analyse.arretEnCours ? analyse.arreter : undefined}
                     onFindMoreCharacters={handleFindMoreCharacters}
                     onGenerate={() => setStep(AppStep.REVIEW_ENVIRONMENTS)}
                 />
@@ -1559,7 +2175,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                     resolution={resolution}
                     onResolutionChange={setResolution}
                     imagesDejaGenerees={imagesDejaGenerees}
-                    sousTitre="À fixer maintenant : la génération commence à l'écran suivant, et une image déjà produite garde sa finesse."
+                    sousTitre={t("À fixer maintenant : la génération commence à l'écran suivant, et une image déjà produite garde sa finesse.")}
                 />
                 <EnvironmentReview
                     environments={environments}
@@ -1577,7 +2193,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                     environments={environments}
                     titre={titre}
                     onRestart={handleRestart}
-                    onNextStep={() => setShowSceneAnalysisConfig(true)}
+                    onNextStep={ouvrirReglagesDecoupage}
                     onRetry={handleRetryAsset}
                     isGenerating={generationEnCours}
                     onStop={handleArretDemande}
@@ -1590,28 +2206,86 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               step === AppStep.EXTRACTING_SCENES ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-20 text-center gap-4">
                     <div className="w-12 h-12 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
-                    <p className="text-white font-heading text-lg">Découpage du récit en scènes</p>
+                    <p className="text-white font-heading text-lg">{t("Découpage du récit en scènes")}</p>
                     {/* L'avancement vient du serveur : sans lui, l'écran restait
                         muet pendant plusieurs minutes et rien ne distinguait un
                         travail en cours d'une panne. */}
                     <p className="text-primary text-sm font-mono min-h-[1.25rem]" aria-live="polite">
-                        {progression || "Lecture du récit en entier"}
+                        {progressionAffichee || t("Lecture du récit en entier")}
                     </p>
                     <p className="text-slate-400 text-sm max-w-sm">
-                        L'IA repère d'abord où les scènes commencent vraiment, puis rédige chaque
-                        fiche. Les premières scènes s'affichent dès qu'elles sont prêtes.
+                        {t("L’IA repère chaque scène, son lieu et son casting dans le récit. Elle reformule ensuite les détails visibles à partir de citations vérifiées.")}
                     </p>
                 </div>
               ) : (
                 <div className="py-8">
+                    {!premierDecoupageEnCours && (
+                      <>
+                        {premierDecoupageIncomplet && (
+                          <>
+                            <p className="mb-3 text-sm text-amber-200" role="status">
+                              {t("Le découpage est incomplet. Les scènes reçues et vos corrections sont conservées. Vérifiez leurs extraits avant de créer le livre.")}
+                            </p>
+                            {debutSuiteDecoupage !== undefined && !propositionDecoupage && (
+                              <button type="button" className="mb-4 mr-3 min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950 disabled:opacity-50"
+                                disabled={loading || generationEnCours || Boolean(analyse.travail)}
+                                onClick={() => { void handleStartSceneExtraction(null, debutSuiteDecoupage); }}>
+                                {t("Reprendre le découpage à la suite")}
+                              </button>
+                            )}
+                          </>
+                        )}
+                        {fullText.trim() && !propositionDecoupage && (
+                          <button type="button" className="mb-4 min-h-11 rounded-lg border border-white/20 px-4 disabled:opacity-50"
+                            disabled={loading || generationEnCours} onClick={ouvrirReglagesDecoupage}>{t("Relancer le découpage")}</button>
+                        )}
+                      </>
+                    )}
+                    {propositionsScanner.length > 0 && (
+                      <section className="mb-5 space-y-3 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4" aria-label={t("Propositions du Scanner à examiner")}>
+                        <h2 className="font-semibold text-amber-100">{t("Propositions du Scanner à examiner")}</h2>
+                        <p className="text-sm text-slate-200">{t("Vérifiez les passages déjà couverts avant d’ajouter ces moments au Script.")}</p>
+                        {propositionsScanner.map(proposee => {
+                          const voisines = scenesRecouvertes(fullText, proposee, scenes);
+                          const changements = voisines.length === 1 ? appliquerSuggestionScanner(fullText, voisines[0], proposee) : undefined;
+                          return (
+                            <article key={proposee.id} className="space-y-2 border-t border-white/10 pt-3">
+                              <h3 className="font-semibold text-white">{proposee.title}</h3>
+                              <p className="text-sm text-slate-200">{proposee.description}</p>
+                              <blockquote className="whitespace-pre-wrap border-l border-amber-300/50 pl-3 text-sm text-slate-300">{proposee.originalTextExcerpt}</blockquote>
+                              {voisines.length > 0 && <p className="text-sm text-amber-100">{t("Scènes concernées · {0}", voisines.map(scene => scene.title).join(', '))}</p>}
+                              <div className="flex flex-wrap gap-3">
+                                {(!voisines.length || changements) && (
+                                  <button type="button" className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950 disabled:opacity-50"
+                                    disabled={loading || generationEnCours || Boolean(sceneEnRelecture)}
+                                    onClick={() => examinerSuggestionScanner(proposee)}>
+                                    {voisines.length ? changements?.length === 1 ? t("Retenir ce moment") : t("Scinder la scène ici") : t("Insérer dans le Script")}
+                                  </button>
+                                )}
+                                {voisines.length > 0 && !changements && (
+                                  <p className="self-center text-xs text-slate-300">{t("Ajustez les limites des extraits concernés pour insérer cette proposition.")}</p>
+                                )}
+                                <button type="button" className="min-h-11 px-2 underline"
+                                  onClick={() => setPropositionsScanner(prev => prev.filter(scene => scene.id !== proposee.id))}>{t("Écarter cette proposition")}</button>
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </section>
+                    )}
                     <SceneReview
                         scenes={scenes}
-                        enCours={loading ? progression : ""}
+                        recit={fullText}
+                        enCours={premierDecoupageEnCours ? progressionAffichee || t("Analyse du récit en cours") : ""}
+                        decoupageIncomplet={premierDecoupageIncomplet}
                         allCharacters={characters}
                         allEnvironments={environments}
                         onRemoveScene={handleRemoveScene}
                         onAddScene={handleAddScene}
-                        onUpdateScene={(id, d) => setScenes(p => p.map(s => s.id === id ? {...s, ...d} : s))}
+                        onUpdateScene={handleUpdateScene}
+                        onRelireDescription={fullText.trim() ? handleRelireDescription : undefined}
+                        sceneEnRelecture={sceneEnRelecture}
+                        relectureIndisponible={loading || generationEnCours}
                         onFindMoreScenes={handleFindMoreScenes}
                         onGenerateScenes={handleGenerateScenes}
                         onMoveScene={handleMoveScene}
@@ -1624,7 +2298,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                                 onResolutionChange={setResolution}
                                 imagesDejaGenerees={imagesDejaGenerees}
                                 titre="Finesse des images, dernière vérification"
-                                sousTitre="Le réglage est celui choisi avant les décors. Le changer ici ne touchera que les images qui restent à produire."
+                                sousTitre={t("Le réglage est celui choisi avant les décors. Le changer ici ne touchera que les images qui restent à produire.")}
                             />
                         }
                     />
@@ -1634,6 +2308,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
              <div className="py-4 sm:py-8">
                 <BookViewer
                     scenes={scenes}
+                    fullText={fullText}
+                    pdf={perimetrePdf}
                     titre={titre}
                     onTitreChange={setTitre}
                     onRestart={handleRestart}
@@ -1649,27 +2325,33 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                     onNextStep={() => changerEtapeDepuisNavigation(AppStep.FINAL_BOOK)}
                     isGenerating={generationEnCours}
                     onStop={handleArretDemande}
+                    onValider={(id, validationImage) =>
+                      setScenes(prev => prev.map(s => s.id === id ? { ...s, validationImage } : s))}
+                    onRestaurer={id => setScenes(prev => prev.map(s => s.id === id && s.imagePrecedente
+                      ? { ...s, imageUrl: s.imagePrecedente, imagePrecedente: s.imageUrl, status: 'completed', validationImage: 'a-verifier' } : s))}
                     onEditImage={(id) => handleEditImageRequest(scenes.find(s => s.id === id)?.imageUrl || '', 'scene', id)}
                 />
              </div>
           )}
+          {!demonstrationEnCours && <OnboardingTour step={step} />}
       </main>
       )}
 
       <ChatAssistant contexte={contexteAssistant} />
       <CentreNotifications />
-      <AccesGeminiModal
+      {demandeAcces && <AccesGeminiModal
         etat={etatCompte}
         onChangerCompte={onChangerCompte}
         onOuvrirCompte={ecran === 'accueil' && !loading && !generationEnCours ? () => setCompteOuvert(true) : undefined}
-      />
+      />}
       {(compteOuvert || lienCompte) && (
         <CompteModal key={lienCompte?.action ?? 'compte'} etat={etatCompte} lien={lienCompte} depuisAccueil={ecran === 'accueil'}
           onFermer={fermerCompte}
           onCopier={copierProjets}
+          onSeeds={ouvrirSeeds}
           avantDeconnexion={async () => {
-            if (!projetVide && !await enregistrerProjet()) {
-              throw new Error("Un récit attend sa sauvegarde. Rouvrez-le pour réessayer ou exporter vos modifications.");
+            if (!projetVide && !await enregistrerLocalement()) {
+              throw new Error(t("Un récit attend sa sauvegarde. Rouvrez-le pour réessayer ou exporter vos modifications."));
             }
           }}
           onChangerCompte={(nouveau) => {
@@ -1681,9 +2363,29 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           }}
         />
       )}
+      {seedsOuvertes && compteId && (
+        <SeedsModal key={`${compteId}:${ecran}:${projetId}`} compte={compteId}
+          projet={ecran === 'travail' && !loading && !generationEnCours && !analyse.travail ? projetASauvegarder : undefined}
+          onAppliquer={appliquerSeed} onFermer={() => setSeedsOuvertes(false)}
+          onRetirerStyle={async () => {
+            flushSync(() => {
+              setStyleVisuel(undefined);
+              setScenes(prev => prev.map(imageARevoir));
+              setDecoupagePrecedent(prev => prev?.map(imageARevoir));
+              setPropositionDecoupage(prev => prev && { ...prev, scenes: prev.scenes.map(imageARevoir) });
+            });
+            if (!await enregistrerProjet()) throw new Error(t('Le projet attend sa sauvegarde. Réessaie depuis le menu Sauvegarder.'));
+          }} />
+      )}
       {showHelpModal && <HelpModal onClose={() => setShowHelpModal(false)} />}
+      {ecran === 'travail' && lectureDocumentOuverte && fullText.trim() && (
+        <LectureDocument titre={titre} texte={fullText} pdf={perimetrePdf} onFermer={() => setLectureDocumentOuverte(false)}
+          avantAnalyse={step === AppStep.UPLOAD && !loading && !analyse.travail
+            ? { acces: libelleAccesAnalyse(), lancer: () => { void handleStartAnalysis(null); } } : undefined} />
+      )}
       {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} onConfirm={handleStartSceneExtraction} onCancel={() => setShowSceneAnalysisConfig(false)} />}
       {editingImage && <ImageEditorModal imageUrl={editingImage.url}
+        cleSuivi={cleSuiviImage(compteId, projetId, `retouche-${editingImage.type}`, editingImage.id)}
         config={{ ...genConfig, aspectRatio: editingImage.type === 'char' ? RATIO_PLANCHE : RATIO_ILLUSTRATION }}
         onClose={() => setEditingImage(null)} onSave={handleSaveEditedImage} />}
       {/* Pendant la demonstration, le visiteur doit pouvoir reprendre la main a
@@ -1695,23 +2397,22 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
         <div className="demo-bandeau" role="status" aria-live="polite">
           <span className="demo-bandeau__texte">
             <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
-            Démonstration, sur un récit déjà analysé
+            {demonstrationProjetRef.current ? t("Démonstration, sur un récit déjà analysé") : t("Chargement de la démonstration…")}
           </span>
-          <button type="button" className="demo-bandeau__bouton" onClick={allerAuLivre}>
-            Aller au livre
-          </button>
+          {demonstrationProjetRef.current && <button type="button" className="demo-bandeau__bouton" onClick={allerAuLivre}>
+            {t("Aller au livre")}
+          </button>}
           <button
             type="button"
             className="demo-bandeau__bouton demo-bandeau__bouton--discret"
             onClick={arreterDemonstration}
           >
-            Arrêter
+            {t("Arrêter")}
           </button>
         </div>
-      ) : (
-        ecran === 'travail' && <OnboardingTour step={step} />
-      )}
+      ) : null}
       </div>
+      </Suspense>
     </div>
   );
 };

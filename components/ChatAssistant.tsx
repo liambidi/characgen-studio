@@ -4,6 +4,7 @@ import { lireImageChoisie, partieImage } from '../services/fichiers';
 import { notifierErreur } from '../services/notifications';
 import { ChatMessage } from '../types';
 import { v4 as uuidv4 } from 'uuid';
+import { t } from '../services/langue';
 
 interface ChatAssistantProps {
   /** Etat du projet, transmis a l'assistant pour qu'il sache de quoi on parle. */
@@ -50,7 +51,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
       try {
           setSelectedImage(await lireImageChoisie(file));
       } catch (erreur) {
-          notifierErreur("Image non utilisable.", erreur);
+          notifierErreur(t("Image non utilisable."), erreur);
       }
   };
 
@@ -88,14 +89,14 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
         setMessages(prev => [...prev, {
             id: uuidv4(),
             role: 'model',
-            text: responseText || "Je n'ai pas de réponse à donner.",
+            text: responseText || t("Je n'ai pas de réponse à donner."),
             timestamp: Date.now()
         }]);
     } catch (e: any) {
         setMessages(prev => [...prev, {
             id: uuidv4(),
             role: 'model',
-            text: `Je n'ai pas pu répondre : ${e?.message || 'erreur inconnue'}`,
+            text: t("Je n'ai pas pu répondre : {0}", e?.message || t("erreur inconnue")),
             timestamp: Date.now()
         }]);
     } finally {
@@ -109,7 +110,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
     <>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        aria-label={isOpen ? "Fermer l'assistant" : "Ouvrir l'assistant créatif"}
+        aria-label={isOpen ? t("Fermer l'assistant") : t("Ouvrir l'assistant créatif")}
         aria-expanded={isOpen}
         className="assistant-flottant fixed bottom-6 right-6 z-[90] w-14 h-14 bg-white text-black rounded-full shadow-2xl flex items-center justify-center hover:bg-slate-200 transition print:hidden"
       >
@@ -120,14 +121,14 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
         <div
           className="assistant-panneau fixed bottom-24 right-4 sm:right-6 z-[90] w-[min(24rem,calc(100vw-2rem))] h-[min(32rem,calc(100vh-9rem))] bg-surface border border-white/10 rounded-2xl shadow-2xl flex flex-col animate-fade-in overflow-hidden print:hidden"
           role="dialog"
-          aria-label="Assistant créatif"
+          aria-label={t("Assistant créatif")}
         >
             <div className="p-4 border-b border-white/10 bg-white/5 flex justify-between items-center shrink-0">
                 <h3 className="text-white font-heading font-bold text-sm flex items-center gap-2">
-                    <i className="fas fa-wand-magic-sparkles text-amber-400" aria-hidden="true"></i> Assistant créatif
+                    <i className="fas fa-wand-magic-sparkles text-amber-400" aria-hidden="true"></i>{" " + t("Assistant créatif")}
                 </h3>
                 <span className="text-[10px] text-slate-400 font-mono uppercase">
-                  {nbPersonnages > 0 ? `${nbPersonnages} perso${nbPersonnages > 1 ? 's' : ''} connus` : 'Projet vide'}
+                  {nbPersonnages > 0 ? `${nbPersonnages} perso${nbPersonnages > 1 ? 's' : ''} connus` : t("Projet vide")}
                 </span>
             </div>
 
@@ -136,15 +137,15 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
                     <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-[85%] rounded-xl p-3 text-sm ${msg.role === 'user' ? 'bg-primary text-white' : 'bg-white/5 border border-white/10 text-slate-200'}`}>
                             {msg.image && (
-                                <img src={msg.image} className="w-full h-auto rounded-lg mb-2 border border-black/20" alt="Image envoyée par vous" />
+                                <img src={msg.image} className="w-full h-auto rounded-lg mb-2 border border-black/20" alt={t("Image envoyée par vous")} />
                             )}
-                            <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
+                            <p className="whitespace-pre-wrap leading-relaxed">{msg.id === MESSAGE_ACCUEIL.id ? t(msg.text) : msg.text}</p>
                         </div>
                     </div>
                 ))}
 
                 {isLoading && (
-                     <div className="flex justify-start" role="status" aria-label="L'assistant rédige sa réponse">
+                     <div className="flex justify-start" role="status" aria-label={t("L'assistant rédige sa réponse")}>
                         <div className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center gap-1.5">
                             <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce"></span>
                             <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '120ms' }}></span>
@@ -159,8 +160,8 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
                 {selectedImage && (
                     <div className="mb-2 flex items-center gap-2 bg-black/40 p-2 rounded-lg">
                         <img src={selectedImage} alt="" className="w-8 h-8 object-cover rounded" />
-                        <span className="text-xs text-slate-300 truncate flex-1">Image jointe</span>
-                        <button onClick={() => setSelectedImage(null)} className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white" aria-label="Retirer l'image jointe">
+                        <span className="text-xs text-slate-300 truncate flex-1">{t("Image jointe")}</span>
+                        <button onClick={() => setSelectedImage(null)} className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-white" aria-label={t("Retirer l'image jointe")}>
                             <i className="fas fa-times text-xs" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -169,7 +170,7 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
                     <label className="cursor-pointer text-slate-400 hover:text-white w-11 h-11 flex items-center justify-center rounded-lg hover:bg-white/5 transition shrink-0">
                         <input type="file" accept="image/*" className="sr-only" onChange={handleImageSelect} />
                         <i className="fas fa-image" aria-hidden="true"></i>
-                        <span className="sr-only">Joindre une image</span>
+                        <span className="sr-only">{t("Joindre une image")}</span>
                     </label>
 
                     <textarea
@@ -178,15 +179,15 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
                         className="flex-1 bg-dark border border-white/10 rounded-lg p-2.5 text-sm text-white resize-none h-11 focus:h-24 transition-all focus:outline-none focus:border-primary"
-                        placeholder="Poser une question..."
-                        aria-label="Votre message"
+                        placeholder={t("Poser une question...")}
+                        aria-label={t("Votre message")}
                     />
 
                     <button
                         onClick={handleSend}
                         disabled={isLoading || (!input.trim() && !selectedImage)}
                         className="w-11 h-11 flex items-center justify-center text-white hover:text-amber-400 disabled:opacity-40 disabled:hover:text-white transition shrink-0 rounded-lg hover:bg-white/5"
-                        aria-label="Envoyer le message"
+                        aria-label={t("Envoyer le message")}
                     >
                         <i className="fas fa-paper-plane" aria-hidden="true"></i>
                     </button>

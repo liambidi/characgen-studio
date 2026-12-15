@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { verifierFichierRecit, EXTENSIONS_RECIT, LIBELLE_FORMATS_RECIT } from '../services/fichiers';
-import { notifierErreur } from '../services/notifications';
+import { t } from '../services/langue';
+import { PAGES_MAX_PDF } from '../services/pdfService';
 
 interface FileUploadProps {
   /**
@@ -27,6 +28,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
    * clic lancerait deux lectures concurrentes.
    */
   const [lectureEnCours, setLectureEnCours] = useState(false);
+  const [erreurFichier, setErreurFichier] = useState("");
   const lectureActive = useRef(false);
 
   /**
@@ -42,11 +44,12 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
     if (!file || isLoading || lectureActive.current) return;
     lectureActive.current = true;
     setLectureEnCours(true);
+    setErreurFichier("");
     try {
       const octets = await verifierFichierRecit(file);
       await onFileSelect(file, octets);
     } catch (erreur) {
-      notifierErreur("Fichier refusé.", erreur);
+      setErreurFichier(erreur instanceof Error ? erreur.message : t("Fichier refusé."));
     } finally {
       lectureActive.current = false;
       setLectureEnCours(false);
@@ -126,15 +129,16 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
           </div>
 
           <h2 className="text-3xl font-heading font-bold text-white mb-3 tracking-tight">
-            {isLoading ? 'Analyse en cours...' : lectureEnCours ? 'Lecture du fichier...' : 'Importez votre Histoire'}
+            {isLoading ? t("Analyse en cours...") : lectureEnCours ? t("Lecture du fichier...") : t("Importez votre Histoire")}
           </h2>
 
           <p className="text-slate-400 max-w-sm mx-auto text-base leading-relaxed mb-8">
             {isLoading
-              ? progression || "Préparation de l'analyse..."
+              ? progression || t("Préparation de l'analyse...")
               : lectureEnCours
-              ? "Extraction du texte avant l'analyse."
-              : <>Glissez-déposez votre récit ici. <br/>{LIBELLE_FORMATS_RECIT}.</>}
+              ? t("Extraction du texte avant l'analyse.")
+              : <>{t("Glissez-déposez votre récit ici.") + " "}<br/>{t(LIBELLE_FORMATS_RECIT)}.<br/>
+                {t("PDF avec texte sélectionnable · {0} premières pages.", PAGES_MAX_PDF)}</>}
           </p>
           
           <button
@@ -144,10 +148,13 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
             className="px-8 py-3.5 bg-white hover:bg-slate-200 text-dark font-bold rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg shadow-white/5 flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-dark"
           >
             <i className="fas fa-plus" aria-hidden="true"></i>
-            Sélectionner un fichier
+            {t("Importer")}
           </button>
         </div>
       </div>
+      {erreurFichier && <p role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/15 p-3 text-sm text-red-200">
+        {erreurFichier}
+      </p>}
     </div>
   );
 };

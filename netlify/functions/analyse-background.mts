@@ -16,64 +16,36 @@
  * donc l'avancement, les resultats partiels puis le resultat final dans Netlify
  * Blobs, et le navigateur vient les lire via `analyse-statut`.
  *
- * SIX TACHES PARTAGENT CE RAIL. Une seule fonction plutot que six fichiers : le
- * lancement, le frein anti-rafale, l'ecriture de l'avancement et la traduction
- * des erreurs sont identiques pour toutes, et les dupliquer six fois etait la
- * garantie qu'elles finiraient par diverger.
+ * Les tâches partagent le lancement, la limite de débit, l’avancement et les
+ * messages d’erreur.
  */
 import type { Context } from "@netlify/functions";
-import { getStore } from "@netlify/blobs";
 import { GoogleGenAI, Type } from "@google/genai";
 import {
-  LIMITES,
-  MAGASIN_ANALYSES,
-  PREFIXE_LIMITE,
   analyserRecit,
   decouperEnScenes,
   estModeleIntrouvable,
   messageLisible,
   modelesGemini,
+  relireDescriptionScene,
   relirePersonnage,
   trouverDecorsManquants,
   trouverPersonnagesManquants,
   trouverScenesManquantes,
 } from "../shared/analyse.ts";
 import { ErreurAccesGemini } from "../shared/acces-gemini.ts";
-import { demandeOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
-import { exigerSession, ouvrirDonneesCompte, verifierOrigine } from "../shared/compte.ts";
-import { lireAccesGeminiAvecCompte } from "../shared/gemini-compte.ts";
-import { genererTexteOpenAI } from "../shared/openai.ts";
+import {
+  estReferenceAnalyse, identifiantAnalyse, limiterAnalyses, lireAccesAnalyse,
+  prendreTransfertAnalyse, verifierDemandeAnalyse,
+} from "../shared/analyse-transfert.ts";
+import { ErreurCompte, verifierOrigine } from "../shared/compte.ts";
+import { genererTexteOpenAI, MODELE_TEXTE_OPENAI } from "../shared/openai.ts";
+import { lireUsageFournisseur, noterTravail, type UsageFournisseur } from "../shared/mesures-travaux.ts";
+import {
+  IDENTIFIANT_ANALYSE_VALIDE, modifierTravailAnalyse, ouvrirTravauxAnalyse, type TravailAnalyse,
+} from "../shared/analyse-travail.ts";
 
-/** Un identifiant de travail est un UUID fabrique par le navigateur. */
-const IDENTIFIANT_VALIDE = /^[0-9a-f-]{16,64}$/i;
-
-const RATE_LIMIT = 30; // travaux lances
-const RATE_WINDOW_MS = 60_000; // par minute et par adresse
-
-/**
- * Freine les rafales venant d'une meme adresse.
- *
- * Contrairement au compteur en memoire de l'Edge Function, celui-ci passe par
- * Blobs : une fonction d'arriere-plan demarre a froid a chaque appel et ne garde
- * rien entre deux executions. En cas de panne du stockage on laisse passer :
- * bloquer un utilisateur legitime serait pire que de rater un frein, et le
- * plafond de depense fixe sur la console Google reste la protection ultime.
- */
-const estLimite = async (ip: string): Promise<boolean> => {
-  try {
-    const magasin = getStore(MAGASIN_ANALYSES);
-    const cle = `${PREFIXE_LIMITE}${ip}`;
-    const maintenant = Date.now();
-    const anciennes: number[] = (await magasin.get(cle, { type: "json" })) || [];
-    const recentes = anciennes.filter((t) => maintenant - t < RATE_WINDOW_MS);
-    recentes.push(maintenant);
-    await magasin.setJSON(cle, recentes);
-    return recentes.length > RATE_LIMIT;
-  } catch (e) {
-    console.error("Compteur de debit indisponible, requete laissee passer :", e);
-    return false;
-  }
-};
+class AnalyseInterrompue extends Error {}
 
 /**
  * Lance une generation en essayant chaque modele du role jusqu'a ce que l'un
@@ -84,6 +56,9 @@ const genererAvecRepli = async (
   ai: GoogleGenAI,
   apiKey: string,
   modeGratuit: boolean,
+  verifierArret: () => Promise<void>,
+  compterAppel: (modele: string) => void,
+  mesurer: (usage?: UsageFournisseur) => void,
   role: "texteExpert" | "texteRapide",
   requete: { contents: any; config?: any }
 ) => {
@@ -91,8 +66,12 @@ const genererAvecRepli = async (
   let derniereErreur: any;
 
   for (const model of modeles) {
+    await verifierArret();
     try {
-      return await ai.models.generateContent({ ...requete, model });
+      compterAppel(model);
+      const reponse = await ai.models.generateContent({ ...requete, model });
+      mesurer(lireUsageFournisseur(reponse.usageMetadata));
+      return reponse;
     } catch (e: any) {
       derniereErreur = e;
       if (!estModeleIntrouvable(e)) {
@@ -108,33 +87,60 @@ const genererAvecRepli = async (
   );
 };
 
-/** Ce que le navigateur peut demander a ce rail. */
-type Tache = "recit" | "scenes" | "scenesManquantes" | "personnagesManquants" | "decorsManquants" | "relecturePersonnage";
-
-const TACHES_CONNUES: Tache[] = [
-  "recit",
-  "scenes",
-  "scenesManquantes",
-  "personnagesManquants",
-  "decorsManquants",
-  "relecturePersonnage",
-];
-
 export default async (req: Request, context: Context) => {
   // Netlify a deja repondu 202 au navigateur. Tout ce qui suit ne peut donc plus
   // communiquer que par le magasin : la moindre sortie non ecrite serait un
   // navigateur qui attend indefiniment.
   if (req.method !== "POST") return;
-  const magasin = getStore(MAGASIN_ANALYSES);
+  const magasin = ouvrirTravauxAnalyse();
   let identifiant = "";
   let apiKey = "";
+  let reserve = false;
+  const debut = Date.now();
+  let operation = "analyse";
+  let fournisseur: "openai" | "gemini" | undefined;
+  let appels = 0;
+  let modele: string | undefined;
+  let usage: UsageFournisseur | undefined;
+  const mesurer = (recu?: UsageFournisseur) => {
+    if (!recu) return;
+    usage ??= {};
+    if (recu.entree !== undefined) usage.entree = (usage.entree ?? 0) + recu.entree;
+    if (recu.sortie !== undefined) usage.sortie = (usage.sortie ?? 0) + recu.sortie;
+  };
+  let erreurAccesOpenAI: ErreurAccesGemini | undefined;
+  let finalisation = false;
+  const appelsEnCours = new Set<Promise<unknown>>();
+  const reserver = async () => {
+    const date = Date.now();
+    const prise = await modifierTravailAnalyse(magasin, identifiant, (etat) => etat ? undefined
+      : { analyse: true, etat: "encours", debut: date, maj: date, etape: "Démarrage" });
+    reserve = prise.modifie;
+    return reserve;
+  };
+  const verifierArret = async () => {
+    const etat = await magasin.get(identifiant, { type: "json" });
+    if (finalisation || etat?.etat !== "encours") throw new AnalyseInterrompue();
+  };
+  const ecrire = (donnees: Partial<TravailAnalyse>) =>
+    modifierTravailAnalyse(magasin, identifiant, (etat) => etat?.etat === "encours"
+      ? { ...etat, ...donnees, maj: Date.now() } : undefined);
 
-  const ecrire = async (etat: Record<string, unknown>) => {
-    if (!identifiant) return;
-    try {
-      await magasin.setJSON(identifiant, { ...etat, maj: Date.now() });
-    } catch (e) {
-      console.error("Ecriture de l'avancement impossible :", e);
+  const terminer = async (donnees: Partial<TravailAnalyse>) => {
+    // Un appel fournisseur déjà envoyé peut encore se terminer. On attend toutes
+    // les réponses avant de confirmer l'arrêt, y compris si une branche a échoué.
+    finalisation = true;
+    await Promise.allSettled([...appelsEnCours]);
+    const fin = await modifierTravailAnalyse(magasin, identifiant, (etat) => {
+      if (etat?.etat === "arret-demande") {
+        return { analyse: true, etat: "arrete", debut: etat.debut, maj: Date.now(), interruption: "en-cours", partiel: etat.partiel };
+      }
+      if (etat?.etat === "encours") return { ...etat, ...donnees, maj: Date.now() };
+    });
+    const etat = fin.etat?.etat;
+    if (fin.modifie && (etat === "termine" || etat === "erreur" || etat === "arrete")) {
+      noterTravail({ operation, fournisseur, etat, dureeMs: Date.now() - debut, appels, modele, usage,
+        cause: etat === "arrete" ? "demande-utilisateur" : donnees.code });
     }
   };
 
@@ -145,73 +151,64 @@ export default async (req: Request, context: Context) => {
       return;
     }
 
+    const { jobId } = corps;
+    if (typeof jobId !== "string" || !IDENTIFIANT_ANALYSE_VALIDE.test(jobId)) {
+      console.error("Identifiant de travail absent ou mal forme.");
+      return;
+    }
+    const parReference = estReferenceAnalyse(jobId);
+    if (parReference) verifierOrigine(req);
+    identifiant = await identifiantAnalyse(req, jobId);
+
+    let demande = corps;
+    if (parReference) {
+      // Un dépôt peut seulement être consommé avec l’accès qui l’a créé.
+      if (await magasin.get(identifiant)) return;
+      try {
+        demande = await prendreTransfertAnalyse(req, jobId, identifiant);
+      } catch (e) {
+        if (await reserver()) throw e;
+        return;
+      }
+      if (!demande) return;
+    }
+    if (!await reserver()) return;
+    if (!parReference) await limiterAnalyses(context.ip || "inconnue");
+
     const {
-      jobId,
       tache = "recit",
       text,
       charCount,
       sceneCount,
+      contexteReprise,
       knownCharacters,
       knownEnvironments,
       existingNames,
       existingTitles,
+      couvertureConnue,
+      scene,
       characterName,
       countHint,
       hints,
-    } = corps as Record<string, any>;
+      repriseInventaire,
+    } = demande as Record<string, any>;
 
-    if (typeof jobId !== "string" || !IDENTIFIANT_VALIDE.test(jobId)) {
-      console.error("Identifiant de travail absent ou mal forme.");
-      return;
-    }
-    const lireVariable = (nom: string) => process.env[nom];
-    if (req.headers.has("X-CharacGen-Compte")) {
-      verifierOrigine(req);
-      const comptes = ouvrirDonneesCompte(getStore, process.env.CHARACGEN_ACCOUNT_SECRET);
-      const compte = await exigerSession(req, comptes);
-      identifiant = `${compte.id}/${jobId}`;
-    } else {
-      identifiant = jobId;
-    }
+    verifierDemandeAnalyse(tache, text);
+    operation = tache;
+    const acces = await lireAccesAnalyse(req);
+    const { openai, gemini } = acces;
+    fournisseur = openai ? "openai" : "gemini";
+    noterTravail({ operation, fournisseur, etat: "debut", octets: Buffer.byteLength(JSON.stringify(demande)) });
+    apiKey = acces.apiKey;
 
-    if (!TACHES_CONNUES.includes(tache)) {
-      await ecrire({ etat: "erreur", message: `Tache inconnue : ${String(tache).slice(0, 40)}.` });
-      return;
-    }
-
-    if (await estLimite(context.ip || "inconnue")) {
-      await ecrire({ etat: "erreur", message: "Trop de requetes, reessayez dans une minute." });
-      return;
-    }
-
-    const openai = demandeOpenAI(req) ? await exigerAccesOpenAI(req, lireVariable, getStore) : null;
-    const gemini = openai ? null : await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
-    apiKey = openai?.apiKey ?? gemini!.apiKey;
-
-    // Verifie avant toute depense. Les fonctions d'analyse refuseraient aussi ce
-    // texte, mais seulement apres avoir demarre : autant le dire tout de suite.
-    if (typeof text !== "string" || text.trim().length < 50) {
-      await ecrire({
-        etat: "erreur",
-        message: "Le texte recu est vide ou trop court pour etre analyse.",
-      });
-      return;
-    }
-    if (text.length > LIMITES.texte) {
-      await ecrire({
-        etat: "erreur",
-        message: `Le recit depasse la taille acceptee (${LIMITES.texte} caracteres). Importez un extrait plus court.`,
-      });
-      return;
-    }
-
-    await ecrire({ etat: "encours", etape: "Demarrage" });
+    await verifierArret();
 
     // L'avancement est cosmetique : on n'ecrit qu'une fois par seconde au plus,
     // sinon quatre scenes qui finissent ensemble declenchent quatre ecritures.
     let derniereEcriture = 0;
-    let dernierEtape = "Demarrage";
+    let dernierEtape = "Démarrage";
     const progres = async (etape: string) => {
+      await verifierArret();
       dernierEtape = etape;
       const maintenant = Date.now();
       if (maintenant - derniereEcriture < 1000) return;
@@ -232,12 +229,13 @@ export default async (req: Request, context: Context) => {
       await ecrire({ etat: "encours", etape: dernierEtape, partiel: donnees });
     };
 
-    let erreurAccesOpenAI: ErreurAccesGemini | undefined;
-    const generer: import("../shared/analyse.ts").OutilsAnalyse["generer"] = openai
+    const appelerModele: import("../shared/analyse.ts").OutilsAnalyse["generer"] = openai
       ? async (role, requete) => {
         if (erreurAccesOpenAI) throw erreurAccesOpenAI;
         try {
-          return await genererTexteOpenAI(apiKey, requete, openai.compteId, { rapide: role === "texteRapide" });
+          appels++;
+          modele = MODELE_TEXTE_OPENAI;
+          return await genererTexteOpenAI(apiKey, requete, openai.compteId, { rapide: role === "texteRapide", usage: mesurer });
         } catch (e) {
           // Une erreur d’accès concerne toutes les tranches du récit.
           if (e instanceof ErreurAccesGemini && ["openai_cle", "openai_permissions", "openai_quota"].includes(e.code)) {
@@ -246,7 +244,18 @@ export default async (req: Request, context: Context) => {
           throw e;
         }
       }
-      : genererAvecRepli.bind(null, new GoogleGenAI({ apiKey }), apiKey, gemini!.modeGratuit);
+      : genererAvecRepli.bind(null, new GoogleGenAI({ apiKey }), apiKey, gemini!.modeGratuit, verifierArret,
+        (nom) => { appels++; modele = nom; }, mesurer);
+    const generer: typeof appelerModele = async (role, requete) => {
+      if (finalisation) throw new AnalyseInterrompue();
+      const appel = verifierArret().then(() => appelerModele(role, requete));
+      appelsEnCours.add(appel);
+      try {
+        return await appel;
+      } finally {
+        appelsEnCours.delete(appel);
+      }
+    };
     const outils = {
       Type,
       generer,
@@ -258,11 +267,11 @@ export default async (req: Request, context: Context) => {
 
     switch (tache) {
       case "recit":
-        resultat = await analyserRecit(outils, text, charCount);
+        resultat = await analyserRecit(outils, text, charCount, repriseInventaire);
         break;
 
       case "scenes":
-        resultat = await decouperEnScenes(outils, text, knownCharacters, knownEnvironments, sceneCount);
+        resultat = await decouperEnScenes(outils, text, knownCharacters, knownEnvironments, sceneCount, contexteReprise);
         break;
 
       case "scenesManquantes":
@@ -274,9 +283,14 @@ export default async (req: Request, context: Context) => {
             knownCharacters,
             knownEnvironments,
             countHint,
-            hints
+            hints,
+            couvertureConnue
           ),
         };
+        break;
+
+      case "relectureScene":
+        resultat = await relireDescriptionScene(outils, text, scene);
         break;
 
       case "personnagesManquants":
@@ -297,9 +311,13 @@ export default async (req: Request, context: Context) => {
     }
 
     if (erreurAccesOpenAI) throw erreurAccesOpenAI;
-    await ecrire({ etat: "termine", resultat });
-  } catch (e) {
-    const { message, code } = e instanceof ErreurAccesGemini ? e : messageLisible(e, apiKey);
-    await ecrire({ etat: "erreur", message, code });
+    await terminer({ etat: "termine", resultat });
+  } catch (erreur) {
+    if (!reserve) return;
+    const e = erreurAccesOpenAI ?? erreur;
+    const { message, code } = e instanceof ErreurAccesGemini ? e
+      : e instanceof ErreurCompte ? { message: e.message, code: undefined }
+      : messageLisible(e, apiKey);
+    await terminer({ etat: "erreur", message, code });
   }
 };

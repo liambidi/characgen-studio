@@ -57,7 +57,9 @@ test("aucun element sans image : un trou se verrait en pleine demonstration", ()
   for (const cle of ["characters", "environments", "scenes"]) {
     for (const element of DEMO.project[cle]) {
       const nom = element.name ?? element.title;
-      assert.ok(element.imageUrl, `${cle} : « ${nom} » n'a pas d'image`);
+      assert.match(element.fichierImage, /^[a-f0-9]{20}\.(?:jpg|png|webp)$/);
+      assert.ok(readFileSync(new URL(`../public/images-demonstration/${element.fichierImage}`, import.meta.url)).length,
+        `${cle} : « ${nom} » n'a pas d'image`);
     }
   }
 });

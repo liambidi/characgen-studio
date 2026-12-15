@@ -38,8 +38,10 @@ appele par la construction du site, c'est un outil d'entretien.
 
 import argparse
 import base64
+import hashlib
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -55,6 +57,7 @@ except ImportError:
 RACINE = Path(__file__).resolve().parent.parent
 FICHIER = RACINE / "public" / "demonstration.json"
 CACHE = Path(__file__).resolve().parent / ".images-demonstration"
+DOSSIER_IMAGES = FICHIER.parent / "images-demonstration"
 
 SITE_PAR_DEFAUT = "https://characgen-ai-deploy.netlify.app"
 
@@ -88,12 +91,17 @@ ESSAIS = 3
 def appeler(site, fn, args, essais=ESSAIS):
     """Un appel a l'Edge Function, avec les memes arguments que l'application."""
     corps = json.dumps({"fn": fn, "args": args}).encode("utf-8")
+    cle = os.environ.get("CHARACGEN_DEMO_GEMINI_KEY")
+    if not cle:
+        raise RuntimeError("Configurez CHARACGEN_DEMO_GEMINI_KEY pour générer les images.")
+    entetes = {"Content-Type": "application/json", "Origin": site,
+               "Authorization": "Gemini " + cle, "X-CharacGen-Paid": "1"}
     derniere = None
     for essai in range(1, essais + 1):
         requete = urllib.request.Request(
             site + "/api/gemini",
             data=corps,
-            headers={"Content-Type": "application/json"},
+            headers=entetes,
             method="POST",
         )
         try:
@@ -101,7 +109,11 @@ def appeler(site, fn, args, essais=ESSAIS):
                 charge = json.loads(reponse.read().decode("utf-8"))
             if "error" in charge:
                 raise RuntimeError(charge["error"])
-            return charge["result"]
+            resultat = charge["result"]
+            if isinstance(resultat, str):
+                return resultat
+            # Après remise du travail, réutiliser son identifiant jusqu'à l'état final.
+            return attendre_illustration(site, resultat["travailImage"], entetes)
         except urllib.error.HTTPError as e:
             try:
                 detail = json.loads(e.read().decode("utf-8")).get("error", "")
@@ -115,6 +127,32 @@ def appeler(site, fn, args, essais=ESSAIS):
         if essai < essais:
             time.sleep(5 * essai)
     raise RuntimeError(fn + " : " + str(derniere))
+
+def attendre_illustration(site, identifiant, entetes):
+    requete = urllib.request.Request(
+        site + "/.netlify/functions/openai-image-background", data=json.dumps({"jobId": identifiant}).encode(),
+        headers=entetes, method="POST",
+    )
+    with urllib.request.urlopen(requete, timeout=30):
+        pass
+    fin = time.monotonic() + 16 * 60
+    while time.monotonic() < fin:
+        time.sleep(5)
+        with urllib.request.urlopen(site + "/.netlify/functions/analyse-statut?id=" + identifiant, timeout=30) as reponse:
+            etat = json.load(reponse)
+        if etat["etat"] == "termine":
+            return etat["resultat"]
+        if etat["etat"] == "erreur":
+            raise RuntimeError(etat["message"])
+    raise RuntimeError("Le suivi de la génération a expiré.")
+
+def publier_image(element, mime, octets):
+    extension = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}[mime]
+    nom = hashlib.sha256(octets).hexdigest()[:20] + "." + extension
+    DOSSIER_IMAGES.mkdir(exist_ok=True)
+    (DOSSIER_IMAGES / nom).write_bytes(octets)
+    element.pop("imageUrl", None)
+    element["fichierImage"] = nom
 
 
 def decouper(data_url):
@@ -175,6 +213,7 @@ def obtenir(famille, element, fabriquer):
 def main():
     analyseur = argparse.ArgumentParser(description="Illustre le projet de demonstration.")
     analyseur.add_argument("--site", default=SITE_PAR_DEFAUT)
+    analyseur.add_argument("--separer-images", action="store_true", help="extrait les images sans les régénérer")
     analyseur.add_argument(
         "--compacter-seulement",
         action="store_true",
@@ -184,6 +223,13 @@ def main():
 
     donnees = json.loads(FICHIER.read_text(encoding="utf-8"))
     projet = donnees["project"]
+    if options.separer_images:
+        for famille in FAMILLES:
+            for element in projet[famille]:
+                if element.get("imageUrl"):
+                    publier_image(element, *decouper(element["imageUrl"]))
+        FICHIER.write_text(json.dumps(donnees, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        return
     style = projet["stylePrompt"]
     config_planche = {"resolution": RESOLUTION, "aspectRatio": RATIO_PLANCHE}
     config = {"resolution": RESOLUTION, "aspectRatio": RATIO_ILLUSTRATION}
@@ -258,7 +304,7 @@ def main():
         for element in projet[famille]:
             compacte = compacter(bruts[(famille, element["id"])])
             total += len(compacte)
-            element["imageUrl"] = en_data_url(compacte)
+            publier_image(element, "image/jpeg", compacte)
             element["status"] = "completed"
             print("   %-40s %6.0f ko" % (nom_de(element)[:40], len(compacte) / 1024))
 

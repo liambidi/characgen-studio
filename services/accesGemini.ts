@@ -1,4 +1,5 @@
 import type { FournisseurCle } from "../netlify/shared/compte";
+import { t } from './langue.ts';
 
 export type AccesGemini =
   | { type: "personnel"; secret: string; images: boolean }
@@ -61,7 +62,7 @@ export const oublierAccesGemini = () => {
   annulerAccesGemini();
 };
 
-export const erreurAnnulation = () => new DOMException("Opération annulée.", "AbortError");
+export const erreurAnnulation = () => new DOMException(t("Opération annulée."), "AbortError");
 
 export const attendreAccesGemini = (images: boolean, signal?: AbortSignal): Promise<AccesGemini> => {
   if (signal?.aborted) return Promise.reject(erreurAnnulation());
@@ -92,10 +93,10 @@ export const entetesGemini = (selection: AccesGemini): HeadersInit => ({
 
 export const verifierAccesGemini = async (selection: AccesGemini, signal: AbortSignal) => {
   if (!globalThis.isSecureContext) {
-    throw new Error("Ouvrez CharacGen en HTTPS ou sur localhost pour saisir votre accès.");
+    throw new Error(t("Ouvrez CharacGen en HTTPS ou sur localhost pour saisir votre accès."));
   }
   if (selection.type === "personnel" && selection.secret.startsWith("sk-")) {
-    throw new Error("Choisissez OpenAI pour utiliser cette clé API.");
+    throw new Error(t("Choisissez OpenAI pour utiliser cette clé API."));
   }
   const reponse = await fetch("/api/gemini", {
     method: "POST",
@@ -107,11 +108,11 @@ export const verifierAccesGemini = async (selection: AccesGemini, signal: AbortS
   });
   const donnees = await reponse.json().catch(() => null);
   if (!reponse.ok || donnees?.result !== true) {
-    throw new Error(donnees?.error || "La vérification de l’accès IA est indisponible sur ce serveur.");
+    throw new Error(t(donnees?.error || "La vérification de l’accès IA est indisponible sur ce serveur."));
   }
   if (signal.aborted) throw erreurAnnulation();
   if (demande?.images && !selection.images) {
-    throw new Error("Activez les modèles payants pour continuer avec les illustrations.");
+    throw new Error(t("Activez les modèles payants pour continuer avec les illustrations."));
   }
 };
 

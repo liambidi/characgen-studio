@@ -93,6 +93,20 @@ test("une planche sans lieu n'affiche pas de lieu vide", async () => {
   assert.ok(!p2.includes('class="lieu"'));
 });
 
+test("une scène sans illustration garde son chapitre et la première illustration disponible sert de vignette", async () => {
+  const { archive } = await fabriquer({
+    ...LIVRE,
+    planches: [{ titre: "Avant le grenier", texte: "Le passage est conservé." }, ...LIVRE.planches],
+  });
+  const premiere = await archive.file("OEBPS/planche_01.xhtml").async("string");
+  assert.match(premiere, /Illustration manquante/);
+  assert.match(premiere, /Le passage est conservé\./);
+  assert.doesNotMatch(premiere, /<img /);
+  const opf = await archive.file("OEBPS/content.opf").async("string");
+  assert.match(opf, /id="img-planche_02"[^>]+properties="cover-image"/);
+  assert.match(opf, /<itemref idref="planche_01"\/>\s*<itemref idref="planche_02"\/>/);
+});
+
 test("un titre vide devient « Sans titre »", async () => {
   const { archive } = await fabriquer({ ...LIVRE, titre: "   " });
   const opf = await archive.file("OEBPS/content.opf").async("string");
