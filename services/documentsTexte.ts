@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { t } from './langue.ts';
 
 type FormatDocument = 'docx' | 'odt';
 
@@ -10,7 +11,7 @@ const PLAFOND_XML = 16 * 1024 * 1024;
 
 class DocumentTropGrand extends Error {
   constructor() {
-    super('Le contenu de ce document est trop volumineux. Découpez le récit en plusieurs fichiers.');
+    super(t("Le contenu de ce document est trop volumineux. Découpez le récit en plusieurs fichiers."));
   }
 }
 
@@ -53,7 +54,7 @@ const enfant = (element: Element, espace: string, nom: string): Element | undefi
 export const extraireDepuisDocument = async (format: FormatDocument, octets: Uint8Array): Promise<string> => {
   const estWord = format === 'docx';
   const nom = estWord ? 'Word (.docx)' : 'OpenDocument (.odt)';
-  const illisible = () => new Error(`Impossible de lire ce document ${nom}. Vérifiez qu’il s’ouvre et enregistrez une copie sans mot de passe.`);
+  const illisible = () => new Error(t("Impossible de lire ce document {0}. Vérifiez qu’il s’ouvre et enregistrez une copie sans mot de passe.", nom));
   let archive: JSZip;
   try {
     archive = await JSZip.loadAsync(octets);
@@ -132,6 +133,6 @@ export const extraireDepuisDocument = async (format: FormatDocument, octets: Uin
     if (texte) morceaux.push(texte);
   }
 
-  if (!morceaux.length) throw new Error(`Ce document ${nom} ne contient pas de texte lisible.`);
+  if (!morceaux.length) throw new Error(t("Ce document {0} ne contient pas de texte lisible.", nom));
   return morceaux.join('\n\n');
 };

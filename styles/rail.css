@@ -237,6 +237,21 @@
 }
 .rail--replie .rail__pied { flex-direction: column; align-items: center; }
 
+.bouton-langue-rail, .bouton-langue-mobile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  padding-inline: .5rem;
+  font-size: .75rem;
+  font-weight: 650;
+  color: #b6c4df;
+}
+.bouton-langue-rail { min-height: 38px; border-radius: .5rem; }
+.bouton-langue-rail:hover, .bouton-langue-mobile:hover { color: white; }
+.bouton-langue-rail:hover { background: rgb(255 255 255 / 5%); }
+.rail--replie .bouton-langue-rail { padding-inline: .15rem; }
+
 .rail__replier {
   position: absolute;
   right: -11px;
@@ -373,7 +388,7 @@
   .coquille .assistant-flottant { inset: .45rem 1.25rem auto auto; width: 2.75rem; height: 2.75rem; }
   .coquille--accueil .assistant-flottant { position: absolute; top: clamp(1rem, 2.2vw, 2rem); }
   .coquille .assistant-panneau { top: 3.8rem; bottom: auto; max-height: calc(100dvh - 5rem - var(--espace-action-mobile) - var(--espace-rejeu-mobile)); }
-  .coquille .conseil-flottant { bottom: calc(1rem + var(--espace-action-mobile)); right: 1rem; width: min(24rem, calc(100% - 2rem)); }
+  .coquille .conseil-flottant { position: static; inset: auto; z-index: auto; width: 100%; margin: 0 auto 1rem; animation: none; }
   .coquille .demo-bandeau { bottom: calc(.5rem + var(--espace-action-mobile)); }
 }
 

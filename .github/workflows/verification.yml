@@ -1,63 +1,113 @@
-# Lance les vérifications du projet à chaque poussée.
-#
-# POURQUOI CE FICHIER EXISTE
-#
-# `npm run verify` enchaîne quatre contrôles, et le README demande de le lancer
-# après toute modification du dossier netlify. Rien ne le lançait : le dépôt
-# n'avait aucun workflow, et un déploiement partait chez Netlify que la
-# vérification ait été faite ou non. Un oubli ne se voyait donc qu'en ligne.
-#
-# Les quatre contrôles sont séparés en étapes distinctes, plutôt que regroupés
-# dans un seul `npm run verify` : quand ça casse, le nom de l'étape en rouge dit
-# tout de suite lequel des quatre a lâché, sans avoir à lire le journal.
-
 name: Vérifications
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Permet de relancer à la main depuis l'onglet Actions, par exemple après
-  # avoir corrigé une variable d'environnement.
   workflow_dispatch:
+    inputs:
+      publier:
+        description: Publier cette révision de main après vérification
+        type: boolean
+        default: false
+      preversion:
+        description: Déployer un aperçu sur le projet Netlify de préversion
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   verifier:
     name: Types, tests et compilation
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - name: Récupérer le dépôt
-        uses: actions/checkout@v4
-
-      - name: Installer Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          # pdfjs-dist 6 réclame Node 22.13 ou plus récent.
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Installer les dépendances
-        # `npm ci` installe exactement ce que décrit package-lock.json, sans
-        # jamais le modifier : deux exécutions donnent le même résultat.
-        run: npm ci
-
-      - name: Vérifier les types du navigateur et des fonctions Node
-        run: npm run type-check
-
-      - name: Installer Deno
-        # L'Edge Function est exclue du tsconfig : elle tourne sous Deno, importe
-        # le SDK Google par URL et utilise le global `Netlify`. C'est le fichier
-        # le plus sensible du projet, le seul à manipuler la clé API.
-        uses: denoland/setup-deno@v2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
-          deno-version: v2.x
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Installer EPUBCheck
+        run: |
+          curl --fail --location --silent --show-error \
+            https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip \
+            --output "$RUNNER_TEMP/epubcheck.zip"
+          echo "33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c  $RUNNER_TEMP/epubcheck.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/epubcheck.zip" -d "$RUNNER_TEMP"
+          echo "CHARACGEN_EPUBCHECK_JAR=$RUNNER_TEMP/epubcheck-5.4.0/epubcheck.jar" >> "$GITHUB_ENV"
+      - name: Vérifier les dépendances de production
+        run: npm audit --omit=dev
+      - name: Vérifier les alertes élevées de l’outillage de développement
+        run: npm audit --audit-level=high
+      - name: Vérifier le build, les archives et le navigateur
+        run: npm run verify:publication
+      - name: Conserver le diagnostic Playwright en cas d’échec
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-playwright
+          path: test-results/
+          if-no-files-found: ignore
 
-      - name: Vérifier les types de l'Edge Function
-        run: npm run check:edge
-
-      - name: Lancer les tests
-        run: npm test
-
-      - name: Compiler le site
-        run: npm run build
+  publier:
+    name: Déployer la révision vérifiée
+    if: github.event_name == 'workflow_dispatch' && (inputs.publier != inputs.preversion) && github.ref == 'refs/heads/main'
+    needs: verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency: characgen-publication
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Contrôler et publier les fichiers produits par le même build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_PREVIEW_SITE_ID: ${{ vars.NETLIFY_PREVIEW_SITE_ID }}
+          NETLIFY_PRODUCTION_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
+          PREVERSION: ${{ inputs.preversion }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          : "${NETLIFY_AUTH_TOKEN:?Configurer le secret NETLIFY_AUTH_TOKEN}"
+          : "${NETLIFY_PRODUCTION_SITE_ID:?Configurer la variable NETLIFY_SITE_ID}"
+          if [[ "$PREVERSION" == "true" ]]; then
+            export NETLIFY_SITE_ID="${NETLIFY_PREVIEW_SITE_ID:?Configurer la variable NETLIFY_PREVIEW_SITE_ID}"
+            if [[ "$NETLIFY_SITE_ID" == "$NETLIFY_PRODUCTION_SITE_ID" ]]; then
+              echo "La préversion exige un projet Netlify distinct du projet de production." >&2
+              exit 1
+            fi
+            options=(--alias "sha-${GITHUB_SHA:0:12}" --context deploy-preview)
+          else
+            export NETLIFY_SITE_ID="$NETLIFY_PRODUCTION_SITE_ID"
+            options=(--prod --context production)
+          fi
+          npm run --silent cli:netlify -- deploy "${options[@]}" --json \
+            --site "$NETLIFY_SITE_ID" --functions .netlify/functions --message "$GITHUB_SHA" > "$RUNNER_TEMP/netlify-deploy.json"
+          node scripts/verifier-publication-netlify.mjs "$RUNNER_TEMP/netlify-deploy.json"
+      - name: Conserver la preuve du build et du déploiement
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: publication-${{ github.sha }}
+          path: .netlify/verification-characgen.json
+          include-hidden-files: true
+          if-no-files-found: ignore

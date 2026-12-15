@@ -5,6 +5,7 @@ import { notifier, notifierErreur } from '../services/notifications';
 import BarreVue, { useCollectionFiltree, useReglagesVue } from './BarreVue';
 import VueCompacte, { focaliserFiche, type LigneCompacte } from './VueCompacte';
 import { ancre, detailScenes, resumeScenes, scenesParPersonnage } from '../services/vue';
+import { t } from '../services/langue';
 
 interface CharacterReviewProps {
   characters: Character[];
@@ -25,6 +26,8 @@ interface CharacterReviewProps {
   onUpdateCharacter: (id: string, data: Partial<Character>) => void;
   onFindMoreCharacters: (count?: number, hints?: string) => Promise<void>;
   onRegenerateText: (id: string, name: string) => Promise<Partial<Character>>;
+  relecture?: { id: string; proposition: Partial<Character> };
+  onArreterRelecture?: () => void;
   onGenerate: () => void;
 }
 
@@ -49,6 +52,8 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
   onUpdateCharacter,
   onFindMoreCharacters,
   onRegenerateText,
+  relecture,
+  onArreterRelecture,
   onGenerate
 }) => {
   /** Sélection vide : tout le casting est visible. */
@@ -79,21 +84,21 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
       statut: char.status,
       detail: resume ? detailScenes(numeros) : undefined,
       etiquettes: [
-        ...(char.importance ? [{ texte: LIBELLE_IMPORTANCE[char.importance] }] : []),
+        ...(char.importance ? [{ texte: t(LIBELLE_IMPORTANCE[char.importance]) }] : []),
         ...(resume ? [{ texte: resume, ton: 'lien' as const, titre: detailScenes(numeros) }] : []),
       ],
       actions: (
         <>
           <button
             onClick={() => openEditModal(char)}
-            aria-label={`Modifier la fiche de ${char.name}`}
+            aria-label={t("Modifier la fiche de {0}", char.name)}
             className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/10 transition"
           >
             <i className="fas fa-pen text-xs" aria-hidden="true"></i>
           </button>
           <button
             onClick={() => onRemoveCharacter(char.id)}
-            aria-label={`Supprimer le personnage ${char.name}`}
+            aria-label={t("Supprimer le personnage {0}", char.name)}
             className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-red-500 transition"
           >
             <i className="fas fa-times text-xs" aria-hidden="true"></i>
@@ -143,15 +148,16 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
       setShowModal(true);
   };
 
-  const openEditModal = (char: Character) => {
+  const openEditModal = (char: Character, chargerRelecture = false) => {
+      const proposition = chargerRelecture && relecture?.id === char.id ? relecture.proposition : undefined;
       setModalMode('edit');
       setEditingCharId(char.id);
       setForm({
           name: char.name,
-          role: char.role,
-          shortDescription: char.shortDescription,
-          personality: char.personality,
-          physicalDescription: char.physicalDescription,
+          role: proposition?.role || char.role,
+          shortDescription: proposition?.shortDescription || char.shortDescription,
+          personality: proposition?.personality || char.personality,
+          physicalDescription: proposition?.physicalDescription || char.physicalDescription,
           customVisualPrompt: char.customVisualPrompt || ''
       });
       setShowModal(true);
@@ -170,7 +176,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
             physicalDescription: newData.physicalDescription || prev.physicalDescription
         }));
       } catch (e: any) {
-          notifierErreur("Relecture du texte impossible.", e);
+          notifierErreur(t("Relecture du texte impossible."), e);
       } finally {
           setIsProcessing(false);
       }
@@ -178,23 +184,21 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
 
   const handleSubmit = async () => {
     if (modalMode === 'edit' && editingCharId) {
-        if (!form.name.trim()) { notifier("Le nom du personnage est obligatoire.", 'info'); return; }
+        if (!form.name.trim()) { notifier(t("Le nom du personnage est obligatoire."), 'info'); return; }
         onUpdateCharacter(editingCharId, form);
         setShowModal(false);
         return;
     }
 
     if (addMethod === 'scan') {
-        setIsProcessing(true);
-        await onFindMoreCharacters(scanCount, scanNames);
-        setIsProcessing(false);
         setShowModal(false);
+        await onFindMoreCharacters(scanCount, scanNames);
         return;
     }
 
     if (addMethod === 'manual') {
       if (!form.name || !form.physicalDescription) {
-        notifier("Le nom et la description physique sont obligatoires.", 'info');
+        notifier(t("Le nom et la description physique sont obligatoires."), 'info');
         return;
       }
       await onAddCharacter('manual', form);
@@ -210,6 +214,15 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
 
   return (
     <div className="w-full space-y-10 animate-fade-in pb-32">
+      {relecture && characters.some(c => c.id === relecture.id) && (
+        <button type="button" className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
+          onClick={() => {
+            const personnage = characters.find(c => c.id === relecture.id);
+            if (personnage) openEditModal(personnage, true);
+          }}>
+          {t('Vérifier la fiche proposée par la relecture')}
+        </button>
+      )}
       
       {/* Style Section */}
       <div className="glass-panel p-8 rounded-3xl relative overflow-hidden">
@@ -220,7 +233,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
             <div className="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center text-secondary">
                  <i className="fas fa-palette" aria-hidden="true"></i>
             </div>
-            Direction Artistique
+            {t("Direction Artistique")}
             </h2>
             
             <div className="space-y-6">
@@ -230,7 +243,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                         value={stylePrompt}
                         onChange={(e) => onStyleChange(e.target.value)}
                         className="w-full bg-dark/50 border border-white/10 rounded-xl px-5 py-4 text-white placeholder-slate-400 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50 transition shadow-inner"
-                        placeholder="Ex: Cyberpunk 2077 style, neon lights..."
+                        placeholder={t("Ex: Cyberpunk 2077 style, neon lights...")}
                     />
                 </div>
                 
@@ -245,7 +258,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                                     : 'bg-transparent text-slate-400 border-slate-700 hover:border-slate-500 hover:text-white'}
                             `}
                         >
-                            {style.label}
+                            {t(style.label)}
                         </button>
                     ))}
                 </div>
@@ -262,8 +275,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                 </span>
              </h2>
              <p className="text-slate-400 mb-4 max-w-xl">
-                L'analyse recense tout le monde, figurants compris. Le filtre ne change que l'affichage :
-                supprimez une fiche pour qu'elle ne soit pas illustrée.
+                {t("L'analyse recense tout le monde, figurants compris. Le filtre ne change que l'affichage : supprimez une fiche pour qu'elle ne soit pas illustrée.")}
              </p>
              {/* Le tri appartient à celui qui connaît le récit. Auparavant le
                  modèle écartait lui-même, sur la consigne « les personnages
@@ -277,7 +289,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
             <span className="w-6 h-6 rounded-full bg-primary/20 text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-colors">
                 <i className="fas fa-plus text-xs" aria-hidden="true"></i>
             </span> 
-            Ajouter un personnage
+            {t("Ajouter un personnage")}
         </button>
       </div>
 
@@ -291,8 +303,8 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
         onDensite={vue.setDensite}
         comptes={comptes}
         visibles={visibles.length}
-        nom="personnage"
-        exemple="Chercher un nom, un rôle, un trait"
+        nom={t("personnage")}
+        exemple={t("Chercher un nom, un rôle, un trait")}
         planchesPossibles={characters.some((c) => Boolean(c.imageUrl))}
         sansEtat={comptes.faits === 0 && comptes.erreurs === 0}
       />
@@ -303,7 +315,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
           densite={vue.densite}
           onOuvrir={ouvrirFiche}
           ratioImage="3 / 2"
-          vide="Aucun personnage ne correspond à cette recherche."
+          vide={t("Aucun personnage ne correspond à cette recherche.")}
         />
       ) : (
 
@@ -321,14 +333,14 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
               <div className="absolute top-4 right-4 flex gap-2 z-20 opacity-0 max-sm:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity transform translate-x-2 group-hover:translate-x-0 duration-300">
                  <button
                     onClick={() => openEditModal(char)}
-                    aria-label={`Modifier la fiche de ${char.name}`}
+                    aria-label={t("Modifier la fiche de {0}", char.name)}
                     className="w-8 h-8 bg-black/50 hover:bg-primary backdrop-blur rounded-lg flex items-center justify-center text-white/70 hover:text-white transition"
                   >
                     <i className="fas fa-pen text-xs" aria-hidden="true"></i>
                   </button>
                   <button
                     onClick={() => onRemoveCharacter(char.id)}
-                    aria-label={`Supprimer le personnage ${char.name}`}
+                    aria-label={t("Supprimer le personnage {0}", char.name)}
                     className="w-8 h-8 bg-black/50 hover:bg-red-500 backdrop-blur rounded-lg flex items-center justify-center text-white/70 hover:text-white transition"
                   >
                     <i className="fas fa-times text-xs" aria-hidden="true"></i>
@@ -359,13 +371,13 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
 
                  <div className="grid grid-cols-2 gap-3 mt-4">
                     <div className="bg-dark/40 rounded-xl p-3 border border-white/5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Traits</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">{t("Traits")}</span>
                         <p className="text-xs text-slate-300 line-clamp-4 leading-relaxed">
-                           {char.personality || "Non défini"}
+                           {char.personality || t("Non défini")}
                         </p>
                     </div>
                     <div className="bg-dark/40 rounded-xl p-3 border border-white/5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">Visuel</span>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-1">{t("Visuel")}</span>
                         <p className="text-xs text-slate-300 line-clamp-4 leading-relaxed">
                            {char.physicalDescription}
                         </p>
@@ -376,7 +388,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                      <div className="mt-2 p-2 bg-amber-500/5 border border-amber-500/20 rounded">
                         <div className="flex items-center gap-2 mb-1">
                             <i className="fas fa-terminal text-[10px] text-amber-500" aria-hidden="true"></i>
-                            <span className="text-[9px] font-mono text-amber-500 uppercase">Consigne imposée</span>
+                            <span className="text-[9px] font-mono text-amber-500 uppercase">{t("Consigne imposée")}</span>
                         </div>
                         <p className="text-[9px] text-amber-500/70 font-mono line-clamp-1 truncate">
                             {char.customVisualPrompt}
@@ -397,7 +409,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
           <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:animate-[shimmer_1.5s_infinite]"></div>
           <span className="relative flex items-center gap-3">
               <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
-              Générer les Fiches Personnages
+              {t("Générer les Fiches Personnages")}
           </span>
         </button>
       </div>
@@ -409,7 +421,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
             
             <div className="p-5 border-b border-white/5 flex justify-between items-center bg-white/5">
               <h3 className="text-white font-heading font-bold text-lg">
-                  {modalMode === 'edit' ? 'Modifier le personnage' : 'Nouveau Profil'}
+                  {modalMode === 'edit' ? t("Modifier le personnage") : t("Nouveau Profil")}
               </h3>
               <button onClick={() => setShowModal(false)} className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-400 transition">
                 <i className="fas fa-times" aria-hidden="true"></i>
@@ -424,7 +436,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                             className={`py-2 text-xs font-bold uppercase tracking-wide rounded-lg transition-all ${addMethod === m ? 'bg-primary text-white shadow-lg' : 'text-slate-400 hover:text-slate-300'}`}
                             onClick={() => setAddMethod(m as any)}
                         >
-                            {m === 'ai' ? 'IA rapide' : m === 'scan' ? 'Chercher' : 'Manuel'}
+                            {m === 'ai' ? t("IA rapide") : m === 'scan' ? t("Chercher") : t("Manuel")}
                         </button>
                     ))}
                 </div>
@@ -436,13 +448,13 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                         <div className="bg-purple-500/10 p-4 rounded-xl border border-purple-500/20 flex gap-4">
                              <div className="text-2xl text-purple-400"><i className="fas fa-search" aria-hidden="true"></i></div>
                              <div>
-                                <h4 className="font-bold text-white text-sm">Chercher dans le récit</h4>
-                                <p className="text-xs text-slate-300 mt-1">Indiquez ce qui manque, l'IA relit votre texte pour le trouver.</p>
+                                <h4 className="font-bold text-white text-sm">{t("Chercher dans le récit")}</h4>
+                                <p className="text-xs text-slate-300 mt-1">{t("Indiquez ce qui manque, l'IA relit votre texte pour le trouver.")}</p>
                              </div>
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">Quantité</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">{t("Quantité")}</label>
                                 <input 
                                     type="number" 
                                     value={scanCount} 
@@ -451,11 +463,11 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">Noms / Indices</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">{t("Noms / Indices")}</label>
                                 <input
                                     type="text"
                                     className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white focus:border-purple-500 focus:outline-none"
-                                    placeholder="Ex: Le frère du héros..."
+                                    placeholder={t("Ex: Le frère du héros...")}
                                     value={scanNames}
                                     onChange={(e) => setScanNames(e.target.value)}
                                 />
@@ -464,10 +476,10 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                     </div>
                 ) : modalMode === 'add' && addMethod === 'ai' ? (
                     <div>
-                         <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">Prompt rapide</label>
+                         <label className="text-xs font-bold text-slate-400 uppercase mb-2 block">{t("Prompt rapide")}</label>
                         <textarea
                             className="w-full bg-dark border border-white/10 rounded-xl p-4 text-white h-40 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none resize-none"
-                            placeholder="Décrivez le personnage en quelques mots..."
+                            placeholder={t("Décrivez le personnage en quelques mots...")}
                             value={aiPrompt}
                             onChange={(e) => setAiPrompt(e.target.value)}
                         ></textarea>
@@ -480,12 +492,17 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                                 disabled={isProcessing}
                                 className="w-full py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold text-primary uppercase tracking-wider transition flex items-center justify-center gap-2"
                             >
-                                <i className="fas fa-sync-alt" aria-hidden="true"></i> Re-scanner le texte pour ce perso
+                                <i className="fas fa-sync-alt" aria-hidden="true"></i>{" " + t("Re-scanner le texte pour ce perso")}
                             </button>
+                        )}
+                        {modalMode === 'edit' && isProcessing && onArreterRelecture && (
+                          <button type="button" onClick={onArreterRelecture} className="min-h-11 text-sky-200 underline">
+                            {t('Arrêter la relecture')}
+                          </button>
                         )}
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-1">
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">Nom</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">{t("Nom")}</label>
                                 <input 
                                     type="text" 
                                     className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white focus:border-primary focus:outline-none"
@@ -494,7 +511,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                                 />
                             </div>
                             <div className="col-span-1">
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">Rôle</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">{t("Rôle")}</label>
                                 <input 
                                     type="text" 
                                     className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white focus:border-primary focus:outline-none"
@@ -504,7 +521,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                             </div>
                         </div>
                         <div>
-                            <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">Accroche</label>
+                            <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">{t("Accroche")}</label>
                             <input 
                                 type="text" 
                                 className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white focus:border-primary focus:outline-none"
@@ -514,7 +531,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">Psychologie</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">{t("Psychologie")}</label>
                                 <textarea 
                                     className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white h-32 text-sm focus:border-primary focus:outline-none resize-none"
                                     value={form.personality}
@@ -522,7 +539,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                                 />
                             </div>
                             <div>
-                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">Physique</label>
+                                <label className="text-xs font-bold text-slate-400 uppercase mb-1 block">{t("Physique")}</label>
                                 <textarea 
                                     className="w-full bg-dark border border-white/10 rounded-lg p-3 text-white h-32 text-sm focus:border-primary focus:outline-none resize-none"
                                     value={form.physicalDescription}
@@ -535,14 +552,14 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                         <div className="pt-4 border-t border-white/10 mt-4">
                              <div className="flex justify-between items-center mb-2">
                                 <label htmlFor="consigne-perso" className="text-[10px] font-bold text-amber-500 uppercase flex items-center gap-2">
-                                    <i className="fas fa-terminal" aria-hidden="true"></i> Consigne imposée à l'IA
+                                    <i className="fas fa-terminal" aria-hidden="true"></i>{" " + t("Consigne imposée à l'IA")}
                                 </label>
-                                <span className="text-[9px] text-zinc-400 uppercase font-mono">Avancé</span>
+                                <span className="text-[9px] text-zinc-400 uppercase font-mono">{t("Avancé")}</span>
                              </div>
                              <textarea
                                 id="consigne-perso"
                                 className="w-full bg-amber-950/10 border border-amber-900/30 rounded-lg p-3 text-amber-100 placeholder-amber-900/50 text-xs font-mono h-24 focus:border-amber-500 focus:outline-none resize-none"
-                                placeholder="Texte envoyé tel quel à l'IA. Il remplace la description physique ci-dessus au moment de dessiner."
+                                placeholder={t("Texte envoyé tel quel à l'IA. Il remplace la description physique ci-dessus au moment de dessiner.")}
                                 value={form.customVisualPrompt}
                                 onChange={(e) => setForm({...form, customVisualPrompt: e.target.value})}
                              />
@@ -556,7 +573,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                     onClick={() => setShowModal(false)}
                     className="px-5 py-2.5 text-slate-400 hover:text-white text-sm font-medium transition"
                 >
-                    Annuler
+                    {t("Annuler")}
                 </button>
                 <button 
                     onClick={handleSubmit}
@@ -564,7 +581,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
                     className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-white rounded-lg text-sm font-bold shadow-lg shadow-primary/25 transition flex items-center gap-2"
                 >
                     {isProcessing && <i className="fas fa-circle-notch fa-spin" aria-hidden="true"></i>}
-                    Confirmer
+                    {t("Confirmer")}
                 </button>
             </div>
           </div>

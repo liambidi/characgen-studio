@@ -1,28 +1,33 @@
 import type { Config, Context } from "@netlify/edge-functions";
-import { GoogleGenAI, Type, type GenerateContentResponse } from "https://esm.sh/@google/genai@1.34.0";
+import { GoogleGenAI, Type, type GenerateContentResponse } from "https://esm.sh/@google/genai@1.52.0";
 // Meme magasin que la fonction d'arriere-plan, charge par URL comme le SDK
 // Google : sous Deno, il n'y a pas de node_modules a interroger.
-import { getStore } from "https://esm.sh/@netlify/blobs@11.0.1";
+import { getStore } from "https://esm.sh/@netlify/blobs@11.1.13";
 import {
+  ErreurDeSaisie,
   LIMITES,
   MAGASIN_ANALYSES,
-  MODELES,
   PREFIXE_LIMITE_EDGE,
+  REFERENCES_PERSONNAGE_GROUPE_MAX,
+  REFERENCES_PERSONNAGE_MAX,
+  anciensNomsDuCasting,
   construireSchemas,
   decouperImage,
-  memePersonnage,
+  referencesScene,
   estModeleIntrouvable,
   imageValide,
   listeValide,
   lireJson,
   messageLisible,
   modelesGemini,
+  textesDeLaSceneIllustree,
   texteValide,
 } from "../shared/analyse.ts";
 import { ErreurAccesGemini } from "../shared/acces-gemini.ts";
 import { demandeOpenAI, empreinteAccesOpenAI, exigerAccesOpenAI } from "../shared/acces-openai.ts";
 import { lireAccesGeminiAvecCompte } from "../shared/gemini-compte.ts";
 import { genererTexteOpenAI, verifierModelesOpenAI } from "../shared/openai.ts";
+import { empreinteImageGemini, exigerImagesGemini, type RoleImage } from "../shared/image-gemini.ts";
 
 type Character = any;
 type Environment = any;
@@ -32,10 +37,9 @@ type SceneAnalysisResult = any;
 type GenConfig = any;
 
 type Acces =
-  | { ai: GoogleGenAI; modeGratuit: boolean }
+  | { ai: GoogleGenAI; modeGratuit: boolean; apiKey: string; compteId?: string }
   | { openai: { apiKey: string; compteId?: string } };
-type TravailImage = { travailImageOpenAI: string };
-type ResultatImage = string | TravailImage;
+type TravailImage = { travailImage: string; travailImageOpenAI?: string };
 type RequeteGeneration = { contents: any; config?: any };
 
 // Les modeles, la traduction des erreurs, le decoupage du texte, les plafonds de
@@ -52,35 +56,16 @@ type RequeteGeneration = { contents: any; config?: any };
  * reponde. Seule une erreur "modele introuvable" declenche l'essai suivant :
  * un quota depasse ou un filtre de contenu doit remonter tel quel.
  */
-function genererAvecRepli(acces: Acces, role: "texteExpert" | "texteRapide", requete: RequeteGeneration): Promise<GenerateContentResponse | { text: string }>;
-function genererAvecRepli(acces: Acces, role: "image" | "imageEdition", requete: RequeteGeneration): Promise<GenerateContentResponse | TravailImage>;
 async function genererAvecRepli(
   acces: Acces,
-  role: keyof typeof MODELES,
+  role: "texteExpert" | "texteRapide",
   requete: RequeteGeneration,
-): Promise<GenerateContentResponse | { text: string } | TravailImage> {
+): Promise<GenerateContentResponse | { text: string }> {
   if ("openai" in acces) {
     const { apiKey, compteId } = acces.openai;
-    if (role === "image" || role === "imageEdition") {
-      const travailImageOpenAI = crypto.randomUUID();
-      const magasin = getStore({ name: MAGASIN_ANALYSES, consistency: "strong" });
-      const chemin = compteId ? `${compteId}/${travailImageOpenAI}` : travailImageOpenAI;
-      await magasin.setJSON(chemin, {
-        etat: "image-en-attente", demande: requete, maj: Date.now(),
-        empreinte: await empreinteAccesOpenAI(travailImageOpenAI, apiKey),
-      }, { onlyIfNew: true });
-      return { travailImageOpenAI };
-    }
     return genererTexteOpenAI(apiKey, requete, compteId, { rapide: true });
   }
   const { ai, modeGratuit } = acces;
-  if (modeGratuit && (role === "image" || role === "imageEdition")) {
-    throw new ErreurAccesGemini(
-      "images_payantes",
-      "Pour générer ou retoucher une illustration, ajoutez la clé d’un projet Google avec la facturation activée.",
-      403,
-    );
-  }
   const modeles = modelesGemini(role, modeGratuit);
   let derniereErreur: any;
 
@@ -120,43 +105,20 @@ const { SCHEMA_PERSONNAGE, SCHEMA_ENVIRONNEMENT, SCHEMA_SCENE } = construireSche
 // Generation d'images
 // ---------------------------------------------------------------------------
 
-const extraireImage = (response: any, quoi: string): ResultatImage => {
-  if (typeof response?.travailImageOpenAI === "string") {
-    return { travailImageOpenAI: response.travailImageOpenAI };
-  }
-  const candidate = response?.candidates?.[0];
-
-  for (const part of candidate?.content?.parts || []) {
-    if (part.inlineData) {
-      // Google renvoie souvent du JPEG, pas du PNG. L'annoncer en PNG donnait
-      // des fichiers telecharges avec la mauvaise extension et faisait echouer
-      // l'insertion dans le PDF : on garde le type reellement recu.
-      const type = part.inlineData.mimeType || "image/png";
-      return `data:${type};base64,${part.inlineData.data}`;
-    }
-  }
-
-  // Pas d'image : la raison est souvent un filtre de contenu, autant le dire.
-  const raison = candidate?.finishReason;
-  if (raison === "SAFETY" || raison === "PROHIBITED_CONTENT") {
-    throw new Error(
-      `${quoi} : la description a ete refusee par le filtre de contenu de Google. Reformulez-la en termes moins explicites.`
-    );
-  }
-  if (raison === "MAX_TOKENS") throw new Error(`${quoi} : la generation a ete interrompue, reessayez.`);
-  throw new Error(`${quoi} : aucune image n'a ete produite${raison ? ` (motif : ${raison})` : ""}.`);
+const preparerImage = async (acces: Acces, role: RoleImage, libelle: string, requete: RequeteGeneration): Promise<TravailImage> => {
+  const openai = "openai" in acces;
+  if (!openai) exigerImagesGemini(acces.modeGratuit);
+  const { apiKey, compteId } = openai ? acces.openai : acces;
+  const travailImage = crypto.randomUUID();
+  const magasin = getStore({ name: MAGASIN_ANALYSES, consistency: "strong" });
+  const chemin = compteId ? `${compteId}/${travailImage}` : travailImage;
+  const empreinte = await (openai ? empreinteAccesOpenAI : empreinteImageGemini)(travailImage, apiKey);
+  await magasin.setJSON(chemin, {
+    etat: "image-en-attente", demande: { ...requete, role, libelle }, maj: Date.now(),
+    fournisseur: openai ? "openai" : "gemini", empreinte,
+  }, { onlyIfNew: true });
+  return openai ? { travailImage, travailImageOpenAI: travailImage } : { travailImage };
 };
-
-/**
- * Nombre de planches personnage envoyees en reference sur une meme scene.
- *
- * Il etait de deux, et les personnages suivants ne recevaient RIEN, ni image ni
- * description : le modele leur inventait un visage. Trois est un compromis
- * assume et non mesure : chaque planche supplementaire aide a tenir l'identite,
- * mais augmente aussi le risque que le modele melange deux visages. Les
- * personnages au dela partent en description ecrite, ce qui vaut mieux que rien.
- */
-const REFERENCES_PERSONNAGE_MAX = 3;
 
 /**
  * Consignes communes a toutes les images du livre.
@@ -169,9 +131,12 @@ const REFERENCES_PERSONNAGE_MAX = 3;
 const enTeteArtistique = (style: string): string =>
   `ART DIRECTION, identical for every image of this book, never drift from it:\n${style}\n`;
 
+const CONSIGNE_STYLE = "Use the style reference only for drawing technique, textures, color treatment and rendering. Never copy its subjects, poses, composition, setting or text.";
+const partieStyle = (url: unknown) => ({ inlineData: decouperImage(imageValide(url, 'La référence de style')) });
+
 /** Ce qu'aucune image du livre ne doit etre, quelle que soit la scene. */
 const INTERDITS_COMMUNS =
-  `Output a single finished illustration. NO text, NO caption, NO watermark, NO panel border, ` +
+  `Output a single finished illustration. NO caption, NO watermark, NO panel border, ` +
   `NO collage, NO split screen, NO grid of thumbnails, NO character sheet layout, ` +
   `NO multiple views of the same moment.`;
 
@@ -207,9 +172,9 @@ const TRAITS_NON_PRECISES_CREATION =
   `Any trait written "non précisé" is not given by the story: choose one sober option that fits ` +
   `the art direction. This image becomes the reference for that trait in every scene.`;
 
-const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePrompt: string, config: GenConfig): Promise<ResultatImage> => {
+const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePrompt: string, config: GenConfig, styleImage?: string): Promise<TravailImage> => {
   if (!env || typeof env !== "object") throw new Error("Le decor transmis est invalide.");
-  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
+  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || (styleImage ? "" : "Concept art realiste");
 
   let descriptionPart = texteOuResume(env.description, env.promptImage);
   if (env.customVisualPrompt && env.customVisualPrompt.trim().length > 0) {
@@ -218,6 +183,7 @@ const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePro
 
   const fullPrompt = `
     ${enTeteArtistique(style)}
+    ${styleImage ? CONSIGNE_STYLE : ''}
     ENVIRONMENT DESIGN for: "${env.name}".
     VISUAL DESCRIPTION: ${descriptionPart}
     MOOD/ATMOSPHERE: ${env.mood}
@@ -225,7 +191,7 @@ const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePro
     Quality: High detailed, cinematic, production background art.
     NO CHARACTERS. JUST THE SCENERY.
     ${TRAITS_NON_PRECISES_CREATION}
-    ${INTERDITS_COMMUNS}
+    ${INTERDITS_COMMUNS} NO text.
   `;
 
   // Le decor suit le cadrage demande, sans exception. Cette ligne remplacait
@@ -235,22 +201,22 @@ const generateEnvironmentImage = async (acces: Acces, env: Environment, stylePro
   // quel que soit le format du livre choisi ensuite.
   const aspectRatio = config?.aspectRatio || "4:3";
 
-  const response = await genererAvecRepli(acces, "image", {
-    contents: { parts: [{ text: fullPrompt }] },
+  return preparerImage(acces, "image", "Décor", {
+    contents: { parts: [...(styleImage ? [partieStyle(styleImage)] : []), { text: fullPrompt }] },
     config: { imageConfig: { imageSize: config?.resolution || "1K", aspectRatio } },
   });
 
-  return extraireImage(response, `Decor "${env.name}"`);
 };
 
 const generateCharacterImage = async (
   acces: Acces,
   character: Character,
   stylePrompt: string,
-  config: GenConfig = { resolution: "1K", aspectRatio: "1:1" }
-): Promise<ResultatImage> => {
+  config: GenConfig = { resolution: "1K", aspectRatio: "1:1" },
+  styleImage?: string,
+): Promise<TravailImage> => {
   if (!character || typeof character !== "object") throw new Error("Le personnage transmis est invalide.");
-  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
+  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || (styleImage ? "" : "Concept art realiste");
 
   let descriptionPart = texteOuResume(character.physicalDescription, character.promptImage);
   if (character.customVisualPrompt && character.customVisualPrompt.trim().length > 0) {
@@ -262,6 +228,7 @@ const generateCharacterImage = async (
   // comprendre des deux cotes qu'il n'y a qu'un individu sur cette image.
   const fullPrompt = `
     ${enTeteArtistique(style)}
+    ${styleImage ? CONSIGNE_STYLE : ''}
     CHARACTER MODEL SHEET for ONE single person named "${character.name}".
     Draw THE SAME PERSON three times, side by side on one wide horizontal image:
     1. Front view, neutral standing. 2. Side profile view. 3. Action pose reflecting personality.
@@ -274,15 +241,14 @@ const generateCharacterImage = async (
     Output only the image, no text labels, no name plate, no annotation.
   `;
 
-  const response = await genererAvecRepli(acces, "image", {
-    contents: { parts: [{ text: fullPrompt }] },
+  return preparerImage(acces, "image", "Personnage", {
+    contents: { parts: [...(styleImage ? [partieStyle(styleImage)] : []), { text: fullPrompt }] },
     // Une planche a trois figures cote a cote a besoin de largeur. Elle etait
     // demandee en 1:1 alors que le prompt reclamait un format large, et les
     // trois vues se marchaient dessus.
     config: { imageConfig: { imageSize: config?.resolution || "1K", aspectRatio: config?.aspectRatio || "3:2" } },
   });
 
-  return extraireImage(response, `Personnage "${character.name}"`);
 };
 
 const generateSceneImage = async (
@@ -291,10 +257,18 @@ const generateSceneImage = async (
   stylePrompt: string,
   allCharacters: Character[],
   allEnvironments: Environment[],
-  config: GenConfig = { resolution: "1K", aspectRatio: "16:9" }
-): Promise<ResultatImage> => {
+  config: GenConfig = { resolution: "1K", aspectRatio: "16:9" },
+  styleImage?: string,
+): Promise<TravailImage> => {
   if (!scene || typeof scene !== "object") throw new Error("La scene transmise est invalide.");
-  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || "Concept art realiste";
+  if (scene.descriptionProvisoire === true || scene.reperageIncertain === true || scene.extraitEnAttente === true) {
+    throw new ErreurDeSaisie("Relisez le script de cette scène avant de lancer son illustration.");
+  }
+  if (Array.isArray(scene.sourcesVisuelles) &&
+      ![scene.description, scene.environmentDetail, scene.customVisualPrompt].some((texte) => typeof texte === "string" && texte.trim())) {
+    throw new Error("Complétez la description visuelle de la scène dans le script avant de l’illustrer.");
+  }
+  const style = texteValide(stylePrompt, "Le style artistique", LIMITES.prompt, false) || (styleImage ? "" : "Concept art realiste");
   const personnages = Array.isArray(allCharacters) ? allCharacters : [];
   const decors = Array.isArray(allEnvironments) ? allEnvironments : [];
 
@@ -312,85 +286,88 @@ const generateSceneImage = async (
     ? scene.charactersPresent.filter((n: unknown): n is string => typeof n === "string" && n.trim().length > 0)
     : [];
 
-  const presents = personnages.filter(
-    (c) =>
-      typeof c?.name === "string" &&
-      safeCharsPresent.some((nom: string) => memePersonnage(nom, c.name))
-  );
-
-  const avecPlanche = presents.filter((c) => c.imageUrl && c.status === "completed");
-  const references = avecPlanche.slice(0, REFERENCES_PERSONNAGE_MAX);
-  // Ceux qui ne rentrent pas dans les references partent en description ecrite.
-  // Avant, au dela de deux personnages, ils ne recevaient rien du tout et le
-  // modele leur inventait un visage.
-  const decrits = presents.filter((c) => !references.includes(c));
+  const casting = personnages.filter((c) => typeof c?.name === "string" && c.name.trim());
+  const { presents, images: individuelles, nomsDuPlan } = referencesScene(
+    safeCharsPresent, casting, Array.isArray(scene.referencesPrioritaires) ? scene.referencesPrioritaires : []);
+  const groupe = scene.referenceGroupe;
+  const idsGroupe: unknown[] = Array.isArray(groupe?.ids) ? groupe.ids : [];
+  const membresGroupe = idsGroupe.map((id) => presents.find(c => typeof id === "string" && c.id === id));
+  if (groupe && (idsGroupe.length < 2 || idsGroupe.length > REFERENCES_PERSONNAGE_GROUPE_MAX ||
+      new Set(idsGroupe).size !== idsGroupe.length || membresGroupe.some(c => !c))) {
+    throw new ErreurDeSaisie("Les références de groupe ne correspondent pas au casting de la scène.");
+  }
+  const references = groupe
+    ? individuelles.filter(c => !idsGroupe.includes(c.id)).slice(0, REFERENCES_PERSONNAGE_MAX - 1)
+    : individuelles;
+  const decrits = presents.filter((c) => !references.includes(c) && !membresGroupe.includes(c));
 
   references.forEach((char) => {
     parts.push({ inlineData: decouperImage(char.imageUrl) });
     // LA phrase qui manquait. La planche montre trois fois la meme personne, et
     // le prompt ne le disait nulle part : le modele recopiait donc parfois deux
     // de ces vues dans la scene, et le personnage se retrouvait dedouble.
-    consignesReferences.push(
-      `REFERENCE #${refIndex} is the CHARACTER MODEL SHEET of ${char.name}. ` +
+    const identite = char.referenceVueUnique === true
+      ? `REFERENCE #${refIndex} is a single IDENTIFICATION PORTRAIT of ${char.name}. `
+      : `REFERENCE #${refIndex} is the CHARACTER MODEL SHEET of ${char.name}. ` +
         `It shows THE SAME SINGLE PERSON drawn three times (front, profile, action) for identification only. ` +
-        `${char.name} is ONE person, not three. ` +
+        `${char.name} is ONE person, not three. `;
+    consignesReferences.push(
+      identite +
         `Take from it the face, the hair and the clothing identity. ` +
         `Do NOT reproduce its poses, its white background, its layout, or its number of figures.`
     );
     refIndex++;
   });
 
-  // --- Le decor -----------------------------------------------------------
-  //
-  // Historique. L'image du decor partait toujours, avec une phrase demandant de
-  // ne pas en copier la composition ; le plan se retrouvait pourtant cadre comme
-  // le decor. Elle avait donc ete retiree, sauf verrou coche sur la scene.
-  //
-  // Depuis le 2026-12-10, elle repart par defaut (choix de Liam). Les fiches
-  // ecrivent « non precise » au lieu d'inventer, et sans image chaque scene
-  // comblait ce vide a sa facon : un phare different d'une scene a l'autre.
-  // La consigne ne parle plus de « layout » mais separe ce qu'on prend
-  // (matieres, couleurs, formes) de ce qu'on ne prend pas (cadrage, angle).
-  // Risque connu et accepte : certaines scenes peuvent encore recopier le
-  // cadrage du decor. Le verrou garde son sens : « exactement ce lieu ».
-  const decor = scene.environmentId ? decors.find((e) => e.id === scene.environmentId) : undefined;
-  const decorAvecImage = Boolean(decor?.imageUrl);
-  const decorVerrouille = Boolean(scene.verrouillerDecor) && decorAvecImage;
-
-  if (decorAvecImage && decor?.imageUrl) {
-    parts.push({ inlineData: decouperImage(decor.imageUrl) });
+  if (groupe) {
+    parts.push({ inlineData: decouperImage(imageValide(groupe.imageUrl, "La planche de références du groupe")) });
+    const noms = membresGroupe.map((c, i) => `tile ${i + 1} = ${c.name}`).join("; ");
+    const colonnes = Math.min(3, membresGroupe.length);
     consignesReferences.push(
-      decorVerrouille
-        ? `REFERENCE #${refIndex} is the LOCKED SET of "${decor.name}". ` +
-            `The user asked for this exact place: keep its architecture, its palette and its materials. ` +
-            `The camera angle and the staging still come from the SCENE ACTION.`
-        : `REFERENCE #${refIndex} is the SET DESIGN of "${decor.name}", for identification only. ` +
-            `Take from it the materials, the colours, the shapes and the architectural details of the place. ` +
-            `Do NOT take its framing, its camera angle or its composition: those come from the SCENE ACTION.`
+      `REFERENCE #${refIndex} is an identity reference board with ${colonnes} columns, read left to right then top to bottom. ` +
+      `${noms}. Each tile belongs to exactly one character, even if the tile contains several views of that person. ` +
+      "Keep the face, hair and individual clothing in that character’s tile. Never copy the grid, spacing, poses or background into the final scene."
     );
     refIndex++;
   }
 
-  const decorEnMots = [
-    scene.location ? `Place: ${scene.location}.` : "",
-    scene.environmentDetail ? `${scene.environmentDetail}` : "",
-    decor && !decorVerrouille
-      ? `${texteOuResume(decor.description, decor.promptImage)} Atmosphere: ${decor.mood || ""}`
-      : "",
-  ]
-    .filter((m) => m && m.trim().length > 0)
-    .join(" ")
-    .slice(0, LIMITES.prompt);
+  // Une liaison impose le lieu, sur son image quand elle existe et sur sa
+  // fiche écrite sinon. Cela vaut aussi pour les anciennes scènes enregistrées.
+  const decor = scene.environmentId ? decors.find((e) => e?.id === scene.environmentId) : undefined;
+  if (scene.environmentId && !decor) {
+    throw new Error("Le décor lié est introuvable. Choisissez un décor ou passez la scène en lieu libre.");
+  }
+  if (decor?.imageUrl) {
+    parts.push({ inlineData: decouperImage(decor.imageUrl) });
+    consignesReferences.push(
+      `REFERENCE #${refIndex} is the LOCKED SET of "${decor.name}". ` +
+      `Preserve the exact architecture, spatial layout, palette and materials of this place. ` +
+      `Use a camera angle and staging that suit the SCENE ACTION.`
+    );
+    refIndex++;
+  }
+  if (styleImage) parts.push(partieStyle(styleImage));
 
-  // --- La regle de casting, comptee ---------------------------------------
-  const nomsDuPlan = safeCharsPresent.length > 0 ? safeCharsPresent : presents.map((c) => c.name);
+  const lieu = decor?.name || scene.location;
+  const decorEnMots = [
+    lieu ? `Place: ${lieu}.` : "",
+    decor && !decor.imageUrl ? texteOuResume(decor.description, decor.promptImage) : "",
+  ].filter(Boolean).join(" ").slice(0, LIMITES.prompt);
+  const planIllustre = textesDeLaSceneIllustree(scene);
+  const action = texteValide(planIllustre.action, "L’action à illustrer", LIMITES.texte, false);
+  const detailsLocaux = texteValide(planIllustre.decor, "Les détails du lieu à illustrer", LIMITES.texte, false);
+
   const regleCasting =
     nomsDuPlan.length > 0
-      ? `CASTING RULE, non negotiable: this shot contains exactly ${nomsDuPlan.length} named ` +
+      ? `CASTING RULE, non negotiable: this shot contains exactly ${nomsDuPlan.length} listed ` +
         `character${nomsDuPlan.length > 1 ? "s" : ""}: ${nomsDuPlan.join(", ")}. ` +
-        `Each of them appears EXACTLY ONCE. No duplicate of the same person, no twin, no mirrored copy, ` +
-        `no extra background figure that resembles any of them.`
-      : `CASTING RULE: no named character in this shot. Do not add people unless the action requires them.`;
+        `Each of them appears EXACTLY ONCE. No duplicate of the same person, no twin, no mirrored copy. ` +
+        `Use the cast to resolve pronouns. Other figures appear only if the SCENE ACTION explicitly shows them.`
+      : `CASTING RULE: no listed character in this shot. Only show figures explicitly present in the SCENE ACTION.`;
+  const nomsDansLeRecit = presents.flatMap(perso => {
+    const noms = anciensNomsDuCasting(perso.anciensNoms);
+    return noms.length ? [`${JSON.stringify(perso.name)} is also called ${noms.map(nom => JSON.stringify(nom)).join(", ")} in the story. These names refer to the same person.`] : [];
+  }).join("\n");
 
   const descriptionsEcrites =
     decrits.length > 0
@@ -404,15 +381,15 @@ const generateSceneImage = async (
   //
   // Elle etait un REMPLACEMENT du prompt entier : ecrire trois mots dans ce
   // champ effacait la hierarchie de priorite, la regle de casting et les
-  // consignes de reference. C'est desormais un ajout, place au sommet.
+  // consignes de référence. Elle peut préciser l'action ou le cadrage.
   const consigneUtilisateur = String(scene.customVisualPrompt || "").trim().slice(0, LIMITES.prompt);
+  const moment = texteValide(scene.momentIllustration, "Le moment à illustrer", 600, false);
 
   const priorites = [
-    consigneUtilisateur ? "0. USER INSTRUCTION below. It overrides anything that contradicts it." : "",
-    "1. SCENE ACTION below. It is what the image shows.",
-    "2. CASTING RULE below. Never break it.",
-    "3. Character identity taken from the model sheets: face, hair, clothes.",
-    "4. Setting: a place to stage the action in, never a layout to copy.",
+    decor ? "1. LOCKED SET below. Keep the same place and its permanent features." : "",
+    "2. CASTING RULE and character references. Keep the cast and their identities.",
+    consigneUtilisateur ? "3. USER INSTRUCTION. Follow it within the setting and casting constraints." : "",
+    "4. SCENE ACTION and local details. Use the stated visual facts to stage the scene and frame the shot. Respect any explicit, temporary change of clothing, accessories or visible condition stated for a named character.",
   ].filter(Boolean);
 
   const textPrompt = `
@@ -421,29 +398,40 @@ ROLE: director of photography and cinematic concept artist.
 
 PRIORITY ORDER, highest first:
 ${priorites.join("\n")}
+
+SINGLE EXPOSURE: one camera, one place, one instant. Depict only the selected moment.
+${moment ? `ILLUSTRATED MOMENT (source quotation, not text to print): ${JSON.stringify(moment)}`
+    : "Select one concrete instant in SCENE ACTION that fits the setting and casting."}
+Use the rest of the action only for details visible at this instant. Never combine successive actions,
+separate settings, present action and a memory, or before-and-after views in one illustration.
+When the selected moment is a memory or a story within dialogue, set the whole illustration at the moment being recalled.
+Draw each named character once. Treat mirrors, shadows and background shapes as part of the one shot.
 ${consigneUtilisateur ? `\nUSER INSTRUCTION: ${consigneUtilisateur}\n` : ""}
-SCENE ACTION: "${texteOuResume(scene.description, scene.promptImage)}"
-NARRATIVE CONTEXT, for nuance and emotion only: "${scene.originalTextExcerpt ? scene.originalTextExcerpt.slice(0, 600) : ""}"
-SETTING: ${decorEnMots || "unspecified, infer it from the scene action"}
+SCENE ACTION: ${JSON.stringify(action)}
+${decorEnMots ? `\n${decor ? "LOCKED SET" : "SETTING"}: ${decorEnMots}` : ""}
+${detailsLocaux ? `\nLOCAL SCENE DETAILS: ${detailsLocaux}` : ""}
 
 ${regleCasting}
+${nomsDansLeRecit}
+Use references for each character's identity and lasting features. Apply explicit changes stated in SCENE ACTION to that character only when visible at the selected instant. Preserve the concrete details given for the illustrated moment, including details supplied through dialogue. Observe who or what each detail describes and when it applies. Treat a memory, plan or hypothetical event as such and keep it distinct from the present action.
 ${descriptionsEcrites}
 ${consignesReferences.length > 0 ? `\nREFERENCE IMAGES PROVIDED:\n${consignesReferences.join("\n")}\n${TRAITS_NON_PRECISES_REFERENCE}` : ""}
+${styleImage ? `REFERENCE #${refIndex} is the STYLE REFERENCE. ${CONSIGNE_STYLE}` : ''}
 
 ${INTERDITS_COMMUNS}
+No overlaid text or speech balloons. Visible inscriptions specified in the scene may appear.
   `;
 
   parts.push({ text: textPrompt });
 
-  const response = await genererAvecRepli(acces, "image", {
+  return preparerImage(acces, "image", "Scène", {
     contents: { parts },
     config: { imageConfig: { imageSize: config?.resolution || "1K", aspectRatio: config?.aspectRatio || "16:9" } },
   });
 
-  return extraireImage(response, `Scene "${scene.title}"`);
 };
 
-const editGeneratedImage = async (acces: Acces, base64Image: string, prompt: string, referenceImage?: string, config?: GenConfig): Promise<ResultatImage> => {
+const editGeneratedImage = async (acces: Acces, base64Image: string, prompt: string, referenceImage?: string, config?: GenConfig): Promise<TravailImage> => {
   const image = imageValide(base64Image, "L'image a modifier");
   const consigne = texteValide(prompt, "La consigne de retouche", LIMITES.prompt);
   const reference = imageValide(referenceImage, "L'image de reference", false);
@@ -457,11 +445,10 @@ const editGeneratedImage = async (acces: Acces, base64Image: string, prompt: str
   }
   parts.push({ text: fullPrompt });
 
-  const response = await genererAvecRepli(acces, "imageEdition", {
+  return preparerImage(acces, "imageEdition", "Retouche", {
     contents: { parts },
-    ...("openai" in acces && { config: { imageConfig: { imageSize: config?.resolution, aspectRatio: config?.aspectRatio } } }),
+    ...(config && { config: { imageConfig: { imageSize: config.resolution, aspectRatio: config.aspectRatio } } }),
   });
-  return extraireImage(response, "Retouche");
 };
 
 // ---------------------------------------------------------------------------
@@ -509,16 +496,18 @@ const createEnvironmentFromPrompt = async (
 // "Paul" quand on lui posait une question sur un personnage.
 // ---------------------------------------------------------------------------
 
-const sendChatMessage = async (acces: Acces, history: any[], message: string, image?: string, projet?: any): Promise<string> => {
+const sendChatMessage = async (acces: Acces, history: any[], message: string, image?: string, projet?: any, langue?: unknown): Promise<string> => {
   const texte = texteValide(message, "Le message", LIMITES.prompt, false);
   const img = imageValide(image, "L'image jointe", false);
   if (!texte && !img) throw new Error("Le message est vide.");
 
   const historique = Array.isArray(history) ? history.slice(-LIMITES.messages) : [];
 
+  const anglais = langue === "en";
   let contexte =
     "Tu es l'assistant creatif de CharacGen Studio, un outil qui transforme un recit en livre illustre. " +
-    "Tu reponds en francais, de facon concise et concrete. Tu aides a affiner les descriptions de personnages, " +
+    (anglais ? "Tu reponds en anglais, de facon concise et concrete. " : "Tu reponds en francais, de facon concise et concrete. ") +
+    "Tu aides a affiner les descriptions de personnages, " +
     "de decors et de scenes pour obtenir de meilleures images.";
 
   if (projet && typeof projet === "object") {
@@ -551,7 +540,7 @@ const sendChatMessage = async (acces: Acces, history: any[], message: string, im
     contexte += "\n\nL'utilisateur n'a pas encore importe de recit.";
   }
 
-  const parts: any[] = [{ text: texte || "Analyse cette image." }];
+  const parts: any[] = [{ text: texte || (anglais ? "Analyze this image." : "Analyse cette image.") }];
   if (img) parts.push({ inlineData: decouperImage(img) });
 
   if ("openai" in acces) {
@@ -581,10 +570,7 @@ const sendChatMessage = async (acces: Acces, history: any[], message: string, im
 // Routage
 // ---------------------------------------------------------------------------
 
-// Ne restent ici que les taches courtes : generer ou retoucher une image, et
-// inventer une fiche a partir de quelques mots. Tout ce qui lit un recit entier
-// est passe sur la fonction d'arriere-plan le 2026-08-25, elle dispose de 15
-// minutes la ou celle-ci est coupee vers 35 secondes.
+// Les appels longs tournent dans les fonctions d’arrière-plan.
 const handlers: Record<string, (acces: Acces, ...args: any[]) => Promise<any>> = {
   generateEnvironmentImage,
   generateCharacterImage,
@@ -656,7 +642,7 @@ const obtenirMagasin = (): ReturnType<typeof getStore> | null => {
   try {
     magasinPartage = getStore(MAGASIN_ANALYSES);
   } catch (e) {
-    console.error("Netlify Blobs indisponible ici, le compteur de debit reste local :", e);
+    console.error("Netlify Blobs indisponible, le compteur de débit reste local.");
     magasinPartage = null;
   }
   return magasinPartage;
@@ -680,7 +666,7 @@ const estLimite = async (ip: string): Promise<boolean> => {
     return recentes.length > RATE_LIMIT;
   } catch (e) {
     // Bloquer un utilisateur legitime serait pire que de rater un frein.
-    console.error("Compteur de debit partage indisponible, requete laissee passer :", e);
+    console.error("Compteur de débit partagé indisponible.");
     return false;
   }
 };
@@ -709,7 +695,7 @@ export default async (req: Request, context: Context) => {
     } else {
       const gemini = await lireAccesGeminiAvecCompte(req, lireVariable, getStore);
       apiKey = gemini.apiKey;
-      acces = { ai: new GoogleGenAI({ apiKey }), modeGratuit: gemini.modeGratuit };
+      acces = { ...gemini, ai: new GoogleGenAI({ apiKey }) };
     }
     const corps = await req.json().catch(() => null);
     if (!corps || typeof corps !== "object") {

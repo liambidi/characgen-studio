@@ -7,6 +7,7 @@ import {
   type Notification,
   type DemandeConfirmation,
 } from '../services/notifications';
+import { t } from '../services/langue';
 
 /** Icone et couleurs selon le type de message. */
 const APPARENCE = {
@@ -34,7 +35,7 @@ const Message: React.FC<{ notification: Notification }> = ({ notification }) => 
               onClick={() => setDetailOuvert((v) => !v)}
               className="text-[11px] text-slate-400 hover:text-white underline underline-offset-2 mt-1.5 transition"
             >
-              {detailOuvert ? 'Masquer le détail' : 'Voir le détail technique'}
+              {detailOuvert ? t("Masquer le détail") : t("Voir le détail technique")}
             </button>
             {detailOuvert && (
               <p className="mt-2 text-[11px] font-mono text-slate-300 bg-black/40 rounded-lg p-2 break-words max-h-40 overflow-y-auto">
@@ -48,7 +49,7 @@ const Message: React.FC<{ notification: Notification }> = ({ notification }) => 
       <button
         onClick={() => fermerNotification(notification.id)}
         className="text-slate-400 hover:text-white transition shrink-0 w-11 h-11 -m-2 flex items-center justify-center rounded-lg"
-        aria-label="Fermer ce message"
+        aria-label={t("Fermer ce message")}
       >
         <i className="fas fa-times text-xs" aria-hidden="true"></i>
       </button>

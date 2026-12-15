@@ -28,6 +28,8 @@ import { memePersonnage, memeLieu } from '../netlify/shared/analyse.ts';
  * `cartes` est l'existant, on ne le remplace pas : c'est la seule densite ou
  * l'on peut modifier une fiche. `liste` sert a retrouver, `planches` a comparer.
  */
+import { t } from './langue.ts';
+
 export type Densite = 'cartes' | 'liste' | 'planches';
 
 export const DENSITES: { valeur: Densite; libelle: string; icone: string; aide: string }[] = [
@@ -212,7 +214,7 @@ export const detailScenes = (numeros: number[]): string => {
   if (!numeros || numeros.length === 0) return '';
   const debut = numeros.slice(0, 12).join(', ');
   return numeros.length > 12
-    ? `Scenes ${debut}, et ${numeros.length - 12} autres`
+    ? t("Scenes {0}, et {1} autres", debut, numeros.length - 12)
     : `Scene${numeros.length > 1 ? 's' : ''} ${debut}`;
 };
 

@@ -26,7 +26,10 @@ import {
   memeLieu,
   creerLocalisateur,
   construireSegmentsDepuisCarte,
+  completerDescriptionScene,
+  indicesDescriptionsIdentiques,
   decouperEnScenes,
+  relireDescriptionScene,
   trouverPersonnagesManquants,
   trouverDecorsManquants,
   trouverScenesManquantes,
@@ -60,15 +63,23 @@ const corpsDeLaFonction = (nom, source = SOURCE) => {
 };
 
 /** Outils factices : capture ce qui part vers le modele et rejoue des reponses. */
-const outilsFactices = (repondre) => {
+const outilsFactices = (repondre, verifier = (dossiers) => ({
+  verdicts: dossiers.map(({ numero }) => ({ numero, fidele: true })),
+})) => {
   const requetes = [];
+  let demandesRedaction = 0;
   return {
     requetes,
     outils: {
-      Type: { OBJECT: "OBJECT", ARRAY: "ARRAY", STRING: "STRING" },
+      Type: { OBJECT: "OBJECT", ARRAY: "ARRAY", STRING: "STRING", INTEGER: "INTEGER", BOOLEAN: "BOOLEAN" },
       generer: async (role, requete) => {
-        requetes.push({ role, contents: String(requete.contents) });
-        return { text: repondre(requetes.length, String(requete.contents)) };
+        const contents = String(requete.contents);
+        requetes.push({ role, contents });
+        if (contents.startsWith("Contrôle de fidélité visuelle indépendant.")) {
+          assert.equal(role, "texteRapide");
+          return { text: JSON.stringify(verifier(JSON.parse(contents.split("DOSSIERS À CONTRÔLER :\n")[1]))) };
+        }
+        return { text: repondre(++demandesRedaction, contents) };
       },
     },
   };
@@ -149,7 +160,7 @@ test("l'analyse du recit transmet le texte integral au modele", async () => {
 test("un recit court tient toujours en un seul appel, sans passe de rapprochement inutile", () => {
   // Le decoupage ne doit pas couter un appel de plus sur un texte qui n'en a
   // pas besoin : la consolidation ne se declenche qu'a partir de deux tranches.
-  assert.match(PARTAGE, /if \(total > 1\) \{/);
+  assert.match(PARTAGE, /if \(faites > 1\) \{/);
 });
 
 test("aucun prompt ne tronque brutalement le texte du recit", () => {
@@ -237,6 +248,14 @@ test("une citation absente du recit renvoie -1", () => {
   assert.equal(localiser("le dragon invisible"), -1);
 });
 
+test("une action très brève peut ouvrir une scène sur une citation exacte", () => {
+  const extraits = ["Nora bloque le frein. ", "Il cède. ", "La barre vibre. ", "Du gel."];
+  const texte = extraits.join("");
+  const segments = construireSegmentsDepuisCarte(texte, ["Nora bloque le frein", "Il cède.", "La barre vibre.", "Du gel."]);
+  assert.deepEqual(segments.map(({ debut, fin }) => texte.slice(debut, fin)), extraits);
+  assert.ok(segments.every(({ approche }) => !approche));
+});
+
 test("la carte des scenes couvre toujours le recit en entier, sans perte", () => {
   const recit = "AAA premiere scene. BBB deuxieme scene. CCC troisieme scene. DDD quatrieme scene.";
   const segments = construireSegmentsDepuisCarte(recit, ["AAA premiere", "BBB deuxieme", "CCC troisieme", "DDD quatrieme"]);
@@ -294,16 +313,18 @@ const CARTE_QUATRE_SCENES = {
   ],
 };
 
-/** Rejoue une carte en passe 1, puis des fiches qui citent le passage recu. */
+const passageDeLaFiche = (contents) => contents.split("PASSAGE ORIGINAL DE LA SCENE :\n")[1]?.trim();
+const citationsDeLaFiche = (contents) => JSON.parse(contents.split("CITATIONS VÉRIFIÉES :\n")[1] || "[]");
+
+/** Rejoue une carte, puis la sélection et la reformulation de chaque fiche. */
 const repondeurDeuxPasses = (appel, contents) => {
   if (appel === 1) return JSON.stringify(CARTE_QUATRE_SCENES);
-  const passage = /PASSAGE[\s\S]*?:\n"([\s\S]*)"/.exec(contents);
+  const passage = passageDeLaFiche(contents);
+  if (passage) return JSON.stringify({ extrait: [passage], contexte: [] });
+  const [citation] = citationsDeLaFiche(contents);
   return JSON.stringify({
-    title: "Fiche",
-    location: /Foret/i.test(passage ? passage[1] : "") ? "Foret sombre" : "Cuisine",
-    environmentDetail: "decor",
-    description: `fiche du passage recu (${passage ? passage[1].length : 0} caracteres)`,
-    charactersPresent: ["Marie"],
+    action: citation ? [{ texte: citation.texte, citations: [1] }] : [],
+    decor: [],
   });
 };
 
@@ -312,7 +333,7 @@ test("les fiches de scenes recoivent chacune leur passage original entier", asyn
   const resultat = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, ["Marie", "Paul"], []);
 
   assert.equal(resultat.scenes.length, 4);
-  assert.equal(requetes.length, 5, "Une passe de carte, puis une fiche par scene");
+  assert.equal(requetes.length, 10, "Une carte, deux appels par scène et un contrôle de fidélité groupé");
 
   // Chaque extrait est le passage original, et leur assemblage rend le recit entier.
   const recolle = resultat.scenes.map((s) => s.originalTextExcerpt).join("");
@@ -320,7 +341,7 @@ test("les fiches de scenes recoivent chacune leur passage original entier", asyn
 
   // Les fiches ont bien recu le passage brut, pas un resume.
   for (const scene of resultat.scenes) {
-    const fiche = requetes.find((r) => r.contents.includes(scene.originalTextExcerpt.slice(0, 40)));
+    const fiche = requetes.find(({ contents }) => passageDeLaFiche(contents) === scene.originalTextExcerpt.trim());
     assert.ok(fiche, "Le passage original de chaque scene doit figurer dans un prompt de fiche");
   }
 });
@@ -338,6 +359,245 @@ test("une scene est reliee toute seule au decor deja genere qui correspond", asy
   assert.equal(sceneCuisine.environmentId, undefined, "Sans decor correspondant, pas de liaison inventee");
 });
 
+test("le casting implicite et le lieu lus dans le récit restent ceux du plan", async () => {
+  const decors = [
+    { id: "cuisine-chateau", name: "Cuisine du château" },
+    { id: "cuisine-auberge", name: "Cuisine de l’auberge" },
+  ];
+  const { outils, requetes } = outilsFactices((appel, contents) => {
+    if (appel === 1) {
+      const scenes = CARTE_QUATRE_SCENES.scenes.map(s => ({ ...s }));
+      Object.assign(scenes[3], { environmentId: "cuisine-auberge", charactersPresent: ["marie", "Paul", "Paul", "Alice"] });
+      return JSON.stringify({ scenes });
+    }
+    if (passageDeLaFiche(contents)?.startsWith("Le soir venu")) {
+      return JSON.stringify({
+        extrait: ["tous deux regagnerent la cuisine", "un repas fumant.", "Une jeune femme blonde entre."],
+        contexte: ["Marie et Paul se retrouverent sur la place du village"],
+      });
+    }
+    if (citationsDeLaFiche(contents)[0]?.texte === "tous deux regagnerent la cuisine") {
+      assert.doesNotMatch(contents, /blonde/);
+      return JSON.stringify({
+        charactersPresent: [],
+        location: "Cuisine du château",
+        environmentId: "cuisine-chateau",
+        action: [{ texte: "Marie et Paul regagnent la cuisine.", citations: [1, 3] }],
+        decor: [{ texte: "Un repas fumant les attend.", citations: [2] }],
+      });
+    }
+    return repondeurDeuxPasses(appel, contents);
+  });
+
+  const { scenes } = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, [
+    { name: "Marie", role: "Aubergiste", shortDescription: "La sœur de Paul" }, "Paul",
+  ], decors);
+  const repas = scenes[3];
+  assert.match(requetes[0].contents, /Résous les pronoms/);
+  assert.match(requetes[0].contents, /La sœur de Paul/);
+  assert.doesNotMatch(repas.originalTextExcerpt, /Marie|Paul/);
+  assert.deepEqual(repas.charactersPresent, ["Marie", "Paul"]);
+  assert.equal(repas.environmentId, "cuisine-auberge");
+  assert.equal(repas.location, "Cuisine de l’auberge");
+  assert.equal(repas.description, "Marie et Paul regagnent la cuisine.");
+  assert.equal(repas.environmentDetail, "Un repas fumant les attend.");
+  assert.equal(repas.sourcesVisuelles[2].origine, "recit");
+  assert.equal(scenes[0].environmentId, undefined, "Un mot commun ne suffit pas à choisir un décor verrouillé");
+});
+
+test("le scanner garde seulement les scènes et détails visuels présents dans le récit", async () => {
+  const extrait = RECIT_QUATRE_SCENES.split("\n").at(-1);
+  const { outils } = outilsFactices((appel) => JSON.stringify(appel === 2 ? {
+    extrait: ["tous deux regagnerent la cuisine", "un repas fumant.", "elle était blonde", "Marie ouvrit la porte de la cuisine"],
+    contexte: [],
+  } : appel === 3 ? {
+    action: [{ texte: "Marie et Paul regagnent la cuisine.", citations: [1] }],
+    decor: [{ texte: "Un repas fumant.", citations: [2] }, { texte: "Elle porte une robe rouge.", citations: [3] }],
+  } : {
+    scenes: [
+      {
+        title: "Le retour",
+        originalTextExcerpt: extrait,
+        momentCitation: "tous deux regagnerent la cuisine",
+        environmentId: "env",
+        charactersPresent: ["Marie", "Paul"],
+      },
+      { title: "Une autre version", originalTextExcerpt: "Un chef les attendait." },
+    ],
+  }));
+  const scenes = await trouverScenesManquantes(outils, RECIT_QUATRE_SCENES, [], ["Marie", "Paul"], [
+    { id: "env", name: "Cuisine" },
+  ]);
+  assert.deepEqual(scenes, [{
+    title: "Le retour",
+    originalTextExcerpt: extrait,
+    plageRecit: [RECIT_QUATRE_SCENES.indexOf(extrait), RECIT_QUATRE_SCENES.indexOf(extrait) + extrait.length],
+    momentIllustration: "tous deux regagnerent la cuisine",
+    descriptionDuMoment: { repere: "tous deux regagnerent la cuisine", description: "tous deux regagnerent la cuisine", decor: "" },
+    environmentId: "env",
+    location: "Cuisine",
+    charactersPresent: ["Marie", "Paul"],
+    description: "Marie et Paul regagnent la cuisine.",
+    environmentDetail: "Un repas fumant.",
+    sourcesVisuelles: [
+      { texte: "tous deux regagnerent la cuisine", origine: "extrait" },
+      { texte: "un repas fumant.", origine: "extrait" },
+    ],
+  }]);
+});
+
+test("le Scanner rattache une phrase répétée à son contexte exact et unique", async () => {
+  const phrase = "Nora pose la lanterne près de la porte.";
+  const premier = `Au moulin.\n${phrase}`;
+  const dernier = `Au port.\n${phrase}`;
+  const recit = `${premier}\n\n${dernier}`;
+  const momentCitation = "pose la lanterne";
+  const candidate = { originalTextExcerpt: phrase, momentCitation, charactersPresent: [] };
+  const { outils } = outilsFactices(appel => JSON.stringify(appel === 1 ? { scenes: [
+    { ...candidate, title: "Le moulin déjà couvert", citationContexte: premier },
+    { ...candidate, title: "Les deux occurrences", citationContexte: recit },
+    { ...candidate, title: "Le contexte inventé", citationContexte: `Dans le train.\n${phrase}` },
+    { ...candidate, title: "Le port", citationContexte: dernier },
+  ] } : appel === 2 ? { extrait: [phrase], contexte: [] }
+    : { action: [{ texte: phrase, citations: [1] }], decor: [] }));
+  const scenes = await trouverScenesManquantes(outils, recit, ["Le moulin"], [], [], 4, undefined, [
+    { titre: "Le moulin", plageRecit: [recit.indexOf(phrase), premier.length], momentIllustration: momentCitation },
+  ]);
+  assert.deepEqual(scenes.map(scene => [scene.title, scene.plageRecit, scene.originalTextExcerpt]), [
+    ["Le port", [recit.lastIndexOf(phrase), recit.length], phrase],
+  ]);
+});
+
+test("la relecture utilise la bonne occurrence et refuse les sources introuvables ou ambiguës", async () => {
+  const phrase = "Nora pose la lanterne et ouvre lentement la porte.";
+  const indice = "Au port, Nora vient d’enfiler un manteau bleu.";
+  const recit = ["Au moulin, Nora porte encore son manteau rouge.", phrase, indice, phrase].join("\n\n");
+  const debut = recit.lastIndexOf(phrase);
+  const moment = "ouvre lentement la porte";
+  const { outils, requetes } = outilsFactices((appel) => JSON.stringify(appel === 1
+    ? { extrait: [phrase], contexte: [] }
+    : { action: [{ texte: phrase, citations: [1] }], decor: [] }));
+  await relireDescriptionScene(outils, recit, { originalTextExcerpt: phrase, plageRecit: [debut, recit.length], momentIllustration: moment });
+  assert.ok(requetes[0].contents.includes("[Avant l’extrait]") && requetes[0].contents.includes(indice));
+  assert.ok(!requetes[0].contents.includes("[Après l’extrait]"));
+  assert.ok(requetes[0].contents.includes(moment));
+  const appelsAvantErreur = requetes.length;
+  await assert.rejects(relireDescriptionScene(outils, recit, { originalTextExcerpt: phrase }), /figure plusieurs fois/u);
+  await assert.rejects(relireDescriptionScene(outils, recit, { originalTextExcerpt: "Une boussole en nacre." }), /introuvable/u);
+  assert.equal(requetes.length, appelsAvantErreur, "Les extraits suspects doivent être refusés avant tout appel");
+});
+
+test("une relecture s'appuie sur les mots originaux, même dans un passage éloigné", async () => {
+  const indiceCasting = "Lina, la sœur de Noé, portait une cicatrice au sourcil.";
+  const extrait = "« Le coffre est à moi ! » cria Noé.\n— Rends-le-moi, je te dis.\nSa sœur lui\ntendit le coffre noir.";
+  const suite = "Le lendemain, le manteau de Lina était déchiré.";
+  const recit = indiceCasting + "\n" + "Le vent froisse les feuilles du jardin. ".repeat(1200) + "\n" + extrait + "\n" + suite;
+  const { outils, requetes } = outilsFactices((appel, contents) => {
+    if (appel === 1) return JSON.stringify({
+      extrait: ["Sa sœur lui tendit le coffre noir."],
+      contexte: [indiceCasting, suite, "Lina portait une cicatrice au menton."],
+    });
+    assert.deepEqual(citationsDeLaFiche(contents).map(({ texte }) => texte), [
+      "Sa sœur lui\ntendit le coffre noir.", indiceCasting, suite,
+    ]);
+    assert.deepEqual(citationsDeLaFiche(contents).map(({ moment }) => moment), [
+      "Dans l’extrait", "Avant l’extrait", "Après l’extrait",
+    ]);
+    return JSON.stringify({
+      action: [
+        { texte: "Lina, reconnaissable à sa cicatrice au sourcil, tend le coffre noir à Noé.", citations: [1, 2] },
+        { texte: "Lina dépose le coffre dans un chariot.", citations: [2] },
+      ],
+      decor: [{ texte: "Un chariot rouge.", citations: [999] }],
+    });
+  });
+  const visuel = await relireDescriptionScene(outils, recit, { originalTextExcerpt: extrait, charactersPresent: ["Lina", "Noé"] });
+  assert.ok(requetes[0].contents.includes(indiceCasting));
+  assert.ok(requetes[0].contents.length < 20_000, "Le récit long n'est pas recopié dans chaque requête");
+  assert.equal(visuel.description, "Lina, reconnaissable à sa cicatrice au sourcil, tend le coffre noir à Noé.");
+  assert.equal(visuel.environmentDetail, "");
+  assert.deepEqual(visuel.sourcesVisuelles, [
+    { texte: "Sa sœur lui\ntendit le coffre noir.", origine: "extrait" },
+    { texte: indiceCasting, origine: "recit" },
+  ]);
+});
+
+test("le script découpe les actions et la description à l’intérieur d’une même réplique", async () => {
+  const extraits = [
+    "Lina raconta la veille : « Noé a soulevé le coffre carré, ",
+    "puis il l’a posé à droite du banc. ",
+    "Le coffre était noir, cerclé de cuivre et muni de deux poignées. »",
+  ];
+  const cites = [
+    "Noé a soulevé le coffre carré",
+    "puis il l’a posé à droite du banc.",
+    "Le coffre était noir, cerclé de cuivre et muni de deux poignées.",
+  ];
+  const reformulees = [
+    "Dans le récit de Lina, Noé soulève un coffre carré.",
+    "Dans le récit de Lina, Noé pose le coffre à droite du banc.",
+    "Lina décrit un coffre noir, cerclé de cuivre, doté de deux poignées.",
+  ];
+  const recit = extraits.join("");
+  const { outils, requetes } = outilsFactices((appel, contents) => {
+    if (appel === 1) return JSON.stringify({
+      scenes: extraits.map((extrait, i) => ({
+        title: `Scène ${i + 1}`,
+        debutCitation: extrait.trim(),
+        momentCitation: cites[i],
+        charactersPresent: i < 2 ? ["Noé"] : [],
+      })),
+    });
+    const passage = passageDeLaFiche(contents);
+    if (passage) {
+      const i = extraits.findIndex(extrait => extrait.trim() === passage);
+      return JSON.stringify({ extrait: [cites[i]], contexte: [] });
+    }
+    const [citation] = citationsDeLaFiche(contents);
+    assert.equal(citation.dansDialogue, true, "Le statut de la réplique survit à la coupure du récit");
+    const i = cites.indexOf(citation.texte);
+    return JSON.stringify({
+      action: [
+        { texte: `Lina dit « ${citation.texte} »`, citations: [1] },
+        { texte: reformulees[i], citations: [1] },
+      ],
+      decor: [],
+    });
+  });
+  const { scenes } = await decouperEnScenes(outils, recit, ["Lina", "Noé"]);
+  assert.match(requetes[0].contents, /à l'intérieur d'une phrase/);
+  assert.deepEqual(scenes.map(scene => scene.originalTextExcerpt), extraits);
+  assert.deepEqual(scenes.map(scene => scene.description), reformulees);
+  assert.deepEqual(scenes[1].charactersPresent, ["Noé"]);
+  assert.deepEqual(scenes[2].sourcesVisuelles, [{ texte: cites[2], origine: "extrait" }]);
+});
+
+test("la relecture demande les détails oubliés et signale une description qui reste incomplète", async () => {
+  const action = "Noé pose le coffre.";
+  const details = "Le coffre a trois clous dorés.";
+  const extrait = action + " " + details;
+  for (const correctionReussie of [true, false]) {
+    const { outils, requetes } = outilsFactices((appel, contents) => {
+      if (appel === 1) return JSON.stringify({ extrait: [action, details], contexte: [] });
+      if (appel === 3) assert.match(contents, /oubliées à la première rédaction : 2/);
+      return JSON.stringify({
+        action: [
+          { texte: "Noé dépose le coffre.", citations: [1] },
+          ...(appel === 3 && correctionReussie ? [{ texte: "Trois clous dorés ornent le coffre.", citations: [2] }] : []),
+        ],
+        decor: [],
+      });
+    });
+    const resultat = relireDescriptionScene(outils, extrait, { originalTextExcerpt: extrait });
+    if (correctionReussie) {
+      assert.equal((await resultat).description, "Noé dépose le coffre.\nTrois clous dorés ornent le coffre.");
+    } else {
+      await assert.rejects(resultat, /reformulation reste incomplète/);
+    }
+    assert.equal(requetes.length, correctionReussie ? 4 : 3);
+  }
+});
+
 test("les scenes sont livrees au fil de l'eau, dans l'ordre du recit", async () => {
   const { outils } = outilsFactices(repondeurDeuxPasses);
   const livraisons = [];
@@ -353,19 +613,84 @@ test("les scenes sont livrees au fil de l'eau, dans l'ordre du recit", async () 
   assert.equal(resultat.scenes[0].originalTextExcerpt.slice(0, 5), "Marie", "L'ordre du recit doit etre conserve");
 });
 
+test("des descriptions identiques déclenchent un nouveau découpage avec des moments vérifiés", async () => {
+  const debut = "Noé déplace le coffre noir vers le banc. ";
+  const fin = "Lina accroche la lanterne rouge à la porte du quai.";
+  const ancienDebut = "à la porte du quai.";
+  const recit = debut + fin;
+  for (const reparable of [true, false]) {
+    let rereperages = 0;
+    const livraisons = [];
+    const { outils } = outilsFactices((appel, contents) => {
+      if (appel === 1) return JSON.stringify({ scenes: [
+        { title: "Le quai", debutCitation: debut },
+        { title: "La porte", debutCitation: ancienDebut },
+      ] });
+      if (contents.includes("Débuts de l’ancien découpage")) {
+        rereperages += 1;
+        assert.ok(contents.includes(recit));
+        return JSON.stringify({ scenes: [
+          { title: "Le coffre", debutCitation: debut, momentCitation: debut.trim() },
+          { title: "La lanterne", debutCitation: fin, momentCitation: reparable ? fin : "Citation inventée." },
+        ] });
+      }
+      const passage = passageDeLaFiche(contents);
+      if (passage) return JSON.stringify({ extrait: [passage], contexte: [] });
+      const [citation] = citationsDeLaFiche(contents);
+      const texte = citation.texte === debut.trim() ? "Noé transporte le coffre noir vers le banc."
+        : citation.texte === fin ? "Lina suspend la lanterne rouge à la porte du quai."
+        : citation.texte === ancienDebut ? " Un quai. " : "UN QUAI !";
+      return JSON.stringify({ action: [{ texte, citations: [1] }], decor: [] });
+    });
+    outils.partiel = ({ scenes }) => livraisons.push(scenes);
+    const { scenes } = await decouperEnScenes(outils, recit, ["Lina", "Noé"]);
+    assert.equal(rereperages, 1);
+    assert.ok(livraisons.length > 0);
+    assert.ok(livraisons.every(livraison => indicesDescriptionsIdentiques(livraison).size === 0));
+    assert.equal(scenes.map(({ originalTextExcerpt }) => originalTextExcerpt).join(""), recit);
+    if (reparable) {
+      assert.deepEqual(scenes.map(({ originalTextExcerpt }) => originalTextExcerpt), [debut, fin]);
+      assert.equal(indicesDescriptionsIdentiques(scenes).size, 0);
+    } else {
+      assert.equal(scenes[1].originalTextExcerpt, ancienDebut);
+      assert.equal(indicesDescriptionsIdentiques(scenes).size, 2);
+    }
+  }
+});
+
+test("une fiche en retard ne décale ni le rang affiché ni le texte de la scène", async () => {
+  const { outils } = outilsFactices(repondeurDeuxPasses);
+  const generer = outils.generer;
+  const livraisons = [];
+  outils.generer = async (role, requete) => {
+    const reponse = await generer(role, requete);
+    if (requete.contents.includes("Scène 1 sur 4")) await new Promise(resolve => setTimeout(resolve, 10));
+    return reponse;
+  };
+  outils.partiel = ({ scenes }) => livraisons.push(scenes.map(({ title }) => title));
+  const { scenes } = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, ["Marie", "Paul"], []);
+  const titresFinaux = scenes.map(({ title }) => title);
+  assert.ok(livraisons.length > 0);
+  for (const titres of livraisons) assert.deepEqual(titres, titresFinaux.slice(0, titres.length));
+});
+
 test("les livraisons intermediaires ne transportent pas le recit entier", async () => {
   // Le navigateur relit ce tiroir toutes les deux secondes. Y laisser le passage
   // de chaque scene lui ferait retelecharger le roman complet a chaque sondage.
-  const { outils } = outilsFactices(repondeurDeuxPasses);
+  const { outils, requetes } = outilsFactices(repondeurDeuxPasses);
   const livraisons = [];
   outils.partiel = (donnees) => { livraisons.push(donnees.scenes); };
 
-  const resultat = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, ["Marie", "Paul"], []);
+  const contexteReprise = "Maria a longuement attendu derrière la porte bleue.\n\n";
+  const resultat = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, ["Marie", "Paul"], [], undefined, contexteReprise);
+  assert.ok(requetes[0].contents.includes(contexteReprise.trim()));
+  assert.ok(livraisons.length > 0);
 
   for (const livraison of livraisons) {
-    for (const scene of livraison) {
+    for (const [index, scene] of livraison.entries()) {
       assert.equal(scene.originalTextExcerpt, "", "Une livraison intermediaire ne porte aucun passage du recit");
       assert.ok(scene.title, "Elle porte en revanche de quoi afficher la carte");
+      assert.equal(RECIT_QUATRE_SCENES.slice(...scene.plageRecit), resultat.scenes[index].originalTextExcerpt);
     }
   }
 
@@ -377,19 +702,149 @@ test("les livraisons intermediaires ne transportent pas le recit entier", async 
   );
 });
 
-test("une fiche qui echoue laisse une scene a reprendre, avec son passage intact", async () => {
+test("une fiche qui échoue arrive dans le Script avec un brouillon tiré de son extrait", async () => {
   const { outils } = outilsFactices((appel, contents) => {
     if (appel === 1) return JSON.stringify(CARTE_QUATRE_SCENES);
-    if (/foret sombre, Paul/.test(contents)) throw new Error("503 Service Unavailable");
+    if (/foret sombre, Paul/.test(passageDeLaFiche(contents) || "")) throw new Error("503 Service Unavailable");
     return repondeurDeuxPasses(appel, contents);
   });
+  const livraisons = [];
+  outils.partiel = ({ scenes }) => livraisons.push(scenes);
 
   const resultat = await decouperEnScenes(outils, RECIT_QUATRE_SCENES, ["Marie", "Paul"], []);
 
   assert.equal(resultat.scenes.length, 4, "Un echec de fiche ne doit pas faire disparaitre la scene");
-  const enPanne = resultat.scenes.find((s) => /reprendre/.test(s.title));
-  assert.ok(enPanne, "La scene en echec doit etre marquee a reprendre");
-  assert.ok(enPanne.originalTextExcerpt.includes("foret sombre"), "Son passage du recit doit etre conserve");
+  const enPanne = resultat.scenes[1];
+  assert.equal(enPanne.descriptionProvisoire, true);
+  assert.ok(enPanne.originalTextExcerpt.includes("foret sombre"));
+  assert.equal(enPanne.description, enPanne.originalTextExcerpt.trim());
+  assert.ok(livraisons.length);
+  assert.ok(livraisons.flat().every(({ description }) => description.trim()));
+});
+
+test("le Script affiche le décor seul ou conserve les détails que la reformulation a oubliés", async () => {
+  const premier = "Le mur est en pierre grise.";
+  const second = "Trois lanternes éclairent la porte.";
+  const recit = premier + " " + second;
+  for (const complete of [true, false]) {
+    const { outils } = outilsFactices((_appel, contents) => {
+      if (contents.includes("Tu es scenariste")) return JSON.stringify({ scenes: [{ title: "L’entrée", debutCitation: premier }] });
+      if (passageDeLaFiche(contents)) return JSON.stringify({ extrait: [premier, second], contexte: [] });
+      return JSON.stringify({
+        action: [],
+        decor: [
+          { texte: "Un mur de pierre grise.", citations: [1] },
+          ...(complete ? [{ texte: "La porte est éclairée par trois lanternes.", citations: [2] }] : []),
+        ],
+      });
+    });
+    const { scenes: [scene] } = await decouperEnScenes(outils, recit, []);
+    assert.equal(scene.originalTextExcerpt, recit);
+    if (complete) {
+      assert.equal(scene.description, "Un mur de pierre grise.\nLa porte est éclairée par trois lanternes.");
+      assert.equal(scene.descriptionProvisoire, undefined);
+    } else {
+      assert.equal(scene.description, second);
+      assert.equal(scene.environmentDetail, "Un mur de pierre grise.");
+      assert.equal(scene.descriptionProvisoire, true);
+    }
+  }
+});
+
+test("une citation exacte ne suffit pas à valider un contresens dans un dialogue", async () => {
+  const extrait = "« Hier, au port, Nadir portait des gants rouges », dit Lise.";
+  const moment = "Nadir portait des gants rouges";
+  const contresens = "Lise enfile des gants bleus au moulin.";
+  for (const verdicts of [[{ numero: 1, fidele: false }], [], null]) {
+    let controles = 0;
+    const { outils } = outilsFactices((_appel, contents) => {
+      if (contents.includes("Tu es scenariste")) return JSON.stringify({ scenes: [{
+        title: "Les gants de Nadir", debutCitation: extrait, momentCitation: moment,
+      }] });
+      if (passageDeLaFiche(contents)) return JSON.stringify({ extrait: [moment], contexte: [] });
+      return JSON.stringify({ action: [{ texte: contresens, citations: [1] }], decor: [] });
+    }, ([{ dossier }]) => {
+      controles++;
+      assert.equal(dossier.description, contresens);
+      assert.equal(dossier.extrait, extrait);
+      assert.ok(dossier.citations[0].dansDialogue);
+      if (verdicts === null) throw new Error("Contrôle indisponible");
+      return { verdicts };
+    });
+    const { scenes: [scene] } = await decouperEnScenes(outils, extrait, []);
+    assert.equal(controles, 1);
+    assert.equal(scene.momentIllustration, moment);
+    assert.equal(scene.description, extrait);
+    assert.equal(scene.descriptionProvisoire, true);
+    assert.deepEqual(scene.sourcesVisuelles, [{ texte: moment, origine: "extrait" }]);
+  }
+});
+
+test("les verdicts des reformulations sont groupés et seules les fiches qualifiées sont livrées", async () => {
+  const extraits = Array.from({ length: 12 }, (_, i) =>
+    `Au repère ${i + 1}, Nora ferme la fenêtre de la petite cabine.`);
+  const tailles = [];
+  const livraisons = [];
+  const { outils } = outilsFactices((_appel, contents) => {
+    if (contents.includes("Tu es scenariste")) return JSON.stringify({ scenes: extraits.map((extrait, i) => ({
+      title: `Repère ${i + 1}`, debutCitation: extrait, momentCitation: extrait,
+    })) });
+    const passage = passageDeLaFiche(contents);
+    if (passage) return JSON.stringify({ extrait: [passage], contexte: [] });
+    const [citation] = citationsDeLaFiche(contents);
+    const nombre = citation.texte.match(/\d+/u)[0];
+    const geste = nombre === "1" || nombre === "12" ? "ouvre" : "ferme";
+    return JSON.stringify({ action: [{
+      texte: `Nora ${geste} la fenêtre de la petite cabine au repère ${nombre}.`, citations: [1],
+    }], decor: [] });
+  }, (lot) => {
+    tailles.push(lot.length);
+    return { verdicts: lot.flatMap(({ numero, dossier }) => {
+      if (dossier.description.endsWith(" 1.")) return [{ numero, fidele: false }];
+      if (dossier.description.endsWith(" 12.")) return [{ numero, fidele: true }, { numero, fidele: true }];
+      return [{ numero, fidele: true }];
+    }) };
+  });
+  outils.partiel = ({ scenes }) => livraisons.push(scenes.map(({ description }) => description));
+  const { scenes } = await decouperEnScenes(outils, extraits.join("\n"), ["Nora"], [], extraits.length);
+  assert.deepEqual(tailles, [4, 8]);
+  assert.equal(scenes[0].description, extraits[0]);
+  assert.equal(scenes[0].descriptionProvisoire, true);
+  assert.equal(scenes[11].description, extraits[11]);
+  assert.equal(scenes[11].descriptionProvisoire, true);
+  assert.ok(livraisons.length > 0);
+  assert.ok(livraisons.every(livraison => !livraison.some(description => description.startsWith("Nora ouvre"))));
+});
+
+test("soixante descriptions verbatim sont contrôlées dans huit lots", async () => {
+  const extraits = Array.from({ length: 60 }, (_, i) =>
+    `Au repère ${i + 1}, la gardienne déplace une lanterne sur une table de bois.`);
+  const { requetes, outils } = outilsFactices((_appel, contents) => {
+    if (contents.includes("Tu es scenariste")) return JSON.stringify({ scenes: extraits.map((extrait, i) => ({
+      title: `Repère ${i + 1}`, debutCitation: extrait, momentCitation: extrait,
+    })) });
+    const passage = passageDeLaFiche(contents);
+    if (passage) return JSON.stringify({ extrait: [passage], contexte: [] });
+    const [citation] = citationsDeLaFiche(contents);
+    return JSON.stringify({ action: [{ texte: citation.texte, citations: [1] }], decor: [] });
+  });
+  const { scenes } = await decouperEnScenes(outils, extraits.join("\n\n"), [], [], 60);
+  assert.equal(scenes.length, 60);
+  assert.ok(scenes.every(({ descriptionProvisoire }) => !descriptionProvisoire));
+  assert.equal(requetes.filter(requete => requete.role === "texteRapide").length, 8);
+  assert.equal(requetes.length, 129);
+});
+
+test("une ancienne scène récupère son texte sans remplacer une description déjà écrite", () => {
+  const scene = { title: "Le quai", description: "  ", originalTextExcerpt: "Noé marche le long du quai." };
+  assert.deepEqual(completerDescriptionScene(scene), {
+    ...scene,
+    description: scene.originalTextExcerpt,
+    descriptionProvisoire: true,
+  });
+  const avecDescription = { ...scene, description: "Noé longe le quai." };
+  assert.equal(completerDescriptionScene(avecDescription), avecDescription);
+  assert.equal(completerDescriptionScene({ ...scene, environmentDetail: "Le quai est brumeux." }).description, "Le quai est brumeux.");
 });
 
 // ---------------------------------------------------------------------------
@@ -560,13 +1015,12 @@ test("les taches longues tournent dans la fonction d'arriere-plan et deposent le
 });
 
 test("le navigateur suit l'avancement au lieu d'attendre une reponse directe", () => {
-  const corps = corpsDeLaFonction("executerEnArrierePlan", CLIENT);
-  const attente = corpsDeLaFonction("attendreTache", CLIENT);
-  assert.match(corps, /URL_LANCEMENT/, "Le navigateur doit lancer la fonction d'arriere-plan");
-  assert.match(corps, /attendreTache\(jobId/, "Le navigateur suit le travail qui vient d’être lancé");
-  assert.match(attente, /URL_STATUT/, "Le navigateur consulte l’état de la tâche");
-  assert.match(attente, /onProgress\(statut\.etape\)/, "L’avancement est transmis à l’interface");
-  assert.match(attente, /onPartial\(statut\.partiel\)/, "Les scènes prêtes remontent avant la fin");
+  const preparation = corpsDeLaFonction("preparerAnalyse", CLIENT);
+  const attente = corpsDeLaFonction("suivreAnalyse", CLIENT);
+  assert.match(preparation, /URL_LANCEMENT/, "Le navigateur doit lancer la fonction d'arriere-plan");
+  assert.match(attente, /lireEtatAnalyse\(travail\.jobId/, "Le navigateur consulte l’état du travail suivi");
+  assert.match(attente, /onProgress\?\.\(etape\)/, "L’avancement est transmis à l’interface");
+  assert.match(attente, /onPartial\?\.\(partiel\)/, "Les scènes prêtes remontent avant la fin");
 
   const scenes = corpsDeLaFonction("analyzeScenes", CLIENT);
   assert.match(scenes, /tache: "scenes"/, "Le decoupage en scenes doit passer par le rail d'arriere-plan");
@@ -776,11 +1230,13 @@ test("les fiches suivent la variante B : texte exhaustif plus resume court", () 
   assert.ok((PARTAGE.match(/promptImage: \{ type: (outils\.)?Type\.STRING \}/g) || []).length >= 4);
 });
 
-test("un trait absent du recit s'ecrit « non précisé », il n'est pas invente", () => {
+test("les fiches de référence signalent les traits manquants et les scènes les omettent", () => {
   // Une invention de fiche finit dessinee : le phare raye de la demonstration.
   assert.match(PARTAGE, /ecris « non précisé »/);
-  // Chaque consigne qui redige une fiche reprend la regle commune.
-  assert.ok((PARTAGE.match(/\$\{CONSIGNES_FICHES\}/g) || []).length >= 6, "inventaire, scene, trois recherches, relecture");
+  assert.match(PARTAGE, /Omet toute\s+mention d'information manquante/);
+  for (const nom of ["decouperEnScenes", "trouverScenesManquantes"]) {
+    assert.doesNotMatch(corpsDeLaFonction(nom, PARTAGE), /\$\{CONSIGNES_FICHES\}/);
+  }
 });
 
 test("aucun exemple concret de traduction ne traine dans les consignes", () => {

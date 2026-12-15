@@ -1,3 +1,4 @@
+import { t } from './langue.ts';
 /**
  * Petit centre de notifications maison.
  *
@@ -88,8 +89,8 @@ export const confirmer = (
       id: identifiant(),
       titre,
       message,
-      libelleConfirmer: options.libelleConfirmer || "Confirmer",
-      libelleAnnuler: options.libelleAnnuler || "Annuler",
+      libelleConfirmer: options.libelleConfirmer || t("Confirmer"),
+      libelleAnnuler: options.libelleAnnuler || t("Annuler"),
       dangereux: options.dangereux ?? false,
       resoudre: (accepte: boolean) => {
         confirmation = null;

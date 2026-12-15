@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { t } from '../services/langue';
 
 interface AnalysisConfigModalProps {
   type: 'character' | 'scene';
@@ -22,21 +23,10 @@ interface AnalysisConfigModalProps {
 const QUANTITE_MIN = 1;
 const QUANTITE_MAX = 60;
 
-/**
- * Longueur de récit qui justifie en gros une scène.
- *
- * Sert seulement à proposer un ordre de grandeur dans le mode « Automatique
- * chiffré ». Le vrai découpage ne divise plus le texte : c'est le modèle qui
- * repère où les scènes commencent, au changement de lieu, de moment ou de
- * personnages.
- */
+/** Ordre de grandeur pour la valeur initiale du champ manuel. */
 const CARACTERES_PAR_SCENE = 7_000;
 
-/** Conversion approximative en pages, pour que le chiffre parle à quelqu'un. */
-const CARACTERES_PAR_PAGE = 1_800;
-
-/** Ce que la longueur du récit laisse attendre, à titre indicatif. */
-const scenesJustifiees = (longueur: number) =>
+const nombreInitialDeScenes = (longueur: number) =>
   Math.max(4, Math.min(QUANTITE_MAX, Math.round(longueur / CARACTERES_PAR_SCENE)));
 
 const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueurRecit, onConfirm, onCancel }) => {
@@ -44,15 +34,9 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
   const longueur = longueurRecit ?? 0;
   const connaitLeRecit = pourScenes && longueur > 0;
 
-  // Un ordre de grandeur, plus un plafond de sécurité : depuis que le découpage
-  // tourne sur la fonction d'arrière-plan et ses 15 minutes, le nombre de scènes
-  // n'est plus limité par le temps accordé au serveur.
-  const justifiees = scenesJustifiees(longueur);
-  const pages = Math.max(1, Math.round(longueur / CARACTERES_PAR_PAGE));
-
   const [mode, setMode] = useState<'auto' | 'manual'>('auto');
   const [count, setCount] = useState<number>(
-    type === 'character' ? 5 : connaitLeRecit ? justifiees : 10
+    type === 'character' ? 5 : connaitLeRecit ? nombreInitialDeScenes(longueur) : 10
   );
 
   const boutonRef = useRef<HTMLButtonElement>(null);
@@ -72,18 +56,14 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
   const handleConfirm = () => {
       if (mode === 'manual') return onConfirm(borner(count));
 
-      // « Automatique » renvoie null : le serveur laisse alors le modèle décider
-      // du nombre de scènes d'après la structure du récit. Un nombre calculé ici
-      // par division redonnerait le découpage arithmétique qu'on vient de
-      // supprimer, et couperait des scènes en deux.
       onConfirm(null);
   };
 
-  const titre = type === 'character' ? 'Analyse des personnages' : 'Analyse des scènes';
+  const titre = type === 'character' ? t("Analyse des personnages") : t("Analyse des scènes");
 
   return (
     <div
-      className="fixed inset-0 bg-dark/90 backdrop-blur-sm z-[70] flex items-center justify-center p-4"
+      className="fixed inset-0 bg-dark/90 backdrop-blur-sm z-[110] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="titre-analyse"
@@ -96,14 +76,14 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
             </div>
             <h3 id="titre-analyse" className="text-xl font-bold text-white">{titre}</h3>
             <p className="text-slate-400 text-sm mt-1">
-                Comment souhaitez-vous que l'IA procède ?
+                {t("Comment souhaitez-vous que l'IA procède ?")}
             </p>
         </div>
 
         {/* Des vrais boutons radio plutôt que des div cliquables : les anciennes
             options n'étaient atteignables ni au clavier ni au lecteur d'écran. */}
         <fieldset className="p-6 space-y-4 border-0">
-            <legend className="sr-only">Méthode d'analyse</legend>
+            <legend className="sr-only">{t("Méthode d'analyse")}</legend>
 
             <label
                 className={`p-4 rounded-xl border cursor-pointer transition flex items-center gap-4 ${mode === 'auto' ? 'bg-primary/10 border-primary' : 'bg-dark/50 border-slate-700 hover:border-slate-500'}`}
@@ -120,20 +100,12 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
                     {mode === 'auto' && <span className="w-3 h-3 rounded-full bg-primary"></span>}
                 </span>
                 <span>
-                    <span className="text-white font-bold text-sm block">Automatique (recommandé)</span>
+                    <span className="text-white font-bold text-sm block">{t("Automatique (recommandé)")}</span>
                     <span className="text-xs text-slate-400">
                         {pourScenes
-                            ? connaitLeRecit
-                                ? `L'IA découpe où les scènes commencent vraiment. Votre récit fait ${pages} page${pages > 1 ? 's' : ''} environ, comptez ${justifiees} scènes à peu près.`
-                                : "L'IA découpe le récit là où les scènes commencent vraiment."
-                            : "L'IA détecte tous les éléments importants."}
+                            ? t("L’IA repère chaque action ou description distincte, y compris dans les dialogues, puis reformule les détails de chaque extrait.")
+                            : t("L'IA détecte tous les éléments importants.")}
                     </span>
-                    {pourScenes && (
-                        <span className="text-xs text-slate-500 block mt-2">
-                            Recommandé : le nombre suit alors la structure de l'histoire au lieu d'être
-                            imposé, ce qui évite qu'une scène soit coupée en deux pour tenir le compte.
-                        </span>
-                    )}
                 </span>
             </label>
 
@@ -153,8 +125,8 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
                         {mode === 'manual' && <span className="w-3 h-3 rounded-full bg-primary"></span>}
                     </span>
                     <span>
-                        <span className="text-white font-bold text-sm block">Définir une quantité</span>
-                        <span className="text-xs text-slate-400">Force l'IA à trouver un nombre précis.</span>
+                        <span className="text-white font-bold text-sm block">{t("Définir une quantité")}</span>
+                        <span className="text-xs text-slate-400">{t("Force l'IA à trouver un nombre précis.")}</span>
                     </span>
                 </label>
 
@@ -165,11 +137,11 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
                             onClick={() => setCount((c) => borner(c - 1))}
                             disabled={count <= QUANTITE_MIN}
                             className="w-9 h-9 rounded bg-slate-700 text-white hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                            aria-label="Un de moins"
+                            aria-label={t("Un de moins")}
                         >-</button>
 
                         <label htmlFor="quantite-analyse" className="sr-only">
-                            Nombre d'éléments à trouver, entre {QUANTITE_MIN} et {QUANTITE_MAX}
+                            {t("Nombre d'éléments à trouver, entre") + " "}{QUANTITE_MIN}{" " + t("et") + " "}{QUANTITE_MAX}
                         </label>
                         <input
                             id="quantite-analyse"
@@ -189,10 +161,10 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
                             onClick={() => setCount((c) => borner(c + 1))}
                             disabled={count >= QUANTITE_MAX}
                             className="w-9 h-9 rounded bg-slate-700 text-white hover:bg-slate-600 disabled:opacity-40 disabled:cursor-not-allowed"
-                            aria-label="Un de plus"
+                            aria-label={t("Un de plus")}
                         >+</button>
 
-                        <span className="text-[11px] text-slate-400">sur {QUANTITE_MAX} au maximum</span>
+                        <span className="text-[11px] text-slate-400">{t("sur") + " "}{QUANTITE_MAX}{" " + t("au maximum")}</span>
                     </div>
                 )}
 
@@ -201,8 +173,7 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
                     l'interdire : c'est parfois exactement ce qu'on veut. */}
                 {pourScenes && mode === 'manual' && (
                     <p className="text-xs text-amber-300/90 mt-3 pl-10">
-                        Avec un nombre imposé, l'IA s'y tient : elle regroupe ou divise des moments du
-                        récit pour tomber juste. Le découpage automatique suit mieux l'histoire.
+                        {t("Avec un nombre imposé, des actions ou des descriptions peuvent être regroupées dans un même extrait.")}
                     </p>
                 )}
             </div>
@@ -210,14 +181,14 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
 
         <div className="p-4 bg-dark/30 border-t border-slate-700 flex justify-end gap-3">
             <button onClick={onCancel} className="px-4 py-2.5 min-h-[44px] text-slate-300 hover:text-white text-sm">
-                Annuler
+                {t("Annuler")}
             </button>
             <button
                 ref={boutonRef}
                 onClick={handleConfirm}
                 className="px-6 py-2.5 min-h-[44px] bg-primary hover:bg-primary-hover text-white rounded-lg font-bold shadow-lg flex items-center gap-2"
             >
-                {type === 'character' ? 'Lancer le casting' : 'Lancer le storyboard'}
+                {type === 'character' ? t("Lancer le casting") : t("Lancer le storyboard")}
                 <i className="fas fa-arrow-right" aria-hidden="true"></i>
             </button>
         </div>

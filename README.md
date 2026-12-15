@@ -6,24 +6,18 @@ illustrations correspondantes, puis compose un livre exportable en PDF, en EPUB 
 
 ## Ce dont vous avez besoin
 
-- Node.js 22.12 ou plus récent
+- Node.js 24.16.0, défini dans `.node-version` et utilisé sur GitHub Actions et Netlify
 - Une clé API Gemini ou OpenAI pour les fonctions IA. La démonstration et les projets déjà générés restent consultables sans clé.
 
 ## Démarrer
 
 ```bash
-npm install
-npm run dev               # démarre l'interface
+npm ci
+npm run dev
 ```
 
-L'application s'ouvre sur `http://localhost:3000`.
-
-Pour tester les fonctions IA en local, démarrez Netlify Dev. Les appels
-restent sur la même origine et sont traités par les fonctions locales.
-
-```bash
-npx netlify dev           # interface et fonctions sur http://localhost:8888
-```
+Ouvrez `http://localhost:3000`. Le plugin Netlify pour Vite sert les fonctions
+IA sur la même adresse que l’interface.
 
 ## Comment l'analyse d'un récit fonctionne
 
@@ -31,9 +25,9 @@ Les fonctions Netlify se partagent le travail selon sa durée.
 
 | Serveur | Budget | Ce qu'il fait |
 |---|---|---|
-| Edge Function `netlify/edge-functions/gemini.ts` | environ 35 s | Validation des accès, fiches courtes, discussion, images Gemini, préparation des images OpenAI |
+| Edge Function `netlify/edge-functions/gemini.ts` | 40 s pour les en-têtes | Validation des accès, fiches courtes, discussion et préparation des travaux d’image |
 | Fonction d'arrière-plan `netlify/functions/analyse-background.mts` | 15 min | Analyse du récit, bible graphique et découpage en scènes |
-| Fonction d'arrière-plan `netlify/functions/openai-image-background.mts` | 15 min | Génération et retouche des illustrations OpenAI |
+| Fonction d'arrière-plan `netlify/functions/openai-image-background.mts` | 15 min | Génération et retouche des illustrations Gemini et OpenAI |
 
 L'analyse vivait au départ dans l'Edge Function. Elle en a été sortie le
 25 août 2026 : le seul appel final au modèle demande une trentaine de secondes,
@@ -43,9 +37,38 @@ L'import échouait alors en `Erreur serveur (500)`, dont le corps disait
 
 Une fonction d'arrière-plan ne peut rien renvoyer à celui qui l'appelle : Netlify
 lui répond `202` tout de suite. Elle dépose donc son avancement puis son résultat
-dans Netlify Blobs, et le navigateur vient les lire toutes les deux secondes via
+dans Netlify Blobs, et le navigateur vient les lire à intervalles croissants via
 `netlify/functions/analyse-statut.mts`. C'est ce qui alimente le texte
 « Lecture du récit : 4 tranches sur 12 » pendant l'attente.
+
+L’import présente le texte extrait avant le lancement. Les PDF scannés
+nécessitent une couche de texte et l’import lit jusqu’à 500 pages. Un PDF
+bref et lisible peut être analysé. Les fichiers texte prennent en charge
+UTF-8, les fichiers UTF-16 avec marque d’ordre des octets et les textes Windows-1252.
+Le corps JSON d’une analyse est mesuré en octets. S’il dépasse le seuil d’envoi direct,
+le navigateur effectue un dépôt temporaire privé et transmet son identifiant
+au traitement d’arrière-plan.
+
+Le projet garde le nombre de pages PDF lues et la liste des pages sans texte.
+Quand une partie de l’inventaire échoue, les fiches obtenues restent visibles
+et « Reprendre les parties manquantes » relance les tranches en défaut.
+Le livre affiche les passages sans scène, les scènes hors ordre et les
+extraits absents. Si le texte source est incomplet, l’export demande une
+confirmation et indique la sélection sur la couverture et dans le nom.
+
+Après un rechargement, rouvrez le récit dans le même navigateur pour retrouver
+le suivi et récupérer le résultat disponible. Le navigateur conserve l’identifiant
+du travail par récit. Le serveur exécute une seule fois les livraisons portant
+le même identifiant et conserve leur état pendant environ une heure. Une
+tâche planifiée recherche les travaux et dépôts expirés toutes les 15 minutes.
+Les journaux techniques comptent les traitements, les appels au fournisseur
+et leur durée sans enregistrer le contenu des récits ni les clés.
+
+« Arrêter l’analyse » envoie une demande au serveur. Celui-ci empêche le
+démarrage s’il reçoit la demande en premier. Si le traitement a débuté, il
+confirme l’interruption après la fin des appels IA déjà envoyés. L’interface
+indique aussi quand le serveur avait terminé ou quand l’interruption reste
+non confirmée.
 
 Les consignes d’analyse et les modèles Gemini vivent dans
 `netlify/shared/analyse.ts`. Les modèles OpenAI sont définis dans
@@ -57,9 +80,11 @@ Depuis l’accueil, choisissez « Connexion » puis « Créer un compte ».
 Confirmez votre adresse e-mail et connectez-vous. Les récits ouverts dans le
 compte se synchronisent automatiquement sur vos appareils. « Mon compte » →
 « Copier mes récits locaux » permet de transférer les récits de cet appareil
-en gardant leurs originaux. Une sauvegarde de compte accepte jusqu’à 96 Mio
-compressés par récit. En cas de conflit entre deux appareils, exportez vos
-modifications avant de rouvrir le récit.
+en gardant leurs originaux. Les modifications sont gardées dans un brouillon
+IndexedDB avant la synchronisation. Les illustrations sont transférées à leur
+ajout ou à leur remplacement. Le reste du récit est envoyé en gzip, dans une
+limite totale de 96 Mio par récit. En cas de conflit, « Brouillons locaux »
+permet de récupérer une copie de vos modifications depuis l’accueil.
 
 Dans « Accès IA », une clé personnelle saisie après connexion est vérifiée
 puis enregistrée dans le coffre du compte avec un chiffrement AES-256-GCM.
@@ -103,7 +128,7 @@ depuis le portfolio intégré.
 
 Renseignez `CHARACGEN_OPENAI_ACCOUNT_EMAIL` avec l’adresse confirmée du compte
 CharacGen et `OPENAI_API_KEY` avec la clé du projet OpenAI. En local, placez
-ces valeurs dans `.env` et lancez Netlify Dev. Pour la production, configurez
+ces valeurs dans `.env` et lancez `npm run dev`. Pour la production, configurez
 les deux variables avec le périmètre *Functions* et redéployez après avoir
 activé Netlify Identity et le stockage des comptes.
 
@@ -176,6 +201,18 @@ visiteur, dans le navigateur.
 Le menu *Sauvegarder* permet en plus d'exporter un fichier `.json` rechargeable
 et une archive `.zip` de toutes les images.
 
+Le storyboard reprend les travaux d’illustration disponibles dans le même
+navigateur. Une correction visuelle marque la planche à vérifier. Le panneau
+de scène permet de valider, régénérer, retoucher ou restaurer une version.
+Pour une grande série, relisez une planche d’essai avant de lancer le reste.
+Un récit peut avancer jusqu’au Script avec un casting vide. Dans le Script,
+vérifiez les descriptions provisoires et les extraits incertains pour lancer
+leurs planches. Le Livre demande une confirmation pour exporter les scènes ou
+illustrations encore à vérifier et identifie cette version de travail dans le
+nom du fichier, sur la couverture et dans les scènes concernées.
+Le découpage précédent reste restaurable et les scènes dont l’extrait est
+identique gardent leur travail lors d’un remplacement.
+
 ## Organisation des fichiers
 
 ```
@@ -206,23 +243,24 @@ tourne sous Node et le charge depuis `node_modules`. Un test garde cette règle.
 ## Commandes
 
 ```bash
-npm run dev          # interface seule, sans les fonctions Netlify
-npx netlify dev      # interface + Edge Function en local, pour modifier la fonction
+npm run dev          # interface et fonctions Netlify sur localhost:3000
 npm run build        # compile dans dist/
 npm run type-check   # vérifie les types du navigateur et des fonctions Node
 npm run check:edge   # vérifie les types de l'Edge Function, sous Deno
 npm test             # découpage du texte, prompts, gardes d'entrée
-npm run verify       # les quatre d'affilée, avant de déployer
+npm run verify       # types, tests Node et compilation du site
 ```
 
-**`npm run check:edge` demande Deno.** Le `tsconfig.json` exclut
+**`npm ci` installe aussi Deno pour `npm run check:edge`.** Le `tsconfig.json` exclut
 `netlify/edge-functions` : ce code tourne sous Deno, importe le SDK Google par
 URL et utilise le global `Netlify`, trois choses que le TypeScript du navigateur
 ne sait pas résoudre. Le fichier le plus sensible du projet, le seul à manipuler
 la clé API, n'était donc vérifié par rien avant d'être mis en ligne. Deno le
-vérifie avec la carte d'imports de `netlify/edge-functions/deno.check.json`,
-qui reproduit celle que Netlify fournit à l'exécution. Ce fichier ne s'appelle
-pas `deno.json` exprès : il ne doit rien changer au build ni au déploiement.
+vérifie avec la carte d'imports de `netlify/edge-functions/deno.check.json`
+et le verrou `deno.check.lock`. Pour mettre à jour le SDK Google ou celui de
+Netlify Blobs, alignez les versions npm et Deno, régénérez le verrou avec
+`deno check --frozen=false --allow-import --config netlify/edge-functions/deno.check.json netlify/edge-functions/gemini.ts`
+puis exécutez `npm run verify:publication`.
 
 ## À propos des tests
 
@@ -237,7 +275,61 @@ fichiers : ils appellent réellement les fonctions de `netlify/shared/analyse.ts
 et vérifient leur sortie. C'est ce qui permet de détecter une perte de contenu,
 qu'une simple lecture de chaîne ne voit pas.
 
-Lancez `npm run verify` après toute modification du dossier `netlify/`.
+## Vérifier et publier une révision
+
+```bash
+npm ci
+npx playwright install --only-shell chromium
+npm audit --omit=dev
+npm run verify:publication
+```
+
+Le build Netlify exécute `npm run verify`, puis le plugin local
+contrôle les livrables avant leur envoi. Chaque ZIP déclaré dans le manifeste
+est extrait hors du dépôt. Un processus Node charge le lanceur Lambda et sa
+fonction applicative depuis le ZIP extrait. Les routes et les empreintes des
+fichiers du bundle Edge sont vérifiées après l’empaquetage. Les scénarios
+Playwright servent le dossier de publication et vérifient, sur ordinateur
+et mobile, l’import, la reprise et l’arrêt d’une analyse, la sauvegarde en
+cas de conflit, la démonstration et les trois formats d’export. Le PDF utilise
+une police embarquée couvrant le latin, le grec, le cyrillique et le
+vietnamien. Le Web est relu hors ligne et la CI valide aussi l’EPUB avec
+EPUBCheck. Les comptes et fournisseurs de ces scénarios sont simulés.
+
+Le contrôle GitHub **Types, tests et compilation** exécute également ces
+vérifications et l’audit des dépendances de production. Dans le workflow
+**Vérifications** sur `main`, choisissez le déploiement de préversion ou la
+publication de production. La préversion utilise un projet Netlify distinct
+(`NETLIFY_PREVIEW_SITE_ID`) et un alias déterminé par le SHA. La production
+utilise `NETLIFY_SITE_ID`. Le job attend la réussite des contrôles et exige
+le secret GitHub `NETLIFY_AUTH_TOKEN`.
+
+Le même build contrôle les archives avant l’envoi et conserve leurs empreintes.
+Après le déploiement, le job compare les fichiers servis, vérifie les routes
+sans appel IA et confirme le runtime Node 24 des fonctions. Configurez
+`AWS_LAMBDA_JS_RUNTIME=nodejs24.x` sur Netlify si le runtime observé diffère.
+Les uploads manuels et la commande `netlify deploy --no-build` contournent le
+plugin Netlify et la vérification GitHub. [Runtime des fonctions Netlify](https://docs.netlify.com/build/functions/configuration/#nodejs-version-for-runtime)
+
+Pour comparer les essais, conservez leurs événements techniques et lancez
+`node scripts/bilan-mesures.mjs journaux.log`. Le tableau donne les appels,
+les unités retournées, la médiane et le 95e percentile des durées observées.
+Le coût facturé se vérifie dans le relevé du prestataire.
+
+### Dépendances de production examinées
+
+| Paquet | Mise à jour | Usage dans CharacGen |
+|---|---|---|
+| `@fastify/busboy` | 3.2.0 → 3.2.7 | Analyse multipart dans la chaîne des utilitaires Netlify. Le paquet est absent des ZIP inspectés. [Avis GitHub](https://github.com/advisories/GHSA-x8mw-p69m-v3mx) |
+| `dompurify` | 3.4.14 → 3.5.1 | Dépendance facultative de jsPDF, neutralisée par l’alias Vite. L’export compose les pages avec les primitives PDF. [Avis GitHub](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j) |
+| `protobufjs` | 7.6.5 → 7.6.6 | Dépendance du SDK Google sous Node, absente des ZIP inspectés. Le code appelle `models.generateContent`. [Avis GitHub](https://github.com/advisories/GHSA-vr58-973w-rrxh) |
+| `ws` | 8.21.0 → 8.23.2 | Dépendance du SDK Google incluse dans l’archive de la fonction d’analyse. CharacGen utilise l’API de génération HTTP. [Avis GitHub](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) |
+
+`npm audit --omit=dev` couvre les paquets npm de production du lockfile.
+La CI contrôle aussi les alertes élevées et critiques de l’outillage de
+développement. Le contrôle Deno verrouille également les types Netlify
+versionnés. Les imports Edge par URL et la chaîne du CLI déployé restent
+distincts du rapport d’audit npm.
 
 ## Quand Google retire un modèle
 

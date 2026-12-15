@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import { FORMAT_LIVRE } from '../services/formats';
 import { AppStep } from '../types';
+import { t } from '../services/langue';
 
 interface OnboardingTourProps {
   step: AppStep;
@@ -11,7 +12,7 @@ interface OnboardingTourProps {
 const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: string; stepNumber: number }> = {
   [AppStep.UPLOAD]: {
     title: "Bienvenue dans le Studio",
-    content: "Tout commence ici. Importez un PDF ou un fichier texte. L'IA lit votre récit en entier pour en extraire les personnages et les lieux. Comptez une à deux minutes pour un roman.",
+    content: "Relisez le texte extrait, puis lancez l’inventaire des personnages et des lieux.",
     icon: "fa-file-import",
     stepNumber: 1
   },
@@ -47,7 +48,7 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
   },
   [AppStep.FINAL_BOOK]: {
     title: "Votre livre",
-    content: `Feuilletez le livre, puis choisissez « Exporter le livre » pour obtenir un PDF au format ${FORMAT_LIVRE.dimensions}, un EPUB ou une archive Web.`,
+    content: "Feuilletez le livre, puis choisissez « Exporter le livre » pour obtenir un PDF au format {0}, un EPUB ou une archive Web.",
     icon: "fa-book-open",
     stepNumber: 7
   }
@@ -83,7 +84,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
   if (!isVisible || !currentContent) return null;
 
   return (
-    <div className="conseil-flottant fixed bottom-8 right-8 z-[100] max-w-sm animate-blob-bounce">
+    <div className="conseil-flottant max-w-sm min-[901px]:fixed min-[901px]:bottom-8 min-[901px]:right-8 min-[901px]:z-[100] min-[901px]:animate-blob-bounce">
         <div className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden group hover:border-primary/50 transition-colors">
             
             {/* Header / Progress */}
@@ -97,7 +98,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
             <div className="p-5 relative">
                 <button 
                     onClick={handleDismiss}
-                    aria-label="Fermer ce conseil"
+                    aria-label={t("Fermer ce conseil")}
                     className="absolute top-2 right-2 text-slate-400 hover:text-white transition w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/10"
                 >
                     <i className="fas fa-times" aria-hidden="true"></i>
@@ -113,14 +114,14 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
                     <div className="flex-1 pr-4">
                         <div className="flex items-center gap-2 mb-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                Étape {currentContent.stepNumber}/{TOTAL_STEPS}
+                                {t("Étape") + " "}{currentContent.stepNumber}/{TOTAL_STEPS}
                             </span>
                         </div>
                         <h3 className="font-heading font-bold text-white text-lg mb-2 leading-tight">
-                            {currentContent.title}
+                            {t(currentContent.title)}
                         </h3>
                         <p className="text-sm text-slate-300 leading-relaxed font-light">
-                            {currentContent.content}
+                            {t(currentContent.content, FORMAT_LIVRE.dimensions)}
                         </p>
                     </div>
                 </div>
@@ -130,7 +131,7 @@ const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
                         onClick={handleDismiss}
                         className="text-xs font-bold text-white bg-white/10 hover:bg-white/20 px-5 py-3 min-h-[44px] rounded-full transition flex items-center gap-2"
                     >
-                        Continuer <i className="fas fa-chevron-right text-[10px]" aria-hidden="true"></i>
+                        {t("Continuer") + " "}<i className="fas fa-chevron-right text-[10px]" aria-hidden="true"></i>
                     </button>
                 </div>
             </div>

@@ -1,5 +1,13 @@
 import LZString from "lz-string";
 import { Character, Scene, Environment, AppStep, GenConfig } from "../types";
+import { detailImage } from "./images";
+import type { SuiviAnalyse } from "./tachesAnalyse";
+import { lirePerimetrePdf, type PerimetrePdf } from "./perimetreRecit";
+import type { SuiviInventaire } from "../netlify/shared/analyse";
+import { t } from './langue.ts';
+import type { StyleVisuel } from './seeds';
+
+export { detailImage };
 
 /**
  * Sauvegarde du projet.
@@ -22,7 +30,12 @@ export interface ProjetEnregistre {
   environments: Environment[];
   scenes: Scene[];
   stylePrompt: string;
+  styleVisuel?: StyleVisuel;
   fullText: string;
+  perimetrePdf?: PerimetrePdf;
+  suiviInventaire?: SuiviInventaire;
+  nombreScenesDemande?: number;
+  decoupagePrecedent?: Scene[];
   currentStep: AppStep;
   /**
    * Résolution des images, enregistrée depuis le 2026-08-26.
@@ -32,6 +45,12 @@ export interface ProjetEnregistre {
    * qui les contient encore s'ouvre normalement, ces champs sont ignorés.
    */
   resolution?: GenConfig['resolution'];
+  analyseAppliquee?: string;
+  decoupageSuivi?: { id: string; livrees: number };
+  relecturePersonnage?: { id: string; proposition: Partial<Character> };
+  propositionDecoupage?: { scenes: Scene[]; etat: "en-cours" | "prete" | "interrompue"; nombreDemande?: number };
+  propositionsScanner?: Scene[];
+  premierDecoupageIncomplet?: boolean;
   misAJourLe: number;
 }
 
@@ -51,9 +70,9 @@ const ouvrirVersion = (version?: number): Promise<IDBDatabase> =>
       if (!base.objectStoreNames.contains(NOM_MAGASIN)) base.createObjectStore(NOM_MAGASIN);
     };
     requete.onsuccess = () => resolve(requete.result);
-    requete.onerror = () => reject(requete.error || new Error("Ouverture de la base impossible."));
+    requete.onerror = () => reject(requete.error || new Error(t("Ouverture de la base impossible.")));
     requete.onblocked = () =>
-      reject(new Error("Une autre fenetre de l'application bloque la sauvegarde. Fermez les autres onglets."));
+      reject(new Error(t("Une autre fenetre de l'application bloque la sauvegarde. Fermez les autres onglets.")));
   });
 
 const ouvrirBase = (): Promise<IDBDatabase> => {
@@ -61,7 +80,7 @@ const ouvrirBase = (): Promise<IDBDatabase> => {
 
   basePromesse = (async () => {
     if (typeof indexedDB === "undefined") {
-      throw new Error("Ce navigateur ne permet pas la sauvegarde locale.");
+      throw new Error(t("Ce navigateur ne permet pas la sauvegarde locale."));
     }
 
     let base = await ouvrirVersion();
@@ -92,13 +111,13 @@ const ecrire = async (cle: string, valeur: unknown): Promise<void> => {
     const transaction = base.transaction(NOM_MAGASIN, "readwrite");
     transaction.objectStore(NOM_MAGASIN).put(valeur, cle);
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error || new Error("Ecriture impossible."));
+    transaction.onerror = () => reject(transaction.error || new Error(t("Ecriture impossible.")));
     transaction.onabort = () =>
       reject(
         new Error(
           transaction.error?.name === "QuotaExceededError"
-            ? "L'espace de sauvegarde du navigateur est plein. Exportez votre projet puis liberez de la place."
-            : "Sauvegarde interrompue."
+            ? t("L'espace de sauvegarde du navigateur est plein. Exportez votre projet puis liberez de la place.")
+            : t("Sauvegarde interrompue.")
         )
       );
   });
@@ -110,7 +129,7 @@ const relire = async <T>(cle: string): Promise<T | null> => {
     const transaction = base.transaction(NOM_MAGASIN, "readonly");
     const requete = transaction.objectStore(NOM_MAGASIN).get(cle);
     requete.onsuccess = () => resolve((requete.result as T) ?? null);
-    requete.onerror = () => reject(requete.error || new Error("Lecture impossible."));
+    requete.onerror = () => reject(requete.error || new Error(t("Lecture impossible.")));
   });
 };
 
@@ -124,6 +143,19 @@ const effacer = async (cle: string): Promise<void> => {
   });
 };
 
+export { relire as relireValeur, ecrire as ecrireValeur, effacer as supprimerValeur };
+
+export async function purgerSuivisImages(compte: string | undefined, projet: string): Promise<void> {
+  const base = await ouvrirBase();
+  const prefixe = `image:${compte ?? "local"}:${projet}:`;
+  return new Promise((resolve, reject) => {
+    const transaction = base.transaction(NOM_MAGASIN, "readwrite");
+    transaction.objectStore(NOM_MAGASIN).delete(IDBKeyRange.bound(prefixe, `${prefixe}\uffff`));
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Les projets
 //
@@ -136,6 +168,35 @@ const effacer = async (cle: string): Promise<void> => {
 
 const CLE_INDEX = "index_projets";
 const clePourProjet = (id: string) => `projet:${id}`;
+const cleSuiviAnalyse = (compte: string | undefined, id: string) => `analyse:${compte ?? "local"}:${id}`;
+
+export const lireSuiviAnalyse = (compte: string | undefined, id: string) =>
+  relire<SuiviAnalyse>(cleSuiviAnalyse(compte, id));
+
+// Une transaction de lecture-écriture arbitre les lancements de deux onglets.
+export const modifierSuiviAnalyse = async (
+  compte: string | undefined,
+  id: string,
+  modifier: (actuel: SuiviAnalyse | null) => SuiviAnalyse | null | undefined,
+): Promise<SuiviAnalyse | null> => {
+  const base = await ouvrirBase();
+  return new Promise((resolve, reject) => {
+    const cle = cleSuiviAnalyse(compte, id);
+    const transaction = base.transaction(NOM_MAGASIN, "readwrite");
+    const magasin = transaction.objectStore(NOM_MAGASIN);
+    const lecture = magasin.get(cle);
+    let suivi: SuiviAnalyse | null = null;
+    lecture.onsuccess = () => {
+      const actuel: SuiviAnalyse | null = lecture.result ?? null;
+      const suivant = modifier(actuel);
+      suivi = suivant === undefined ? actuel : suivant;
+      if (suivant === null) magasin.delete(cle);
+      else if (suivant) magasin.put(suivant, cle);
+    };
+    transaction.oncomplete = () => resolve(suivi);
+    transaction.onabort = () => reject(transaction.error ?? new Error(t("Le suivi de l’analyse n’a pas pu être enregistré.")));
+  });
+};
 
 /**
  * Ce que la page d'accueil a besoin de savoir d'un projet sans l'ouvrir.
@@ -265,7 +326,7 @@ export const listerProjets = async (): Promise<FicheProjet[]> => {
     const fiches = await lireIndex();
     return [...fiches].sort((a, b) => b.misAJourLe - a.misAJourLe);
   } catch (e) {
-    console.error("Liste des projets illisible", e);
+    console.error(t("Liste des projets illisible"), e);
     return [];
   }
 };
@@ -301,6 +362,81 @@ export const renommerProjet = async (id: string, titre: string): Promise<void> =
 /** Un identifiant pour un recit qui n'existe pas encore. */
 export const creerIdProjet = (): string => nouvelId();
 
+export interface FicheBrouillonCompte {
+  id: string;
+  titre: string;
+  misAJourLe: number;
+  version: string;
+}
+
+const prefixeBrouillons = (compte: string) => `brouillon-fiche:${encodeURIComponent(compte)}:`;
+const clesBrouillon = (compte: string, id: string) =>
+  [`${prefixeBrouillons(compte)}${id}`, `brouillon-projet:${encodeURIComponent(compte)}:${id}`] as const;
+
+export const ecrireBrouillonCompte = async (
+  compte: string, id: string, donnees: Omit<ProjetEnregistre, "misAJourLe">,
+): Promise<string> => {
+  const [cleFiche, cleProjet] = clesBrouillon(compte, id);
+  const misAJourLe = Date.now();
+  const version = nouvelId();
+  const fiche: FicheBrouillonCompte = { id, titre: donnees.titre || "Récit sans titre", misAJourLe, version };
+  const base = await ouvrirBase();
+  return new Promise((resolve, reject) => {
+    const transaction = base.transaction(NOM_MAGASIN, "readwrite");
+    const magasin = transaction.objectStore(NOM_MAGASIN);
+    magasin.put({ ...donnees, misAJourLe }, cleProjet);
+    magasin.put(fiche, cleFiche);
+    transaction.oncomplete = () => resolve(version);
+    transaction.onabort = () => reject(transaction.error || new Error(t("Écriture du brouillon interrompue.")));
+  });
+};
+
+export const listerBrouillonsCompte = async (compte: string): Promise<FicheBrouillonCompte[]> => {
+  const prefixe = prefixeBrouillons(compte);
+  const base = await ouvrirBase();
+  return new Promise((resolve, reject) => {
+    const requete = base.transaction(NOM_MAGASIN).objectStore(NOM_MAGASIN)
+      .getAll(IDBKeyRange.bound(prefixe, `${prefixe}\uffff`));
+    requete.onsuccess = () => resolve(requete.result.sort((a, b) => b.misAJourLe - a.misAJourLe));
+    requete.onerror = () => reject(requete.error);
+  });
+};
+
+export const lireBrouillonCompte = (compte: string, id: string) =>
+  relire<ProjetEnregistre>(clesBrouillon(compte, id)[1]);
+
+/** Une synchronisation terminée ne peut supprimer que la version qu'elle a envoyée. */
+export const effacerBrouillonCompte = async (compte: string, id: string, version: string): Promise<void> => {
+  const [cleFiche, cleProjet] = clesBrouillon(compte, id);
+  const base = await ouvrirBase();
+  return new Promise((resolve, reject) => {
+    const transaction = base.transaction(NOM_MAGASIN, "readwrite");
+    const magasin = transaction.objectStore(NOM_MAGASIN);
+    const lecture = magasin.get(cleFiche);
+    lecture.onsuccess = () => {
+      if (lecture.result?.version !== version) return;
+      magasin.delete(cleProjet);
+      magasin.delete(cleFiche);
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error || new Error(t("Suppression du brouillon interrompue.")));
+  });
+};
+
+/** Un décodeur LZString peut renvoyer du contenu même avec du texte brut. */
+const decoderTexteProjet = (valeur: unknown): string => {
+  if (typeof valeur !== "string" || !valeur) return "";
+  if (/^[A-Za-z0-9+/]+={0,3}$/u.test(valeur)) {
+    const texte = LZString.decompressFromBase64(valeur);
+    if (texte !== null && LZString.compressToBase64(texte) === valeur) return texte;
+  }
+  if (valeur.endsWith(" ")) {
+    const texte = LZString.decompressFromUTF16(valeur);
+    if (texte !== null && LZString.compressToUTF16(texte) === valeur) return texte;
+  }
+  return valeur;
+};
+
 /** Recupere une sauvegarde faite par l'ancienne version, dans localStorage. */
 const recupererAncienneSauvegarde = (): ProjetEnregistre | null => {
   try {
@@ -308,7 +444,6 @@ const recupererAncienneSauvegarde = (): ProjetEnregistre | null => {
     if (!brut) return null;
 
     const data = JSON.parse(brut);
-    const texte = data.fullText ? LZString.decompressFromUTF16(data.fullText) || data.fullText : "";
 
     return {
       titre: data.titre || "",
@@ -316,12 +451,12 @@ const recupererAncienneSauvegarde = (): ProjetEnregistre | null => {
       environments: data.environments || [],
       scenes: data.scenes || [],
       stylePrompt: data.stylePrompt || "",
-      fullText: texte,
+      fullText: decoderTexteProjet(data.fullText),
       currentStep: data.currentStep ?? AppStep.REVIEW_CHARS,
       misAJourLe: data.updatedAt || Date.now(),
     };
   } catch (e) {
-    console.error("Ancienne sauvegarde illisible", e);
+    console.error(t("Ancienne sauvegarde illisible"), e);
     return null;
   }
 };
@@ -396,7 +531,7 @@ export const estimerPoidsProjet = (
     fullText.length +
     characters.reduce((total, c) => total + poidsImage(c.imageUrl) + 500, 0) +
     environments.reduce((total, e) => total + poidsImage(e.imageUrl) + 500, 0) +
-    scenes.reduce((total, s) => total + poidsImage(s.imageUrl) + (s.originalTextExcerpt?.length || 0) + 500, 0)
+    scenes.reduce((total, s) => total + poidsImage(s.imageUrl) + poidsImage(s.imagePrecedente) + (s.originalTextExcerpt?.length || 0) + 500, 0)
   );
 };
 
@@ -436,23 +571,27 @@ export const exportProjectToJSON = async (projet: Omit<ProjetEnregistre, "misAJo
  */
 export const projetDepuisJSON = (json: any): ProjetEnregistre => {
   const projet = json?.project;
-  if (!projet) throw new Error("Ce fichier n'est pas un projet CharacGen.");
-
-  // Le texte a ete compresse en base64 depuis la version 1.1, en UTF16 avant.
-  let texte: string = projet.fullText || "";
-  if (texte) {
-    const essaiBase64 = LZString.decompressFromBase64(texte);
-    const essaiUtf16 = essaiBase64 ? null : LZString.decompressFromUTF16(texte);
-    texte = essaiBase64 || essaiUtf16 || texte;
-  }
+  if (!projet) throw new Error(t("Ce fichier n'est pas un projet CharacGen."));
 
   return {
     titre: projet.titre || "",
     characters: projet.characters || [],
     environments: projet.environments || [],
     scenes: projet.scenes || [],
+    propositionDecoupage: Array.isArray(projet.propositionDecoupage?.scenes)
+      ? projet.propositionDecoupage : undefined,
+    propositionsScanner: Array.isArray(projet.propositionsScanner) ? projet.propositionsScanner : undefined,
+    premierDecoupageIncomplet: projet.premierDecoupageIncomplet === true,
     stylePrompt: projet.stylePrompt || "",
-    fullText: texte,
+    styleVisuel: typeof projet.styleVisuel?.nom === 'string'
+      ? { nom: projet.styleVisuel.nom, imageUrl: typeof projet.styleVisuel.imageUrl === 'string' &&
+          /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(projet.styleVisuel.imageUrl) ? projet.styleVisuel.imageUrl : undefined }
+      : undefined,
+    fullText: decoderTexteProjet(projet.fullText),
+    perimetrePdf: lirePerimetrePdf(projet.perimetrePdf),
+    suiviInventaire: Array.isArray(projet.suiviInventaire?.tranches) ? projet.suiviInventaire : undefined,
+    nombreScenesDemande: Number.isSafeInteger(projet.nombreScenesDemande) ? projet.nombreScenesDemande : undefined,
+    decoupagePrecedent: Array.isArray(projet.decoupagePrecedent) ? projet.decoupagePrecedent : undefined,
     currentStep: projet.currentStep ?? AppStep.REVIEW_CHARS,
     resolution: projet.resolution,
     misAJourLe: json.timestamp || Date.now(),
@@ -466,15 +605,15 @@ export const importProjectFromJSON = (file: File): Promise<ProjetEnregistre> => 
     lecteur.onload = (event) => {
       try {
         const contenu = event.target?.result as string;
-        if (!contenu) throw new Error("Le fichier est vide.");
+        if (!contenu) throw new Error(t("Le fichier est vide."));
         resolve(projetDepuisJSON(JSON.parse(contenu)));
       } catch (e: any) {
-        console.error("Import impossible", e);
-        reject(new Error(e?.message || "Fichier corrompu ou illisible."));
+        console.error(t("Import impossible"), e);
+        reject(new Error(e?.message || t("Fichier corrompu ou illisible.")));
       }
     };
 
-    lecteur.onerror = () => reject(new Error("Lecture du fichier impossible."));
+    lecteur.onerror = () => reject(new Error(t("Lecture du fichier impossible.")));
     lecteur.readAsText(file);
   });
 };
@@ -491,24 +630,6 @@ const nomDeFichierSur = (nom: string, secours: string): string => {
     .replace(/^_+|_+$/g, "")
     .slice(0, 40);
   return propre || secours;
-};
-
-/**
- * Extension et donnees reelles d'une image encodee.
- * Google renvoie souvent du JPEG : nommer tous les fichiers ".png" produisait
- * des images dont l'extension mentait sur leur contenu.
- */
-export const detailImage = (dataUrl?: string): { extension: string; donnees: string; type: string } => {
-  const correspondance = /^data:(image\/([a-z+]+));base64,(.*)$/s.exec(dataUrl || "");
-  if (!correspondance) {
-    return { extension: "png", donnees: (dataUrl || "").split(",")[1] || "", type: "image/png" };
-  }
-  const sousType = correspondance[2];
-  return {
-    extension: sousType === "jpeg" ? "jpg" : sousType,
-    donnees: correspondance[3],
-    type: correspondance[1],
-  };
 };
 
 export const exportAssetsToZip = async (
@@ -555,7 +676,7 @@ export const exportAssetsToZip = async (
     compte++;
   });
 
-  if (compte === 0) throw new Error("Aucune image generee pour l'instant.");
+  if (compte === 0) throw new Error(t("Aucune image generee pour l'instant."));
 
   const contenu = await zip.generateAsync({ type: "blob" });
   saveAs(contenu, `${nomDeFichierSur(titre, "CharacGen")}_Images_${new Date().toISOString().slice(0, 10)}.zip`);

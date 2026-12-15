@@ -1,4 +1,5 @@
 import { ErreurAccesGemini } from "./acces-gemini.ts";
+import { lireUsageFournisseur, type UsageFournisseur } from "./mesures-travaux.ts";
 
 export const MODELE_TEXTE_OPENAI = "gpt-6.1-terra";
 export const MODELE_IMAGE_OPENAI = "gpt-image-2.6-flare";
@@ -85,7 +86,7 @@ function contenuOpenAI(parties: Partie[]) {
 
 export async function genererTexteOpenAI(
   apiKey: string, demande: Demande, identifiant?: string,
-  options: { instructions?: string; historique?: Historique[]; rapide?: boolean } = {},
+  options: { instructions?: string; historique?: Historique[]; rapide?: boolean; usage?: (usage?: UsageFournisseur) => void } = {},
 ) {
   const parties = typeof demande.contents === "string" ? [{ text: demande.contents }] : demande.contents.parts;
   const input = (options.historique ?? []).map(({ role, parts }) => ({
@@ -101,6 +102,7 @@ export async function genererTexteOpenAI(
     ...(options.instructions && { instructions: options.instructions }),
     ...(schema && { text: { format: { type: "json_schema", name: "characgen", strict: true, schema: schemaOpenAI(schema) } } }),
   });
+  options.usage?.(lireUsageFournisseur(reponse.usage));
   const blocs = (reponse.output ?? []).filter((item: any) => item.type === "message").flatMap((item: any) => item.content ?? []);
   if (blocs.some((bloc: any) => bloc.type === "refusal") || reponse.incomplete_details?.reason === "content_filter") {
     throw erreurOpenAI(422, "content_filter", "texte");
@@ -140,7 +142,9 @@ export function tailleImageOpenAI(config?: Format) {
   return `${echelle * unitesLargeur}x${echelle * unitesHauteur}`;
 }
 
-export async function genererImageOpenAI(apiKey: string, demande: DemandeImageOpenAI, identifiant?: string) {
+export async function genererImageOpenAI(
+  apiKey: string, demande: DemandeImageOpenAI, identifiant?: string, usage?: (usage?: UsageFournisseur) => void,
+) {
   const parties = demande.contents.parts;
   const prompt = parties.map(({ text }) => text ?? "").filter(Boolean).join("\n\n");
   const references = parties.flatMap(({ inlineData }) => inlineData ? [inlineData] : []);
@@ -163,6 +167,7 @@ export async function genererImageOpenAI(apiKey: string, demande: DemandeImageOp
   } else {
     reponse = await requeteOpenAI(apiKey, "/images/generations", "image", options);
   }
+  usage?.(lireUsageFournisseur(reponse.usage));
   const image = reponse.data?.[0]?.b64_json;
   if (typeof image !== "string" || !image || image.length > 4_000_000) {
     throw new ErreurAccesGemini("openai_image", "L’illustration est absente ou dépasse la taille que CharacGen peut recevoir.", 502);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { agirSurCompte, deconnecterCompte, type ActionCompte, type EtatCompte } from "../services/compteService";
 import { ouvrirAccesGemini } from "../services/accesGemini";
+import { t } from '../services/langue';
 
 export type LienCompte = { action: "confirmation" | "nouveau-mot-de-passe"; token: string };
 const bouton = "min-h-11 rounded-lg border border-slate-600 px-3 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-60";
@@ -28,9 +29,9 @@ function ChampMotDePasse({ nom, libelle, renouvellement, occupe, champRef, onCha
           aria-describedby={renouvellement ? "consigne-mot-de-passe" : undefined}
           readOnly={occupe} onChange={onChange} required />
         <button type="button" className={`${bouton} shrink-0`} aria-controls={nom}
-          aria-label={`${visible ? "Masquer" : "Afficher"} ${nom === "motDePasse" ? "le mot de passe" : "la confirmation"}`}
+          aria-label={`${visible ? t("Masquer") : t("Afficher")} ${nom === "motDePasse" ? t("le mot de passe") : t("la confirmation")}`}
           onClick={() => setVisible((precedent) => !precedent)}>
-          {visible ? "Masquer" : "Afficher"}
+          {visible ? t("Masquer") : t("Afficher")}
         </button>
       </div>
     </div>
@@ -44,10 +45,11 @@ type Props = {
   onFermer: () => void;
   onChangerCompte: (etat: EtatCompte) => void;
   onCopier: () => Promise<string>;
+  onSeeds: () => void;
   avantDeconnexion: () => Promise<void>;
 };
 
-export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onChangerCompte, onCopier, avantDeconnexion }: Props) {
+export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onChangerCompte, onCopier, onSeeds, avantDeconnexion }: Props) {
   const [mode, setMode] = useState<ActionCompte | "gestion">(lien?.action ?? (etat.compte ? "gestion" : "connexion"));
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -79,7 +81,7 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
     try {
       await traiter();
     } catch (e) {
-      setErreur(e instanceof Error && !(e instanceof TypeError) ? e.message : "Le service de compte est injoignable.");
+      setErreur(e instanceof Error && !(e instanceof TypeError) ? e.message : t("Le service de compte est injoignable."));
     } finally {
       setOccupe(false);
     }
@@ -92,12 +94,12 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
     const champs = new FormData(formulaire);
     const motDePasse = String(champs.get("motDePasse") ?? "");
     if (nouveauMotDePasse && motDePasse !== champs.get("confirmationMotDePasse")) {
-      confirmation.current?.setCustomValidity("Les deux mots de passe doivent être identiques.");
+      confirmation.current?.setCustomValidity(t("Les deux mots de passe doivent être identiques."));
       confirmation.current?.reportValidity();
       return;
     }
     if (demandeMotDePasse && new TextEncoder().encode(motDePasse).length > 72) {
-      setErreur("Le mot de passe est trop long. Choisissez un mot de passe plus court.");
+      setErreur(t("Le mot de passe est trop long. Choisissez un mot de passe plus court."));
       return;
     }
     void executer(async () => {
@@ -120,10 +122,10 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
       }
       setMode("connexion");
       setMessage({
-        inscription: "Si l’inscription peut aboutir, vous recevrez un lien de confirmation par e-mail.",
-        recuperation: "Si cette adresse est associée à un compte, vous recevrez un lien de réinitialisation.",
-        confirmation: "Adresse confirmée. Vous pouvez vous connecter.",
-        "nouveau-mot-de-passe": "Mot de passe modifié. Vous pouvez vous reconnecter.",
+        inscription: t("Si l’inscription peut aboutir, vous recevrez un lien de confirmation par e-mail."),
+        recuperation: t("Si cette adresse est associée à un compte, vous recevrez un lien de réinitialisation."),
+        confirmation: t("Adresse confirmée. Vous pouvez vous connecter."),
+        "nouveau-mot-de-passe": t("Mot de passe modifié. Vous pouvez vous reconnecter."),
       }[mode]);
     });
   };
@@ -131,9 +133,9 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
   const effacerErreurConfirmation = () => confirmation.current?.setCustomValidity("");
 
   const titre = {
-    gestion: "Mon compte", connexion: "Connexion", inscription: "Créer un compte",
-    recuperation: "Mot de passe oublié", confirmation: "Confirmer votre adresse",
-    "nouveau-mot-de-passe": "Choisir un nouveau mot de passe",
+    gestion: t("Mon compte"), connexion: t("Connexion"), inscription: t("Créer un compte"),
+    recuperation: t("Mot de passe oublié"), confirmation: t("Confirmer votre adresse"),
+    "nouveau-mot-de-passe": t("Choisir un nouveau mot de passe"),
   }[mode];
 
   return (
@@ -145,66 +147,67 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="titre-compte" className="text-xl font-bold">{titre}</h2>
-        <button type="button" className={bouton} onClick={onFermer} disabled={occupe}>Fermer</button>
+        <button type="button" className={bouton} onClick={onFermer} disabled={occupe}>{t("Fermer")}</button>
       </div>
       {dansCadre ? (
-        <p className="text-sm text-slate-300">Les comptes sont disponibles dans l’application ouverte directement. <a href={window.location.origin} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">Ouvrir CharacGen</a></p>
+        <p className="text-sm text-slate-300">{t("Les comptes sont disponibles dans l’application ouverte directement.") + " "}<a href={window.location.origin} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">{t("Ouvrir CharacGen")}</a></p>
       ) : mode === "gestion" && etat.compte ? (
         <div className="space-y-4">
           <div className="space-y-1 break-words text-sm text-slate-300">
             <p className="font-medium text-white">{etat.compte.email}</p>
-            <p>Les récits créés dans ce compte sont sauvegardés en ligne.</p>
-            <p>{etat.fournisseurCle === "openai" ? "Clé OpenAI enregistrée." : etat.gemini ? "Clé Gemini enregistrée." : "Aucune clé API personnelle enregistrée."}</p>
+            <p>{t("Les récits créés dans ce compte sont sauvegardés en ligne.")}</p>
+            <p>{etat.fournisseurCle === "openai" ? t("Clé OpenAI enregistrée.") : etat.gemini ? t("Clé Gemini enregistrée.") : t("Aucune clé API personnelle enregistrée.")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={bouton} disabled={occupe} onClick={() => { onFermer(); ouvrirAccesGemini(); }}>
-              Accès IA
+              {t("Accès IA")}
             </button>
-            <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>Renouveler la connexion</button>
+            <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>{t("Renouveler la connexion")}</button>
+            <button type="button" className={bouton} disabled={occupe} onClick={() => { onFermer(); onSeeds(); }}>{t('Seeds visuelles')}</button>
             {depuisAccueil && (
               <>
-                <button type="button" className={bouton} disabled={occupe} onClick={() => void executer(async () => setMessage(await onCopier()))}>Copier mes récits locaux</button>
+                <button type="button" className={bouton} disabled={occupe} onClick={() => void executer(async () => setMessage(await onCopier()))}>{t("Copier mes récits locaux")}</button>
                 <button type="button" className={bouton} disabled={occupe} onClick={() => void executer(async () => {
                   await avantDeconnexion();
                   await deconnecterCompte(etat.compte!.id);
                   onChangerCompte({ compte: null });
                   onFermer();
-                })}>Se déconnecter</button>
+                })}>{t("Se déconnecter")}</button>
               </>
             )}
           </div>
         </div>
       ) : (
         <form key={mode} onSubmit={envoyer} className="space-y-4">
-          {mode === "inscription" && <p className="text-sm text-slate-300">Un lien de confirmation sera envoyé à cette adresse.</p>}
+          {mode === "inscription" && <p className="text-sm text-slate-300">{t("Un lien de confirmation sera envoyé à cette adresse.")}</p>}
           {demandeEmail && (
             <label className="block space-y-1 text-sm">
-              <span>Adresse e-mail</span>
+              <span>{t("Adresse e-mail")}</span>
               <input className={champ} name="email" type="email" maxLength={254} autoComplete="email" defaultValue={etat.compte?.email} readOnly={occupe || !!etat.compte} required />
             </label>
           )}
           {demandeMotDePasse && (
-            <ChampMotDePasse nom="motDePasse" libelle="Mot de passe" renouvellement={nouveauMotDePasse}
+            <ChampMotDePasse nom="motDePasse" libelle={t("Mot de passe")} renouvellement={nouveauMotDePasse}
               occupe={occupe} onChange={effacerErreurConfirmation} />
           )}
           {nouveauMotDePasse && (
             <>
-              <p id="consigne-mot-de-passe" className="text-sm text-slate-400">12 caractères minimum.</p>
-              <ChampMotDePasse nom="confirmationMotDePasse" libelle="Confirmer le mot de passe" renouvellement
+              <p id="consigne-mot-de-passe" className="text-sm text-slate-400">{t("12 caractères minimum.")}</p>
+              <ChampMotDePasse nom="confirmationMotDePasse" libelle={t("Confirmer le mot de passe")} renouvellement
                 occupe={occupe} champRef={confirmation} onChange={effacerErreurConfirmation} />
             </>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" className={boutonPrincipal} disabled={occupe}>
-              {occupe ? "En cours…" : { connexion: "Se connecter", inscription: "Créer le compte", recuperation: "Envoyer un lien", confirmation: "Confirmer", "nouveau-mot-de-passe": "Changer le mot de passe" }[mode]}
+              {occupe ? t("En cours…") : { connexion: t("Se connecter"), inscription: t("Créer le compte"), recuperation: t("Envoyer un lien"), confirmation: t("Confirmer"), "nouveau-mot-de-passe": t("Changer le mot de passe") }[mode]}
             </button>
             {mode === "connexion" ? (
               <>
-                {!etat.compte && <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("inscription")}>Créer un compte</button>}
-                <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("recuperation")}>Mot de passe oublié</button>
+                {!etat.compte && <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("inscription")}>{t("Créer un compte")}</button>}
+                <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("recuperation")}>{t("Mot de passe oublié")}</button>
               </>
             ) : mode !== "inscription" && (
-              <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>Connexion</button>
+              <button type="button" className={bouton} disabled={occupe} onClick={() => choisir("connexion")}>{t("Connexion")}</button>
             )}
           </div>
         </form>

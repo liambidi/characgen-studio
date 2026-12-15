@@ -8,6 +8,7 @@ import { getStore, setEnvironmentContext } from "@netlify/blobs";
 import { BlobsServer } from "@netlify/blobs/server";
 import compte from "../netlify/functions/compte.mts";
 import projets from "../netlify/functions/projets-compte.mts";
+import seeds from "../netlify/functions/seeds-compte.mts";
 import analyseStatut from "../netlify/functions/analyse-statut.mts";
 import analyseBackground from "../netlify/functions/analyse-background.mts";
 import openaiImage from "../netlify/functions/openai-image-background.mts";
@@ -155,6 +156,36 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   const a = await connexion(alice);
   const b = await connexion(bob);
 
+  const appelerSeeds = (method, headers, id = '', seed) => seeds(requete(
+    `/api/seeds-compte${id ? `?id=${id}` : ''}`, method, headers, seed && JSON.stringify(seed),
+  ));
+  const portrait = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const reference = { type: 'personnage', fiche: { name: 'Lise', physicalDescription: 'Un manteau bleu.', imageUrl: portrait } };
+  const sauvegarde = await appelerSeeds('POST', a, '', reference);
+  assert.equal(sauvegarde.status, 201);
+  const ficheSeed = await sauvegarde.json();
+  assert.equal((await appelerSeeds('POST', a, '', reference)).status, 200);
+  assert.equal((await appelerSeeds('GET', {})).status, 401);
+  assert.equal((await appelerSeeds('GET', b, ficheSeed.id)).status, 404);
+  assert.deepEqual(await (await appelerSeeds('GET', b)).json(), []);
+  assert.equal((await appelerSeeds('POST', { ...a, Origin: 'https://ailleurs.invalid' }, '', reference)).status, 403);
+  assert.equal((await appelerSeeds('POST', a, '', { ...reference, fiche: { ...reference.fiche, imageUrl: 'https://ailleurs.invalid/image.png' } })).status, 400);
+  const style = await appelerSeeds('POST', a, '', { type: 'style', nom: 'Aquarelle', prompt: 'Aquarelle sur papier', imageUrl: portrait });
+  assert.equal(style.status, 201);
+  const decor = await appelerSeeds('POST', a, '', { type: 'decor', fiche: { name: 'Le port', type: 'outdoor', imageUrl: portrait } });
+  assert.equal(decor.status, 201);
+  const autreSession = await connexion(alice);
+  const listeSeeds = await (await appelerSeeds('GET', autreSession)).json();
+  assert.deepEqual(listeSeeds.map(({ type }) => type).sort(), ['decor', 'personnage', 'style']);
+  assert.ok(listeSeeds.every(fiche => !('imageUrl' in fiche)));
+  const relue = await (await appelerSeeds('GET', autreSession, ficheSeed.id)).json();
+  assert.equal(relue.fiche.imageUrl, portrait);
+  assert.equal(relue.fiche.physicalDescription, 'Un manteau bleu.');
+  assert.equal((await appelerSeeds('DELETE', b, ficheSeed.id)).status, 200);
+  assert.equal((await appelerSeeds('GET', a, ficheSeed.id)).status, 200);
+  assert.equal((await appelerSeeds('DELETE', autreSession, ficheSeed.id)).status, 200);
+  assert.equal((await appelerSeeds('GET', a, ficheSeed.id)).status, 404);
+
   const cle = "gemini-factice-compte-alice-123";
   assert.equal((await appelerCompte("enregistrer-cle", { cle }, { ...a, Origin: "https://ailleurs.invalid" })).status, 403);
   const sauvee = await appelerCompte("enregistrer-cle", { cle, images: true }, a);
@@ -174,7 +205,7 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
     requete("/api/gemini", "POST", { ...headers, Authorization: "Compte" }),
     (nom) => process.env[nom], getStore,
   );
-  assert.deepEqual(await lireCle(a), { apiKey: cle, modeGratuit: false });
+  assert.deepEqual(await lireCle(a), { apiKey: cle, modeGratuit: false, compteId: alice.id });
   await assert.rejects(lireCle(b), { code: "acces_requis" });
   await assert.rejects(lireCle({ ...b, "X-CharacGen-Compte": alice.id }), { code: "compte_indisponible" });
   const analyse = "12345678-0000-4000-8000-0123456789ab";
@@ -252,16 +283,35 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   assert.equal((await engagement(suivante, premiere)).status, 200);
   assert.equal((await engagement(premiere, premiere)).status, 409);
 
+  const premiereAvecImages = rev();
+  const empreinte = "a".repeat(64);
+  const imagePrivee = (version) => endpoint(version, 0) + "&image=" + empreinte;
+  const enregistrerAvecImages = (version, base, images) => appelProjet(endpoint(version) + "&format=2",
+    "PUT", { ...a, "X-CharacGen-Version": base }, JSON.stringify({ parties: 1, fiche, images }));
+  const references = { [empreinte]: { revision: premiereAvecImages, parties: 1, octets: 5 } };
+  await appelProjet(endpoint(premiereAvecImages, 0), "PUT", a, "texte");
+  assert.equal((await enregistrerAvecImages(premiereAvecImages, suivante, references)).status, 409);
+  await appelProjet(imagePrivee(premiereAvecImages), "PUT", a, "image");
+  assert.equal((await enregistrerAvecImages(premiereAvecImages, suivante, references)).status, 200);
+  const editionTexte = rev();
+  await appelProjet(endpoint(editionTexte, 0), "PUT", a, "texte corrigé");
+  assert.equal((await enregistrerAvecImages(editionTexte, premiereAvecImages, references)).status, 200);
+  const enregistre = await (await appelProjet(projet + "&format=2", "GET", a)).json();
+  assert.deepEqual(enregistre.images, references);
+  assert.equal((await appelProjet(projet, "GET", a)).status, 409);
+  assert.equal(await (await appelProjet(imagePrivee(premiereAvecImages), "GET", a)).text(), "image");
+  assert.equal((await appelProjet(imagePrivee(premiereAvecImages), "GET", b)).status, 404);
+
   assert.equal((await appelerCompte("deconnexion", {}, a)).status, 200);
   assert.equal((await appelProjet(projet, "GET", a)).status, 401);
   const retour = await connexion(alice);
-  assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false });
+  assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false, compteId: alice.id });
   const liste = await (await appelProjet("/api/projets-compte", "GET", retour)).json();
   assert.equal(liste[0].titre, fiche.titre);
   const enregistrerOpenAI = (cle, images = true) => appelerCompte("enregistrer-cle", { fournisseur: "openai", cle, images }, retour);
   assert.equal((await enregistrerOpenAI(clePersonnelleOpenAI, false)).status, 400);
   assert.equal((await enregistrerOpenAI(cleOpenAIRevoquee)).status, 401);
-  assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false });
+  assert.deepEqual(await lireCle(retour), { apiKey: cle, modeGratuit: false, compteId: alice.id });
   const openaiSauvee = await enregistrerOpenAI(clePersonnelleOpenAI);
   assert.equal(openaiSauvee.status, 200);
   const donneesCoffre = await openaiSauvee.json();
@@ -277,7 +327,7 @@ test("les sessions, le coffre et les récits sont privés et survivent à une no
   assert.equal((await appelerCompte("supprimer-cle", {}, retour)).status, 200);
   await assert.rejects(lireCleOpenAI(retour), { code: "openai_cle" });
   await assert.rejects(lireCle(retour), { code: "acces_requis" });
-  assert.equal((await appelProjet(projet, "DELETE", { ...retour, "X-CharacGen-Version": suivante })).status, 200);
+  assert.equal((await appelProjet(projet, "DELETE", { ...retour, "X-CharacGen-Version": editionTexte })).status, 200);
   await Promise.all(travaux);
   assert.equal((await appelProjet(projet, "GET", retour)).status, 404);
   const reinitialiser = (token) => appelerCompte("nouveau-mot-de-passe", { token, motDePasse: nouveauSecret });

@@ -1,3 +1,5 @@
+import type { CitationVisuelle, DescriptionDuMoment } from './netlify/shared/analyse';
+
 /**
  * Poids d'un personnage ou d'un décor dans le récit.
  *
@@ -20,6 +22,7 @@ export const LIBELLE_IMPORTANCE: Record<Importance, string> = {
 export interface Character {
   id: string;
   name: string;
+  anciensNoms?: string[];
   role: string;
   /** Absent des projets enregistrés avant le 2026-08-26, d'où l'optionnel. */
   importance?: Importance;
@@ -74,12 +77,18 @@ export interface Scene {
   id: string;
   title: string;
   location: string; // Nom du lieu (ex: "Cuisine du Château")
-  environmentId?: string; // Link to a generated Environment
+  environmentId?: string; // Une liaison impose ce décor à la génération de la scène.
   environmentDetail: string; // Description visuelle du décor (sans persos)
-  description: string; // Action qui se passe (Prompt pour l'image)
-  /** Résumé court de `description`, 350 caractères au plus, même rôle que pour un personnage. */
+  description: string; // Description visuelle complète du passage.
+  /** Champ historique des projets et des travaux d’image déjà lancés. */
   promptImage?: string;
   originalTextExcerpt: string; // Le texte original du livre/PDF correspondant à la scène
+  plageRecit?: [debut: number, fin: number];
+  extraitEnAttente?: boolean;
+  /** Citations originales sur lesquelles la description a été reformulée. */
+  sourcesVisuelles?: CitationVisuelle[];
+  /** Le Script affiche un brouillon tiré du récit ou des informations de la scène. */
+  descriptionProvisoire?: boolean;
   /**
    * Le repérage de cette scène n'était pas franc : citation introuvable dans le
    * récit, ou passage anormalement long, signe qu'une autre scène s'y cache.
@@ -90,17 +99,11 @@ export interface Scene {
    */
   reperageIncertain?: boolean;
   charactersPresent: string[]; // List of character names present in scene
-  /**
-   * Imposer exactement le lieu du décor généré : architecture, palette, matières.
-   *
-   * Historique. L'image du décor partait toujours, et le plan se retrouvait
-   * cadré comme le décor ; elle avait donc été réservée aux scènes verrouillées.
-   * Depuis le 2026-12-10, elle repart par défaut, pour ses matières, couleurs et
-   * formes seulement : les fiches écrivent « non précisé » au lieu d'inventer,
-   * et c'est cette image qui fixe le trait pour toutes les scènes. La case garde
-   * son sens fort : « exactement ce lieu ».
-   */
-  verrouillerDecor?: boolean;
+  referencesPrioritaires?: string[];
+  momentIllustration?: string;
+  descriptionDuMoment?: DescriptionDuMoment;
+  validationImage?: "generee" | "a-verifier" | "a-corriger" | "validee";
+  imagePrecedente?: string;
   customVisualPrompt?: string; // New: Manual override for image generation
   imageUrl?: string;
   status: 'pending' | 'generating' | 'completed' | 'error';

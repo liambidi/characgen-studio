@@ -40,6 +40,12 @@ test("le quota gratuit utilise les modèles texte compatibles", () => {
   assert.notDeepEqual(modelesGemini("texteExpert", false), modelesGemini("texteExpert", true));
 });
 
+test("les crédits prépayés épuisés restent une erreur de facturation", () => {
+  const erreur = messageLisible({ status: 402, message: "RESOURCE_EXHAUSTED: Your prepayment credits are depleted." });
+  assert.equal(erreur.status, 402);
+  assert.match(erreur.message, /crédits prépayés du projet Gemini sont épuisés/);
+});
+
 test("les erreurs Google masquent la clé et permettent de signaler un accès refusé", () => {
   const erreur = messageLisible(new Error(`Détail inattendu avec ${cleVisiteur}`), cleVisiteur);
   assert.ok(!erreur.message.includes(cleVisiteur));

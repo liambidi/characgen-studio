@@ -1,6 +1,7 @@
 import React from 'react';
 import { ancre, type Densite, type Statut } from '../services/vue';
 import '../styles/vue.css';
+import { t } from '../services/langue';
 
 /**
  * Les deux mises en page compactes, partagees par les cinq etapes.
@@ -65,7 +66,7 @@ const ICONE_STATUT: Record<Statut, string> = {
 export const PastilleEtat: React.FC<{ statut: Statut }> = ({ statut }) => (
   <span className={`pastille-etat ${CLASSE_STATUT[statut]}`}>
     <i className={`fas ${ICONE_STATUT[statut]}`} aria-hidden="true"></i>
-    <span className="sr-only">{LIBELLE_STATUT[statut]}</span>
+    <span className="sr-only">{t(LIBELLE_STATUT[statut])}</span>
   </span>
 );
 
@@ -134,7 +135,7 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
             className="planche-vignette"
             onClick={() => onOuvrir(ligne.id)}
             title={ligne.detail || ligne.sousTitre || ligne.nom}
-            aria-label={`${ligne.rang ? `${ligne.rang}. ` : ''}${ligne.nom}, ${LIBELLE_STATUT[ligne.statut]}. Ouvrir la fiche`}
+            aria-label={t("{0}{1}, {2}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, t(LIBELLE_STATUT[ligne.statut]))}
           >
             <span className="planche-vignette__cadre" style={{ aspectRatio: proportion }}>
               {ligne.vignette ? (
@@ -144,7 +145,7 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
               ) : (
                 <span className="planche-vignette__vide" style={{ aspectRatio: proportion }}>
                   <i className={`fas ${ICONE_STATUT[ligne.statut]}`} aria-hidden="true"></i>
-                  {LIBELLE_STATUT[ligne.statut]}
+                  {t(LIBELLE_STATUT[ligne.statut])}
                 </span>
               )}
             </span>
@@ -173,7 +174,7 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
             onClick={() => onOuvrir(ligne.id)}
             className="ligne-compacte__ouvrir"
             title={ligne.detail || undefined}
-            aria-label={`${ligne.rang ? `${ligne.rang}. ` : ''}${ligne.nom}${ligne.sousTitre ? `, ${ligne.sousTitre}` : ''}, ${LIBELLE_STATUT[ligne.statut]}${ligne.detail ? `, ${ligne.detail}` : ''}. Ouvrir la fiche`}
+            aria-label={t("{0}{1}{2}, {3}{4}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, ligne.sousTitre ? `, ${ligne.sousTitre}` : '', t(LIBELLE_STATUT[ligne.statut]), ligne.detail ? `, ${ligne.detail}` : '')}
           >
             {ligne.rang !== undefined && (
               <span className="ligne-compacte__rang" aria-hidden="true">{String(ligne.rang).padStart(2, '0')}</span>

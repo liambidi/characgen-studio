@@ -21,6 +21,13 @@ import { readFileSync } from "node:fs";
 
 import { analyserRecit, decouperEnScenes } from "../netlify/shared/analyse.ts";
 
+test("conserve l’erreur fournisseur quand aucune tranche du découpage ne répond", async () => {
+  const erreur = Object.assign(new Error("Quota du fournisseur atteint"), { status: 429 });
+  const outils = { Type: {}, generer: async () => { throw erreur; } };
+  await assert.rejects(decouperEnScenes(outils, "Nora ouvre la fenêtre de son atelier.", []),
+    e => e === erreur);
+});
+
 const PARTAGE = readFileSync(new URL("../netlify/shared/analyse.ts", import.meta.url), "utf8");
 
 /** Outils factices : capture ce qui part vers le modele et rejoue des reponses. */
@@ -41,7 +48,7 @@ const outilsFactices = (repondre) => {
 
 const estConsolidation = (contents) => contents.includes("Ne regroupe que si tu es sur");
 const estReperage = (contents) => contents.includes("Tu es scenariste");
-const estFiche = (contents) => contents.includes("Tu prepares l'illustration");
+const estFiche = (contents) => contents.includes("PASSAGE ORIGINAL DE LA SCENE :");
 
 /** Un recit assez long pour depasser une tranche d'inventaire. */
 const romanLong = "Il se passa quelque chose de notable dans la maison basse. ".repeat(1_200);
@@ -89,6 +96,35 @@ test("une tranche en panne n'emporte pas tout l'inventaire", async () => {
   const resultat = await analyserRecit(outils, romanLong);
 
   assert.ok(resultat.characters.length > 0, "les tranches valides doivent survivre a une tranche en panne");
+  assert.equal(resultat.suiviInventaire.tranches.filter(tranche => tranche === null).length, 1);
+  const reprise = outilsFactices((_n, contents) => {
+    if (estConsolidation(contents)) return JSON.stringify({ personnages: [], decors: [] });
+    return JSON.stringify({ characters: [], environments: [], suggestedStyle: "reprise" });
+  });
+  const complet = await analyserRecit(reprise.outils, romanLong, undefined, resultat.suiviInventaire);
+  assert.equal(reprise.requetes.filter(r => !estConsolidation(r.contents)).length, 1);
+  assert.equal(complet.suiviInventaire, undefined);
+});
+
+test("l’inventaire échoue si toutes les tranches sont indisponibles", async () => {
+  const { outils } = outilsFactices(() => { throw new Error("fournisseur indisponible"); });
+  await assert.rejects(analyserRecit(outils, romanLong), /Aucune partie du récit/);
+});
+
+test("une seule scène demandée reste une seule scène après un repérage en deux tranches", async () => {
+  const debut = "Alpha ouvre calmement la fenêtre puis rejoint le couloir principal. ";
+  const suite = "Bravo observe attentivement le ciel puis rejoint le jardin extérieur. ";
+  const recit = debut.repeat(800) + "\n\n" + suite.repeat(800);
+  const { outils } = outilsFactices((_n, prompt) => {
+    if (!estReperage(prompt)) return JSON.stringify({ description: "Une personne observe la lumière." });
+    const passage = prompt.split("TEXTE :").at(-1).trim().replace(/^"|"$/gu, "");
+    const debutCitation = passage.split(/\s+/u).slice(0, 10).join(" ");
+    return JSON.stringify({ scenes: [{ title: "L’observation", debutCitation, momentCitation: debutCitation }] });
+  });
+  const resultat = await decouperEnScenes(outils, recit, [], [], 1);
+  assert.equal(resultat.nombreDemande, 1);
+  assert.equal(resultat.scenes.length, 1);
+  assert.match(resultat.scenes[0].originalTextExcerpt, /Alpha.+Bravo/su);
 });
 
 test("un doublon deguise est fusionne, et la fusion ne raccourcit rien", async () => {
@@ -234,11 +270,8 @@ const bloc = (nom, repetitions) =>
 const citationDe = (nom) => `${nom} commence ici, et le recit se poursuit`;
 
 const ficheFactice = JSON.stringify({
-  title: "Titre",
-  location: "Lieu",
-  environmentDetail: "Un decor",
-  description: "Une action",
-  charactersPresent: [],
+  extrait: [],
+  contexte: [],
 });
 
 test("un passage anormalement long est relu, et les scenes oubliees sont retrouvees", async () => {
@@ -252,9 +285,10 @@ test("un passage anormalement long est relu, et les scenes oubliees sont retrouv
   const { outils } = outilsFactices((n, contents) => {
     if (estFiche(contents)) return ficheFactice;
     if (estReperage(contents)) {
-      const cible = contents.includes("passage trop long") || contents.includes("Delta commence ici");
+      const passage = contents.split('TEXTE :').at(-1);
+      const cible = passage.includes("Delta commence ici");
       // Le reperage cible ne recoit QUE le passage suspect.
-      if (cible && !contents.includes(citationDe("Alpha"))) {
+      if (cible && !passage.includes(citationDe("Alpha"))) {
         relectures += 1;
         return JSON.stringify({
           scenes: [
@@ -282,6 +316,120 @@ test("un passage anormalement long est relu, et les scenes oubliees sont retrouv
     4,
     `la scene Delta doit reapparaitre, ${resultat.scenes.length} scenes trouvees au lieu de 4`
   );
+});
+
+test("un récit court est relu pour le dialogue rapporté et le saut temporel", async () => {
+  const extraits = [
+    "Au moulin, Lise pose une lanterne jaune sur la table. ",
+    "« Hier, au port, Nadir portait des gants rouges », dit-elle en fermant la fenêtre. ",
+    "Deux jours plus tard, près du phare, Nadir récupère une corde.",
+  ];
+  const carte = extraits.map((passage, i) => ({
+    title: ["Le moulin", "Le souvenir du port", "Le phare"][i],
+    debutCitation: passage.trim(),
+    momentCitation: passage.trim(),
+  }));
+  const recit = extraits.join("");
+  assert.ok(recit.length < 500);
+  for (const relecture of ["complete", "sans-coupure", "panne"]) {
+    let relus = 0;
+    const { outils } = outilsFactices((_n, contents) => {
+      if (estFiche(contents)) return ficheFactice;
+      if (contents.includes("Relis cet extrait en détail")) {
+        relus++;
+        if (relecture === "panne") throw new Error("Fournisseur indisponible");
+        return JSON.stringify({ scenes: relecture === "complete" ? carte : [carte[0]] });
+      }
+      return JSON.stringify({ scenes: [carte[0]] });
+    });
+    const { scenes } = await decouperEnScenes(outils, recit, []);
+    assert.equal(relus, 1);
+    if (relecture === "complete") {
+      assert.deepEqual(scenes.map(({ originalTextExcerpt }) => originalTextExcerpt), extraits);
+      assert.deepEqual(scenes.map(({ momentIllustration }) => momentIllustration), carte.map(s => s.momentCitation));
+      assert.ok(scenes.every(({ reperageIncertain }) => !reperageIncertain));
+    } else {
+      assert.equal(scenes[0].originalTextExcerpt, recit);
+      assert.equal(scenes[0].reperageIncertain, true);
+    }
+  }
+});
+
+test("une citation de moment absente de l’extrait demande une relecture du repérage", async () => {
+  const debut = "Lina pose le coffre noir près de la fenêtre. ";
+  const fin = "Noé allume une lanterne à côté de l’escalier.";
+  const { outils } = outilsFactices((_n, contents) => {
+    if (estFiche(contents)) return ficheFactice;
+    return JSON.stringify({ scenes: [
+      { title: "Le coffre", debutCitation: debut.trim(), momentCitation: fin },
+      { title: "La lanterne", debutCitation: fin, momentCitation: fin },
+    ] });
+  });
+  const { scenes } = await decouperEnScenes(outils, debut + fin, [], [], 2);
+  assert.equal(scenes[0].reperageIncertain, true);
+  assert.equal(scenes[0].momentIllustration, undefined);
+  assert.equal(scenes[1].momentIllustration, fin);
+});
+
+test("des extraits aussi longs les uns que les autres sont affinés aux changements d'action", async () => {
+  const actions = [
+    "Dans la cabine, Nora dégagea la trappe bloquée",
+    "Le levier libéré, elle enclencha le frein",
+    "En voyant la fumée, Nora bascula le coupe-circuit",
+    "Le moteur arrêté, elle ouvrit le tableau",
+    "Elle reconnut aussitôt la pièce qui avait cédé",
+    "Nora décida de monter la pièce de rechange",
+  ];
+  const extraits = actions.map((action) => `${action}. ${"Dans la cabine, le rail vibrait. ".repeat(45)}\r\n\r\n`);
+  const carte = actions.map((debutCitation, i) => ({ title: `Action ${i + 1}`, debutCitation, momentCitation: debutCitation }));
+  const { outils, requetes } = outilsFactices((_n, contents) => {
+    if (estFiche(contents)) return ficheFactice;
+    if (!contents.includes("Relis cet extrait en détail")) {
+      return JSON.stringify({ scenes: [carte[0], carte[3]] });
+    }
+
+    const passage = contents.split("TEXTE :").at(-1);
+    if (passage.includes(actions[0])) {
+      return JSON.stringify({ scenes: [...carte.slice(0, 3), carte[3]] });
+    }
+    return JSON.stringify({ scenes: [
+      carte[3],
+      { title: "Transition inventée", debutCitation: "Une phrase sans correspondance dans le récit" },
+      ...carte.slice(4),
+    ] });
+  });
+
+  const { scenes } = await decouperEnScenes(outils, extraits.join(""), []);
+  const reperages = requetes.filter(({ contents }) => estReperage(contents));
+  assert.equal(reperages.length, 3, "Les deux extraits longs doivent être relus");
+  assert.match(reperages[0].contents, /chaque action ou description distincte, même au même endroit/);
+  assert.match(reperages[0].contents, /La longueur des extraits est libre/);
+  assert.deepEqual(scenes.map(({ originalTextExcerpt }) => originalTextExcerpt), extraits);
+  assert.ok(scenes.every(({ reperageIncertain }) => !reperageIncertain));
+});
+
+test("un raccord de lecture ne coupe pas une action continue", async () => {
+  const debut = "Dans la cabine, Nora maintient le levier enfoncé. ";
+  const actionContinue = "Elle garde exactement la même pression sur le levier. ".repeat(500);
+  const fin = "Quand le moteur s'immobilise, Nora ouvre le tableau.";
+  const recit = debut + actionContinue + fin;
+  const { outils, requetes } = outilsFactices((_n, contents) => {
+    if (estFiche(contents)) return ficheFactice;
+    if (contents.includes("Relis cet extrait en détail")) {
+      return JSON.stringify({ scenes: [{ title: "Le freinage", debutCitation: debut }] });
+    }
+    const passage = contents.split("TEXTE :").at(-1);
+    const scenes = [];
+    if (passage.includes(debut)) scenes.push({ title: "Le freinage", debutCitation: debut });
+    if (passage.includes(fin)) scenes.push({ title: "Le tableau", debutCitation: fin });
+    return JSON.stringify({ scenes });
+  });
+
+  const { scenes } = await decouperEnScenes(outils, recit, []);
+  const reperages = requetes.filter(({ contents }) => estReperage(contents));
+  assert.ok(reperages.length > 2, "Le récit doit franchir au moins une limite de lecture");
+  assert.equal(reperages.filter(({ contents }) => contents.includes("Relis cet extrait en détail")).length, 1);
+  assert.deepEqual(scenes.map(({ originalTextExcerpt }) => originalTextExcerpt), [debut + actionContinue, fin]);
 });
 
 test("le controle de couverture ne tourne pas quand un nombre exact de scenes est demande", async () => {

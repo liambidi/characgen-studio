@@ -16,10 +16,10 @@
     "deno.check.json, et non deno.json, precisement pour ne rien changer a leur",
     "comportement."
   ],
-  "lock": false,
+  "lock": { "path": "deno.check.lock", "frozen": true },
   "imports": {
-    "@netlify/edge-functions": "https://edge.netlify.com/",
-    "@netlify/blobs": "https://esm.sh/@netlify/blobs@11.0.1"
+    "@netlify/edge-functions": "npm:@netlify/edge-functions@5.0.0",
+    "@netlify/blobs": "https://esm.sh/@netlify/blobs@11.1.13"
   },
   "compilerOptions": {
     "lib": ["deno.ns", "deno.window", "dom", "dom.iterable", "esnext"]
