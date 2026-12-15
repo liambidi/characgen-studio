@@ -4,48 +4,23 @@ import { RATIO_DOUBLE_PAGE } from '../services/formats';
 import { Feuillet, construireFeuillets, disposerFeuillets, positionDeLaPlanche } from '../services/liseur';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import { localeCourante, t } from '../services/langue';
+import { LectureContinue, SommaireLivre } from './NavigationLivre';
+import './Liseur.css';
 
-/**
- * Le liseur : l'etape Livre en objet feuilletable.
- *
- * CE QUI NE MARCHAIT PAS
- *
- * L'etape Livre etait un defilement vertical. Une planche par ecran, l'image
- * en haut, le texte en dessous, et un bouton pour inverser les deux. C'etait
- * une galerie mise en page, pas un livre : on ne feuilletait rien, on ne
- * voyait jamais deux pages ensemble, et le rythme d'un album illustre, une
- * image en regard de son texte, n'existait nulle part.
- *
- * CE QUI CHANGE
- *
- * Le livre est ouvert. Deux feuillets cote a cote, une pliure au milieu, une
- * tranche qui maigrit d'un cote et grossit de l'autre, et une feuille qui
- * pivote vraiment quand on tourne la page.
- *
- * LE MODELE, ET OU IL VIT
- *
- * Un feuillet physique a deux faces, et c'est cette evidence qui organise tout
- * le liseur. Elle ne vit pas dans ce fichier : elle est dans
- * services/liseur.ts, en deux fonctions pures que les tests verifient. Ce
- * composant ne fait que les appeler et peindre le resultat.
- *
- * L’illustration précède le texte comme dans le livre exporté. Le lecteur
- * peut inverser une double page pendant la lecture à l’écran.
- *
- * SUR PETIT ECRAN
- *
- * Sous 900 pixels, deux pages cote a cote donneraient des colonnes de 170
- * pixels, illisibles. Le liseur passe alors a un feuillet a la fois, en
- * gardant le même ordre de lecture.
- */
-
+/** Le feuilletage est un aperçu. La lecture continue garde la même scène,
+ * avec sa propre taille de texte, indépendante des formats de sortie. */
 interface LiseurProps {
   /** Planches illustrees, deja filtrees par l'appelant. */
   scenes: Scene[];
   titre: string;
+  reperesAutomatiques?: boolean;
+  sceneInitiale?: string;
+  onChoisirPlanche?: (scene: Scene) => void;
+  plancheReperee?: string;
+  indicationSortie?: React.ReactNode;
   /** L'illustration occupe-t-elle le premier feuillet de la double page. */
   imageEnPremier: (sceneId: string, index: number) => boolean;
-  onInverser: (sceneId: string) => void;
+  onInverser?: (sceneId: string) => void;
 }
 
 /** Largeur au-dessus de laquelle la double page tient sans devenir illisible. */
@@ -71,80 +46,43 @@ const mouvementReduit = (): boolean =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Corps de depart du texte, en fraction de la largeur de page.
- *
- * Ce n'est qu'un point d'entree, choisi sur la longueur du passage pour eviter
- * a la boucle d'ajustement de Recit de partir de trop loin. C'est elle qui
- * arrete la valeur finale.
+ * Le cadre réserve de la place aux commandes de lecture.
  */
-const tailleDuRecit = (longueur: number): number => {
-  if (longueur > 1500) return 0.0330;
-  if (longueur > 1000) return 0.0360;
-  if (longueur > 600) return 0.0390;
-  if (longueur > 300) return 0.0415;
-  return 0.0440;
-};
+const RESERVE_BARRE = 135;
 
-/**
- * Place a reserver sous le livre pour la barre de lecture et sa marge.
- *
- * Les commandes de lecture, leur marge haute et l’espace en bas de l’écran.
- */
-const RESERVE_BARRE = 110;
-
-/**
- * Le bloc de texte d'une page, ajuste pour tenir dans la page.
- *
- * POURQUOI CE N'EST PAS UN SIMPLE DIV
- *
- * Un passage de recit peut faire trois lignes ou trois cents mots, et la page,
- * elle, ne change pas de taille. Trois issues existaient :
- *
- * - tronquer, comme le fait le PDF faute de place. Sur un ecran, rien ne
- *   justifie de cacher du texte qu'on a la place de composer plus petit ;
- * - laisser deborder derriere un defilement. Une page de livre qui defile
- *   annule l'objet qu'on vient de fabriquer ;
- * - composer plus petit jusqu'a ce que ca rentre, ce que fait un typographe
- *   depuis toujours quand un texte doit occuper une surface donnee.
- *
- * C'est la troisieme. La boucle descend par pas de 4 %, jusqu'a 78 % du corps
- * nominal, ce qui absorbe des passages deux fois plus longs que la page. En
- * dessous de ce plancher le texte deviendrait illisible : le defilement reprend
- * alors la main, comme filet, avec sa barre discrete.
- *
- * La boucle lit `scrollHeight` apres chaque changement, donc force un calcul de
- * mise en page a chaque tour. Six tours au maximum, sur une ou deux pages
- * visibles, au montage et au redimensionnement seulement.
- */
-const Recit: React.FC<{ texte: string; base: number; largeurPage: number }> = ({
-  texte,
-  base,
-  largeurPage,
-}) => {
+/** L'aperçu garde un corps lisible. Le lien signale toute suite hors champ. */
+function Recit({ texte, ouvrir }: { texte: string; ouvrir: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-
+  const [suite, setSuite] = useState(false);
+  const mesurer = useCallback(() => {
+    const bloc = ref.current;
+    if (bloc) setSuite(bloc.scrollTop + bloc.clientHeight < bloc.scrollHeight - 1);
+  }, []);
   useLayoutEffect(() => {
     const bloc = ref.current;
     if (!bloc) return;
-
-    let ajuste = 1;
-    bloc.style.setProperty('--ajuste', '1');
-    while (bloc.scrollHeight > bloc.clientHeight + 2 && ajuste > 0.78) {
-      ajuste -= 0.04;
-      bloc.style.setProperty('--ajuste', ajuste.toFixed(2));
-    }
-  }, [texte, base, largeurPage]);
+    bloc.scrollTop = 0;
+    mesurer();
+    const observer = new ResizeObserver(mesurer);
+    observer.observe(bloc);
+    observer.observe(bloc.firstElementChild!);
+    return () => observer.disconnect();
+  }, [texte, mesurer]);
 
   return (
-    <div
-      ref={ref}
-      className="liseur-recit"
-      style={{ '--taille-recit': base } as React.CSSProperties}
-    >
-      {texte}
-    </div>
+    <>
+      <div className="min-h-0 flex-1">
+        <div ref={ref} className="liseur-recit" onScroll={mesurer}>
+          <p>{texte}</p>
+        </div>
+      </div>
+      <button type="button" className="liseur-suite" onClick={ouvrir} aria-haspopup="dialog">
+        {suite ? t('Suite du passage') : t('Lire ce passage')}
+        <i className="fas fa-arrow-right ml-2" aria-hidden="true" />
+      </button>
+    </>
   );
-};
+}
 
 /** Fleuron du colophon, dessine plutot qu'emprunte a une police de symboles. */
 const Fleuron: React.FC = () => (
@@ -156,55 +94,23 @@ const Fleuron: React.FC = () => (
 );
 
 /**
- * Les gestes du feuilletage, montres une seule fois.
- *
- * POURQUOI UNE SURCOUCHE ET PAS DU TEXTE SUR LE PAPIER
- *
- * Un livre n'explique pas comment on le tient. Ecrire « cliquez ici » sur une
- * page annulerait l'objet que le liseur passe tant d'efforts a fabriquer. Le
- * partage est donc net : ce qui dit OU L'ON EST, folio, page de garde,
- * colophon, est de la typographie et vit sur le papier ; ce qui dit QUOI FAIRE
- * appartient a l'ecran, se pose au-dessus, et s'en va.
- *
- * CE CALQUE NE BLOQUE RIEN
- *
- * `pointer-events` vaut `none` sur le calque et `auto` sur la seule carte :
- * quelqu'un qui a compris avant d'avoir lu peut tourner la page tout de suite,
- * et ce premier tour referme les reperes. C'est l'inverse d'une visite guidee,
- * qui exige d'etre terminee avant de laisser toucher a quoi que ce soit.
+ * L'aide a sa propre ligne, en dehors du livre.
  */
 const Reperes: React.FC<{ double: boolean; onFermer: () => void }> = ({ double, onFermer }) => (
-  <div className="liseur-reperes" role="note" aria-label={t("Comment feuilleter ce livre")}>
-    <div className="liseur-reperes-carte">
-      <p className="liseur-reperes-titre">{t("Ceci est un livre, il se feuillette")}</p>
-      <ul className="liseur-reperes-liste">
-        <li>
-          <i className="fas fa-hand-pointer" aria-hidden="true"></i>
-          <span>
-            {double ? t("Cliquez une moitié du livre") : t("Cliquez la page")}{t(" ou glissez au doigt.")}
-          </span>
-        </li>
-        <li>
-          <i className="fas fa-list" aria-hidden="true"></i>
-          <span>
-            <strong>{t("Sommaire")}</strong>{t(", sous le livre, montre toutes les planches et saute directement à l'une d'elles.")}
-          </span>
-        </li>
-        <li>
-          <i className="fas fa-right-left" aria-hidden="true"></i>
-          <span>
-            <strong>{t("Inverser")}</strong>{" " + t("change la disposition de la double page dans le liseur. L’export place l’image avant le texte.")}
-          </span>
-        </li>
-      </ul>
-      <button type="button" className="liseur-reperes-bouton" onClick={onFermer}>
-        {t("J'ai compris, ouvrir le livre")}
-      </button>
-    </div>
+  <div className="mx-auto mt-2 flex max-w-3xl items-center justify-between gap-2 rounded-lg bg-white/5 px-3 text-sm text-slate-200"
+    role="note" aria-label={t("Comment feuilleter ce livre")}>
+    <p>{double
+      ? t("Cliquez sur le bord gauche ou droit du livre ou utilisez les flèches.")
+      : t("Glissez sur la page ou utilisez les flèches pour feuilleter.")}</p>
+    <button type="button" className="min-h-11 shrink-0 font-semibold text-indigo-200 hover:underline" onClick={onFermer}>
+      {t("Compris")}
+    </button>
   </div>
 );
 
-const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInverser }) => {
+const Liseur: React.FC<LiseurProps> = ({
+  scenes, titre, imageEnPremier, onInverser, reperesAutomatiques = true, sceneInitiale, indicationSortie, onChoisirPlanche, plancheReperee,
+}) => {
   const titreAffiche = titre.trim() || t("Sans titre");
 
   // --- La liste plate des feuillets --------------------------------------
@@ -217,16 +123,20 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
   // --- Etat de lecture ----------------------------------------------------
 
   const [double, setDouble] = useState<boolean>(lireDouble);
-  const [position, setPosition] = useState(0);
+  const [position, setPosition] = useState(() => {
+    const index = scenes.findIndex(scene => scene.id === sceneInitiale);
+    return index < 0 ? 0 : positionDeLaPlanche(index);
+  });
   const [tour, setTour] = useState<1 | -1 | null>(null);
   const [sommaireOuvert, setSommaireOuvert] = useState(false);
+  const [lecture, setLecture] = useState<{ index: number; texte: boolean } | null>(null);
   /*
     Les reperes de geste ne s'ouvrent qu'a la premiere visite, et le premier
     tour de page suffit a les fermer : quelqu'un qui a deja compris n'a pas a
     cliquer sur un bouton pour le prouver.
   */
   const [reperesOuverts, setReperesOuverts] = useState<boolean>(
-    () => scenes.length > 0 && lirePreference(CLE_REPERES) !== 'vus'
+    () => reperesAutomatiques && scenes.length > 0 && lirePreference(CLE_REPERES) !== 'vus'
   );
   const tourEnCours = useRef(false);
   /*
@@ -246,9 +156,9 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
     propos du sens du tour.
   */
   const fermerReperes = useCallback(() => {
-    ecrirePreference(CLE_REPERES, 'vus');
+    if (reperesAutomatiques) ecrirePreference(CLE_REPERES, 'vus');
     setReperesOuverts(false);
-  }, []);
+  }, [reperesAutomatiques]);
 
   const pas = double ? 2 : 1;
   const positionMax = double ? Math.max(0, feuillets.length - 2) : feuillets.length - 1;
@@ -461,10 +371,16 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
   );
 
   const reperage = plancheCourante
-    ? `Planche ${plancheCourante.numero} sur ${scenes.length}`
+    ? t("Planche {0} sur {1}", plancheCourante.numero, scenes.length)
     : feuilletsVisibles.some((f) => f && f.nature === 'couverture')
       ? t("Couverture")
-      : t("Fin du livre");
+      : position === 0 ? t("Début du livre") : t("Fin du livre");
+
+  const ouvrirLecture = (texte: boolean) => {
+    if (tourEnCours.current) return;
+    if (reperesOuverts) fermerReperes();
+    setLecture({ index: plancheCourante ? plancheCourante.numero - 1 : position === 0 || position === 1 ? 0 : scenes.length - 1, texte });
+  };
 
   const avancement = positionMax > 0 ? position / positionMax : 0;
   const epaisseur = Math.max(7, Math.min(24, feuillets.length * 0.8));
@@ -542,12 +458,10 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
             <h3 className="liseur-garde-titre">{titreAffiche}</h3>
             <span className="liseur-garde-filet" aria-hidden="true" />
             <p className="liseur-garde-detail">
-              {scenes.length}{" " + t("planche")}{scenes.length > 1 ? 's' : ''}{t(". Chacune occupe une double page : le passage de votre récit d'un côté, son illustration en regard.")}
-            </p>
-            <p className="liseur-garde-geste">
+              {t(scenes.length === 1 ? '{0} scène' : '{0} scènes', scenes.length)}
               {double
-                ? t("Cliquez la page de droite pour ouvrir.")
-                : t("Cliquez la page, ou glissez, pour ouvrir.")}
+                ? t(". Le texte et l’image se font face.")
+                : t(". L’image et le texte se suivent, une page à la fois.")}
             </p>
           </div>
         </div>
@@ -570,7 +484,7 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
               <span className="liseur-couverture-filet" aria-hidden="true" />
               <p className="liseur-couverture-mention">{t("Une création graphique assistée par IA")}</p>
               <p className="liseur-couverture-compte">
-                {t(scenes.length === 1 ? "{0} planche illustrée" : "{0} planches illustrées", scenes.length)}
+                {t(scenes.length === 1 ? "{0} scène" : "{0} scènes", scenes.length)}
               </p>
             </div>
           </div>
@@ -586,7 +500,7 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
             <Fleuron />
             <h3 className="liseur-colophon-titre">{titreAffiche}</h3>
             <p className="liseur-colophon-detail">
-              {t(scenes.length === 1 ? "{0} planche illustrée" : "{0} planches illustrées", scenes.length)}
+              {t(scenes.length === 1 ? "{0} scène" : "{0} scènes", scenes.length)}
               <br />
               CharacGen Studio
               <br />
@@ -600,7 +514,7 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
               de son champ de vision.
             */}
             <p className="liseur-colophon-suite">
-              <strong>{t("Télécharger en PDF")}</strong>{" " + t("crée un fichier à imprimer.")}{' '}
+              {indicationSortie ?? <><strong>{t("Exporter le livre")}</strong>{" " + t("ouvre les formats de téléchargement.")}</>}{' '}
               <strong>{t("Sommaire")}</strong>{" " + t("ramène à n'importe quelle planche.")}
             </p>
           </div>
@@ -644,7 +558,7 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
         {feuillet.scene.location && <p className="liseur-lieu">{feuillet.scene.location}</p>}
         <h3 className="liseur-titre">{feuillet.scene.title}</h3>
         <span className="liseur-filet" aria-hidden="true" />
-        <Recit texte={recit} base={tailleDuRecit(recit.length)} largeurPage={largeurPage} />
+        <Recit texte={recit} ouvrir={() => ouvrirLecture(true)} />
         {/*
           Le folio portait le numero seul. « Planche 3 » ne dit pas si le livre
           en compte quatre ou quarante, et c'est exactement ce qu'un lecteur
@@ -663,8 +577,47 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
 
   const dureeAnimation = double ? DUREE_TOUR.double : DUREE_TOUR.simple;
 
+  const commandesEnHaut = !double && !plancheReperee;
+  const commandes = (
+    <div className="liseur-commandes">
+      <p className="text-sm font-medium tabular-nums text-slate-200" aria-live="polite">{reperage}</p>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <button type="button" onClick={() => tourner(-1)} disabled={position <= 0} aria-label={t("Page précédente")}>
+          <i className="fas fa-chevron-left" aria-hidden="true" />
+        </button>
+        <button type="button" data-repere="sommaire" onClick={() => { fermerReperes(); setSommaireOuvert(true); }}
+          aria-haspopup="dialog" aria-expanded={sommaireOuvert}>
+          <i className="fas fa-list mr-2" aria-hidden="true" />{t("Sommaire")}
+        </button>
+        <button type="button" onClick={() => tourner(1)} disabled={position >= positionMax} aria-label={t("Page suivante")}>
+          <i className="fas fa-chevron-right" aria-hidden="true" />
+        </button>
+      </div>
+      <button type="button" className="liseur-lire" aria-haspopup="dialog" onClick={() => ouvrirLecture(false)}>
+        <i className="fas fa-book-open mr-2" aria-hidden="true" />{t('Lecture continue')}
+      </button>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {plancheCourante && onInverser && (
+          <button type="button" onClick={() => { fermerReperes(); onInverser(plancheCourante.scene.id); }}
+            aria-pressed={!imageEnPremier(plancheCourante.scene.id, plancheCourante.numero - 1)}>
+            <i className="fas fa-right-left mr-2" aria-hidden="true" />{t("Inverser dans l’aperçu")}
+          </button>
+        )}
+        <button type="button" onClick={() => reperesOuverts ? fermerReperes() : setReperesOuverts(true)}
+          aria-expanded={reperesOuverts} aria-label={t("Revoir comment feuilleter le livre")} title={t("Comment feuilleter ce livre")}>
+          <i className="fas fa-circle-question" aria-hidden="true" />
+        </button>
+        {document.fullscreenEnabled && <button type="button" onClick={basculerPleinEcran}
+          aria-label={pleinEcran ? t("Quitter le plein écran") : t("Lire en plein écran")}>
+          <i className={`fas ${pleinEcran ? 'fa-compress' : 'fa-expand'}`} aria-hidden="true" />
+        </button>}
+      </div>
+    </div>
+  );
+
   return (
     <div ref={racineRef} className={`liseur ${double ? '' : 'liseur-simple'} print:hidden`}>
+      {commandesEnHaut && commandes}
       <div
         ref={cadreRef}
         className="liseur-cadre"
@@ -682,7 +635,7 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
           onPointerDown={surPointeurBas}
           onPointerUp={surPointeurHaut}
           role="region"
-          aria-roledescription="livre feuilletable"
+          aria-roledescription={t("livre feuilletable")}
           aria-label={`${titreAffiche}, ${reperage}`}
         >
           <span className="liseur-socle" aria-hidden="true" />
@@ -748,98 +701,25 @@ const Liseur: React.FC<LiseurProps> = ({ scenes, titre, imageEnPremier, onInvers
             aria-hidden="true"
           />
 
-          {reperesOuverts && <Reperes double={double} onFermer={fermerReperes} />}
         </div>
       </div>
 
-      {/* --- La barre de lecture ------------------------------------------ */}
-
-      <div className="mt-6 max-w-3xl mx-auto px-4 flex flex-col gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="text-sm text-slate-300 font-medium min-w-0" aria-live="polite">
-            <span className="tabular-nums">{reperage}</span>
-            <span className="text-slate-500 text-[12px] font-normal">
-              {'  '}· {double ? t("cliquez une moitié du livre") : t("cliquez la page")}{t(" ou glissez au doigt.")}
-            </span>
-          </p>
-
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => tourner(-1)} disabled={position <= 0}
-              className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-200 hover:bg-white/10 disabled:opacity-30"
-              aria-label={t("Page précédente")}>
-              <i className="fas fa-chevron-left" aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => tourner(1)} disabled={position >= positionMax}
-              className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-200 hover:bg-white/10 disabled:opacity-30"
-              aria-label={t("Page suivante")}>
-              <i className="fas fa-chevron-right" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSommaireOuvert((ouvert) => !ouvert)}
-              aria-expanded={sommaireOuvert}
-              className={`px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold transition border ${
-                sommaireOuvert
-                  ? 'bg-white/10 border-white/25 text-white'
-                  : 'bg-transparent border-white/10 text-slate-400 hover:text-white hover:border-white/25'
-              }`}
-            >
-              <i className="fas fa-list mr-2" aria-hidden="true"></i>
-              {t("Sommaire")}
-            </button>
-
-            {plancheCourante && (
-              <button
-                type="button"
-                onClick={() => onInverser(plancheCourante.scene.id)}
-                className="px-3 py-2 min-h-[38px] rounded-lg text-xs font-semibold border border-white/10 text-slate-400 hover:text-white hover:border-white/25 transition"
-                title={t("Faire passer l'illustration de l'autre côté de la double page")}
-              >
-                <i className="fas fa-right-left mr-2" aria-hidden="true"></i>
-                {t("Inverser")}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setReperesOuverts(true)}
-              className="w-[38px] h-[38px] flex items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:text-white hover:border-white/25 transition"
-              aria-label={t("Revoir comment feuilleter le livre")}
-              title={t("Comment feuilleter ce livre")}
-            >
-              <i className="fas fa-circle-question" aria-hidden="true"></i>
-            </button>
-
-            <button
-              type="button"
-              onClick={basculerPleinEcran}
-              className="w-[38px] h-[38px] flex items-center justify-center rounded-lg border border-white/10 text-slate-400 hover:text-white hover:border-white/25 transition"
-              aria-label={pleinEcran ? t("Quitter le plein écran") : t("Lire en plein écran")}
-            >
-              <i className={`fas ${pleinEcran ? 'fa-compress' : 'fa-expand'}`} aria-hidden="true"></i>
-            </button>
-          </div>
-        </div>
-
-        {sommaireOuvert && (
-          <div className="flex gap-2 overflow-x-auto pb-2 pt-1 no-scrollbar animate-fade-in">
-            {scenes.map((scene, index) => (
-              <button
-                key={scene.id}
-                type="button"
-                onClick={() => allerA(positionDeLaPlanche(index))}
-                className="liseur-vignette-sommaire"
-                aria-current={plancheCourante?.numero === index + 1}
-                aria-label={t("Aller à la planche {0}, {1}", index + 1, scene.title)}
-                title={`${index + 1}. ${scene.title}`}
-              >
-                <img src={scene.imageUrl} alt="" aria-hidden="true" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-
-      </div>
+      {!commandesEnHaut && commandes}
+      {reperesOuverts && <Reperes double={double} onFermer={fermerReperes} />}
+      {sommaireOuvert && <SommaireLivre scenes={scenes} indexActif={plancheCourante ? plancheCourante.numero - 1 : -1}
+        plancheReperee={plancheReperee} onFermer={() => setSommaireOuvert(false)}
+        onAller={index => {
+          allerA(positionDeLaPlanche(index));
+          onChoisirPlanche?.(scenes[index]);
+        }} />}
+      {lecture && <LectureContinue scenes={scenes} indexInitial={lecture.index} allerAuTexte={lecture.texte}
+        onFermer={index => {
+          setLecture(null);
+          if (!plancheCourante || plancheCourante.numero !== index + 1) {
+            allerA(positionDeLaPlanche(index));
+            onChoisirPlanche?.(scenes[index]);
+          }
+        }} />}
     </div>
   );
 };

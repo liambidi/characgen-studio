@@ -10,7 +10,9 @@ interface FileUploadProps {
    * une seconde lecture d'un roman de 20 Mo ne sert a rien.
    */
   onFileSelect: (file: File, octets: Uint8Array) => Promise<void>;
+  onOuvrirExemple?: () => void;
   isLoading: boolean;
+  remplacement?: boolean;
   /**
    * Etape en cours de l'analyse, par exemple "Lecture du recit : 4 tranches sur 12".
    * L'analyse d'un roman entier peut durer plusieurs minutes : sans ce texte,
@@ -19,7 +21,9 @@ interface FileUploadProps {
   progression?: string;
 }
 
-const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progression }) => {
+const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, isLoading, progression, remplacement }) => {
+  const [coller, setColler] = useState(false);
+  const [texte, setTexte] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const champFichier = useRef<HTMLInputElement>(null);
   /**
@@ -70,8 +74,9 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    void accepter(e.dataTransfer.files?.[0]);
-  }, [accepter]);
+    if (onOuvrirExemple) onOuvrirExemple();
+    else void accepter(e.dataTransfer.files?.[0]);
+  }, [accepter, onOuvrirExemple]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -86,7 +91,11 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
 
   return (
     <div id="upload-area" className="w-full max-w-2xl mx-auto px-4">
-      <div
+      {remplacement ? <><button type="button" className="min-h-11 underline" onClick={() => champFichier.current?.click()} disabled={occupe}>
+        {t("Remplacer le fichier")}
+      </button>
+        <input ref={champFichier} type="file" id="file-upload" className="hidden" accept={EXTENSIONS_RECIT.join(',')} onClick={e => e.stopPropagation()} onChange={handleChange} />
+      </> : <div
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
         onDragOver={handleDrag}
@@ -114,11 +123,11 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
              style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
         </div>
         
-        <div className="relative z-10 flex flex-col items-center justify-center py-20 px-8 text-center">
+        <div className={`relative z-10 flex flex-col items-center justify-center text-center ${onOuvrirExemple ? 'px-4 py-8' : 'px-4 py-6 sm:py-12'}`}>
           
           {/* Icon Container with Glow */}
           <div className={`
-             relative w-24 h-24 mb-8 rounded-full flex items-center justify-center transition-all duration-500
+             relative ${onOuvrirExemple ? 'w-14 h-14 mb-4' : 'w-24 h-24 mb-8'} rounded-full flex items-center justify-center transition-all duration-500
              ${isDragging ? 'bg-primary/20 shadow-[0_0_40px_rgba(99,102,241,0.3)]' : 'bg-white/5 group-hover:bg-white/10'}
           `}>
             {occupe ? (
@@ -129,7 +138,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
           </div>
 
           <h2 className="text-3xl font-heading font-bold text-white mb-3 tracking-tight">
-            {isLoading ? t("Analyse en cours...") : lectureEnCours ? t("Lecture du fichier...") : t("Importez votre Histoire")}
+            {isLoading ? t("Analyse en cours...") : lectureEnCours ? t("Lecture du fichier...") : onOuvrirExemple ? "Gaston le Gibbon" : t("Importez votre Histoire")}
           </h2>
 
           <p className="text-slate-400 max-w-sm mx-auto text-base leading-relaxed mb-8">
@@ -137,21 +146,33 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, isLoading, progre
               ? progression || t("Préparation de l'analyse...")
               : lectureEnCours
               ? t("Extraction du texte avant l'analyse.")
+              : onOuvrirExemple ? t("Manuscrit fourni pour cet exercice.")
               : <>{t("Glissez-déposez votre récit ici.") + " "}<br/>{t(LIBELLE_FORMATS_RECIT)}.<br/>
                 {t("PDF avec texte sélectionnable · {0} premières pages.", PAGES_MAX_PDF)}</>}
           </p>
           
           <button
             type="button"
+            data-repere="importer"
             disabled={occupe}
-            onClick={() => champFichier.current?.click()}
-            className="px-8 py-3.5 bg-white hover:bg-slate-200 text-dark font-bold rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg shadow-white/5 flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-dark"
+            onClick={onOuvrirExemple ?? (() => champFichier.current?.click())}
+            className="action-principale px-8 py-3.5 bg-white hover:bg-slate-200 text-dark font-bold rounded-full transition-all duration-300 transform hover:scale-105 shadow-lg shadow-white/5 flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-dark"
           >
             <i className="fas fa-plus" aria-hidden="true"></i>
             {t("Importer")}
           </button>
         </div>
-      </div>
+      </div>}
+      {!onOuvrirExemple && <div className="mt-2 text-center">
+        <button type="button" aria-expanded={coller} className="min-h-11 underline" disabled={occupe}
+          onClick={() => setColler(!coller)}>{t("Coller du texte")}</button>
+        {coller && <div className="space-y-2">
+          <textarea autoFocus aria-label={t("Texte du récit")} rows={7} className="w-full rounded-xl bg-slate-900 p-3 text-base"
+            value={texte} onChange={event => setTexte(event.target.value)} />
+          <button type="button" className="action-principale" disabled={occupe || !texte.trim()} onClick={() =>
+            void accepter(new File([texte], t("Mon récit.txt"), { type: 'text/plain' }))}>{t("Vérifier le texte")}</button>
+        </div>}
+      </div>}
       {erreurFichier && <p role="alert" className="mt-4 rounded-lg border border-red-500/30 bg-red-500/15 p-3 text-sm text-red-200">
         {erreurFichier}
       </p>}

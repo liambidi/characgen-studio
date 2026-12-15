@@ -232,7 +232,7 @@ export const construireEpub = (livre: LivreEpub): FichierEpub[] => {
       const lieu = [planche.lieu, planche.aVerifier ? t('Scène à vérifier') : ''].filter(Boolean).join(' · ');
       const pagination = planche.pagination ?? paginerNumerique(planche.titre, lieu, planche.texte);
       if (!pagination.tientSurUnePage) {
-        throw new Error(t('Le texte de la scène {0} « {1} » dépasse une page. Scindez cette scène dans le Script pour l’exporter en HTML ou EPUB.', index + 1, planche.titre));
+        throw new Error(t('Le texte de la scène {0} « {1} » dépasse une page. Scindez cette scène dans le découpage pour l’exporter en HTML ou EPUB.', index + 1, planche.titre));
       }
       const illustration = nomIllustration(index);
       const image = planche.image ? figure

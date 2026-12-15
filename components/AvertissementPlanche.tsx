@@ -14,7 +14,7 @@ const AvertissementPlanche: React.FC<{ className?: string; avecRelance?: boolean
         {t("Un personnage peut apparaître en double")}
       </p>
       <p className="text-xs text-amber-100/80 leading-relaxed">
-        {t("Vérifiez que chaque personnage apparaît une seule fois et que l’image représente le moment retenu dans le Script.")}{' '}
+        {t("Vérifiez que chaque personnage apparaît une seule fois et que l’image représente le moment retenu dans le découpage.")}{' '}
         {avecRelance
           ? t("Si vous repérez un écart, marquez la planche à corriger et relancez cette vignette.")
           : t("Si cela arrive, la vignette concernée pourra être relancée seule, sans refaire tout le storyboard.")}

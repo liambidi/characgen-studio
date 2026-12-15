@@ -1,0 +1,145 @@
+/* Repères communs de l’atelier */
+.coquille .action-principale, .accueil .accueil__bouton--principal, .accueil .accueil__bouton--nouveau {
+  background: #5742cf;
+  color: #fff;
+  border: 1px solid #9689ef;
+  border-radius: .7rem;
+  padding: .68rem 1rem;
+  min-height: 44px;
+  font-size: .95rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.coquille .action-principale:enabled:hover, .accueil .accueil__bouton--nouveau:hover,
+.accueil .accueil__bouton--principal:hover { background: #4832b9; }
+.coquille .action-principale:disabled { opacity: .6; }
+.coquille :is(button, summary, select, input, textarea, a):focus-visible {
+  outline: 2px solid #b5c5ff;
+  outline-offset: 2px;
+}
+.coquille summary { cursor: pointer; }
+.coquille .accueil__entete { padding-right: 0; gap: .5rem; }
+.accueil .accueil__bouton--tutoriel {
+  background: transparent;
+  color: #ffe4a3;
+  box-shadow: none;
+  border-color: #9c753d;
+  font-size: .92rem;
+}
+.accueil .accueil__bouton--tutoriel:hover { background: #463629; }
+.accueil .accueil__decouverte { margin-top: 1.3rem; }
+.accueil .accueil__repere p, .accueil .accueil__parcours li, .accueil .accueil__parcours strong,
+.accueil .accueil__stockage, .accueil .accueil__faits li { font-size: .875rem; line-height: 1.5; }
+.accueil .accueil__recit-corps { gap: .7rem; }
+.extrait-accueil { margin: 1.25rem 1rem 3rem; font: 1rem/1.65 'Literata Variable', Georgia, serif; overflow-wrap: anywhere; color: #dee4f4; }
+.options-recit summary, .options-recit button, .menu-accueil summary, .outils-mobile summary,
+.conseil-etape summary { min-height: 44px; padding: .68rem .25rem; font-size: .9rem; color: #c3cff7; }
+.options-recit button.accueil__supprimer { color: #ffbaba; }
+.accueil__carte .options-recit { padding-inline: .75rem; }
+.menu-accueil, .outils-mobile { position: relative; }
+.menu-accueil summary, .outils-mobile summary { font-weight: 650; }
+.menu-accueil .accueil__entete-actions, .outils-mobile > div {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 65;
+  display: grid;
+  padding: .5rem;
+  gap: .1rem;
+  width: min(17rem, 85vw);
+  background: #161d31;
+  border-radius: .85rem;
+  border: 1px solid #465272;
+  box-shadow: 0 .75rem 2rem #0008;
+}
+.menu-accueil button, .outils-mobile button, .assistant-acces {
+  text-align: left;
+  min-height: 44px;
+  color: #d3dcfa;
+  font-size: .9rem;
+  padding-inline: .7rem;
+  justify-content: flex-start;
+}
+.menu-accueil button:hover, .outils-mobile button:hover, .assistant-acces:hover { background: #ffffff10; }
+.entete-atelier { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding-block: .85rem; gap: .4rem; border-bottom: 1px solid #ffffff1f; }
+.entete-atelier > div:first-child { flex: 1 1 13rem; }
+.entete-atelier .retour-recits, .outils-mobile, .choix-vue-mobile { display: none; }
+.conseil-etape { color: #c6d1ed; border-bottom: 1px solid #ffffff18; font-size: .925rem; line-height: 1.5; }
+.conseil-etape > div { padding: 0 .25rem .6rem; }
+.conseil-etape summary { color: #c6ccff; font-weight: 600; }
+.texte-importe { max-width: 40rem; width: 100%; padding: 1.25rem; border-radius: 1rem; border: 1px solid #354466; background: #121b30; }
+.texte-importe > * + * { margin-top: .75rem; }
+.texte-importe blockquote { font: 1.05rem/1.7 "Literata Variable", Georgia, serif; color: #d9e3f7; overflow-wrap: anywhere; }
+.texte-importe + #upload-area { text-align: center; }
+.messages-atelier:not(:empty) { margin: .75rem auto 0; width: min(48rem, 92%); }
+.historique { width: min(36rem, 94vw); max-height: 88dvh; border: 1px solid #56607b; background: #131b2f; color: #eff3ff; border-radius: 1rem; margin: auto; }
+.historique[open] { display: flex; flex-direction: column; }
+.historique::backdrop { background: #030712de; }
+.historique header { border-bottom: 1px solid #ffffff25; padding: .6rem 1rem; }
+.historique button { min-width: 44px; min-height: 44px; padding-inline: .7rem; }
+.historique button:disabled { opacity: .5; }
+body:has(dialog[open], [role="dialog"]:not(.assistant-panneau), [role="alertdialog"]) :is(.assistant-acces,.assistant-panneau) { display:none; }
+.coquille .rail__libelle { white-space: normal; line-height: 1.3; }
+.coquille .rail__compte { font-size: .75rem; color: #ced7f8; }
+.coquille .rail__etape { min-height: 44px; }
+.coquille .rail__etape:has(.rail__compte) { grid-template-columns: 18px minmax(0,1fr) auto; gap: 6px; }
+.coquille .pastille-etat.est-reserve { color: #ffcd7a; background: #503821; }
+.coquille .ligne-compacte__actions { display: flex; opacity: 1; visibility: visible; }
+.coquille .ligne-compacte__actions button { min-width: 44px; min-height: 44px; }
+.coquille .tutoriel__actions > button:has(.text-xs) { flex-wrap: wrap; gap: .25rem; }
+.coquille .tutoriel__actions > button .text-xs { width:100%; }
+@media (min-width: 901px) {
+  .coquille .rail { z-index: 20; gap: .8rem; }
+  .coquille .rail__replier { width: 44px; height: 44px; right: -21px; top: 60px; }
+  .coquille .rail--replie .rail__replier { position: static; flex-shrink: 0; }
+  .coquille .rail__pied { justify-content: space-between; }
+  .coquille .rail__pied > button { min-height: 44px; min-width: 44px; }
+  .sauvegarde-rail { width: 100%; flex: none; }
+  .sauvegarde-rail > button { color: #ced1ff; min-height: 44px; font-size: .9rem; }
+  .sauvegarde-rail [role=menu] { max-height: calc(100dvh - 8.5rem); overflow-y: auto; }
+  .rail--replie .sauvegarde-rail [role=menu] { left: 100%; bottom: -7rem; }
+  .rail--replie .sauvegarde-rail > button { padding: 0; }
+  .rail--replie .sauvegarde-rail > button span { display: none; }
+  .coquille:has(.rail--replie) .retour-recits { display: inline-block; min-height: 44px; }
+}
+@media (max-width: 900px) {
+  .coquille .rail { padding-inline: 1rem; }
+  .entete-atelier { padding-block: .25rem; align-items: flex-start; }
+  .entete-atelier .retour-recits, .outils-mobile { display: block; color: #c9cfff; min-height: 44px; }
+  .entete-atelier > div:first-child { flex: 1 1 48%; }
+  .entete-atelier > div:last-child { flex-direction: column-reverse; align-items: flex-end; }
+  .entete-atelier .assistant-acces, .outils-mobile summary { padding-inline: 0; font-size: .85rem; }
+  .accueil .accueil__image-principale { min-height: 8rem; }
+  .accueil .accueil__introduction { gap: .4rem; }
+  .accueil .accueil__tableau { grid-template-rows: auto; }
+  .accueil .accueil__recit-principal { min-height: auto; }
+  .extrait-accueil { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .coquille .barre-vue__densites { display: none; }
+  .choix-vue-mobile { display: flex; gap: .75rem; align-items: center; color: #d0dbf5; }
+  .choix-vue-mobile select { min-height: 44px; background: #1c2742; color: white; border: 1px solid #475569; border-radius: .5rem; padding-inline: .6rem; }
+  .coquille .ligne-compacte { flex-wrap: wrap; }
+  .coquille .ligne-compacte__actions { margin-left: auto; flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  .accueil__marque em { display:none; }
+  .accueil .accueil__entete .accueil__bouton { min-width: 44px; padding: .6rem; }
+  .accueil .accueil__parcours { grid-template-columns: 1fr; }
+}
+
+.coquille .rail__etape:has(.rail__compte) .rail__libelle { overflow-wrap: anywhere; }
+.coquille .rail__etape:has(.rail__compte) .rail__compte { max-width: 5rem; white-space: normal; text-align:center; }
+.coquille .rail__etape:has(.rail__compte) .rail__libelle { font-size: .84rem; }
+.coquille .rail__etape:has(.rail__compte) { padding-inline: 5px; }
+.coquille .rail--replie .rail__etape:has(.rail__compte) { grid-template-columns: 1fr; }
+@media (max-width: 900px) {
+  .coquille .rail--replie .rail__etape:has(.rail__compte) { grid-template-columns: 18px minmax(0,1fr) auto; }
+}
+
+.menu-accueil summary { list-style: none; }
+@media (max-width: 600px) {
+  .accueil .accueil__recit-corps > .accueil__avancement, .accueil .accueil__recit-corps > .accueil__faits { order: 2; margin-top: 0; }
+  .accueil .accueil__actions-recits { padding-top: 0; }
+}
+@media (max-width: 440px) {
+  .coquille .ligne-compacte:has(.ligne-compacte__actions input[type=checkbox]) .ligne-compacte__ouvrir { flex-basis:100%; }
+}

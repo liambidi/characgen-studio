@@ -27,6 +27,7 @@ export interface LigneCompacte {
   sousTitre?: string;
   vignette?: string;
   statut: Statut;
+  validationImage?: import('../types').Scene['validationImage'];
   /** Courtes etiquettes : importance, nombre de scenes, reperage incertain. */
   etiquettes?: { texte: string; ton?: 'neutre' | 'lien' | 'alerte'; titre?: string }[];
   /** Ce que le survol et le lecteur d'ecran ajoutent, par exemple les numeros de scene. */
@@ -63,12 +64,21 @@ const ICONE_STATUT: Record<Statut, string> = {
  * une coche verte et un triangle ambre se distinguent en niveaux de gris, pas
  * le vert de l'ambre.
  */
-export const PastilleEtat: React.FC<{ statut: Statut }> = ({ statut }) => (
-  <span className={`pastille-etat ${CLASSE_STATUT[statut]}`}>
-    <i className={`fas ${ICONE_STATUT[statut]}`} aria-hidden="true"></i>
-    <span className="sr-only">{t(LIBELLE_STATUT[statut])}</span>
-  </span>
-);
+type EtatLigne = Pick<LigneCompacte, 'statut' | 'validationImage'>;
+
+const libelleEtat = ({ statut, validationImage }: EtatLigne) => {
+  if (statut !== 'completed' || !validationImage) return t(LIBELLE_STATUT[statut]);
+  return validationImage === 'validee' ? t("Validée") : validationImage === 'a-corriger' ? t("À corriger") : t("À vérifier");
+};
+
+export const PastilleEtat: React.FC<EtatLigne> = ({ statut, validationImage }) => {
+  const reserve = statut === 'completed' && validationImage && validationImage !== 'validee';
+  const libelle = libelleEtat({ statut, validationImage });
+  return <span title={libelle} className={`pastille-etat ${reserve ? 'est-reserve' : CLASSE_STATUT[statut]}`}>
+    <i className={`fas ${reserve ? validationImage === 'a-corriger' ? 'fa-pen' : 'fa-eye' : ICONE_STATUT[statut]}`} aria-hidden="true" />
+    <span className="sr-only">{libelle}</span>
+  </span>;
+};
 
 /**
  * Ramene a la fiche complete et la designe.
@@ -132,10 +142,10 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
           <button
             key={ligne.id}
             type="button"
-            className="planche-vignette"
+            className="planche-vignette" data-element={ligne.id}
             onClick={() => onOuvrir(ligne.id)}
             title={ligne.detail || ligne.sousTitre || ligne.nom}
-            aria-label={t("{0}{1}, {2}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, t(LIBELLE_STATUT[ligne.statut]))}
+            aria-label={t("{0}{1}, {2}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, libelleEtat(ligne))}
           >
             <span className="planche-vignette__cadre" style={{ aspectRatio: proportion }}>
               {ligne.vignette ? (
@@ -145,14 +155,14 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
               ) : (
                 <span className="planche-vignette__vide" style={{ aspectRatio: proportion }}>
                   <i className={`fas ${ICONE_STATUT[ligne.statut]}`} aria-hidden="true"></i>
-                  {t(LIBELLE_STATUT[ligne.statut])}
+                  {libelleEtat(ligne)}
                 </span>
               )}
             </span>
             <span className="planche-vignette__legende">
               {ligne.rang !== undefined && <b>{String(ligne.rang).padStart(2, '0')}</b>}
               <span>{ligne.nom}</span>
-              <PastilleEtat statut={ligne.statut} />
+              <PastilleEtat statut={ligne.statut} validationImage={ligne.validationImage} />
             </span>
           </button>
         ))}
@@ -173,8 +183,9 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
             type="button"
             onClick={() => onOuvrir(ligne.id)}
             className="ligne-compacte__ouvrir"
+            data-element={ligne.id}
             title={ligne.detail || undefined}
-            aria-label={t("{0}{1}{2}, {3}{4}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, ligne.sousTitre ? `, ${ligne.sousTitre}` : '', t(LIBELLE_STATUT[ligne.statut]), ligne.detail ? `, ${ligne.detail}` : '')}
+            aria-label={t("{0}{1}{2}, {3}{4}. Ouvrir la fiche", ligne.rang ? `${ligne.rang}. ` : '', ligne.nom, ligne.sousTitre ? `, ${ligne.sousTitre}` : '', libelleEtat(ligne), ligne.detail ? `, ${ligne.detail}` : '')}
           >
             {ligne.rang !== undefined && (
               <span className="ligne-compacte__rang" aria-hidden="true">{String(ligne.rang).padStart(2, '0')}</span>
@@ -205,7 +216,7 @@ const VueCompacte: React.FC<VueCompacteProps> = ({ lignes, densite, onOuvrir, ra
               </span>
             )}
 
-            <PastilleEtat statut={ligne.statut} />
+            <PastilleEtat statut={ligne.statut} validationImage={ligne.validationImage} />
           </button>
 
           {ligne.actions && <span className="ligne-compacte__actions">{ligne.actions}</span>}

@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, us
 import { flushSync } from 'react-dom';
 import { v4 as uuidv4 } from 'uuid';
 import {
-    creerIdProjet,
+    creerIdProjet, archiverVersion, bilanVersion, lireVersion, oublierVersion, type VersionRecit,
     ecrireBrouillonCompte,
     effacerBrouillonCompte,
     lireBrouillonCompte,
@@ -20,13 +20,7 @@ import {
     type EspaceDisque
 } from './services/dataService';
 import { notifier, notifierErreur, confirmer } from './services/notifications';
-import {
-    chargerDemonstration,
-    deroulerDemonstration,
-    acheverDemonstration,
-    DemonstrationInterrompue,
-    type PiloteDemonstration,
-} from './services/demonstration';
+import { masquerAncienneDemonstration } from './services/ancienneDemonstration';
 
 import FileUpload from './components/FileUpload';
 import type { LienCompte } from './components/CompteModal';
@@ -58,9 +52,12 @@ import {
   createSceneFromPrompt,
   createEnvironmentFromPrompt, erreurFacturationImage, ErreurGenerationImage
 } from './services/geminiService';
-import { t } from './services/langue';
+import { sceneActive } from './components/useVueScenes';
+import { t, localeCourante } from './services/langue';
+const Historique = lazy(() => import('./components/Historique'));
+import './styles/atelier.css';
 import { cleSuiviImage, lireSuiviImage, type SuiviImageOptions } from './services/suiviImages';
-import { appliquerCorrectionsScene, champsVisuelsScene, illustrationAAchever, imageARevoir, planAConfirmer } from './services/validationIllustration';
+import { sceneARevoirPourLivre, appliquerCorrectionsScene, champsVisuelsScene, illustrationAAchever, imageARevoir, planAConfirmer } from './services/validationIllustration';
 
 const LectureDocument = lazy(() => import('./components/LectureDocument'));
 const CharacterReview = lazy(() => import('./components/CharacterReview'));
@@ -73,7 +70,8 @@ const HelpModal = lazy(() => import('./components/HelpModal'));
 const AccesGeminiModal = lazy(() => import('./components/AccesGeminiModal'));
 const CompteModal = lazy(() => import('./components/CompteModal'));
 const SeedsModal = lazy(() => import('./components/SeedsModal'));
-const OnboardingTour = lazy(() => import('./components/OnboardingTour'));
+import OnboardingTour from './components/OnboardingTour';
+const TutorielGaston = lazy(() => import('./components/TutorielGaston'));
 const AnalysisConfigModal = lazy(() => import('./components/AnalysisConfigModal'));
 const ChatAssistant = lazy(() => import('./components/ChatAssistant'));
 const ImageEditorModal = lazy(() => import('./components/ImageEditorModal'));
@@ -196,6 +194,29 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const espaceCompte = useMemo(() => compteId ? projetsDuCompte(compteId) : null, [compteId]);
   const { listerProjets, chargerProjet, enregistrerProjet: ecrireProjet, supprimerProjet } = espaceCompte ?? projetsLocaux;
   const [compteOuvert, setCompteOuvert] = useState(!!lienCompte);
+  useEffect(() => {
+    const fermerMenus = (event: Event) => {
+      for (const menu of document.querySelectorAll<HTMLDetailsElement>('.outils-mobile[open], .menu-accueil[open]')) {
+        if (event instanceof KeyboardEvent && event.key === 'Escape') {
+          if (document.querySelector('dialog[open]')) continue;
+          menu.open = false;
+          menu.querySelector('summary')?.focus();
+        } else if (event.type === 'pointerdown' && !menu.contains(event.target as Node) &&
+          !document.querySelector('dialog[open]')) menu.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', fermerMenus);
+    document.addEventListener('keydown', fermerMenus);
+    return () => {
+      document.removeEventListener('pointerdown', fermerMenus);
+      document.removeEventListener('keydown', fermerMenus);
+    };
+  }, []);
+  const [historique, setHistorique] = useState(false);
+  const [sceneCible, setSceneCible] = useState<string>();
+  const [retourExport, setRetourExport] = useState(false);
+  const [ouvrirExport, setOuvrirExport] = useState(false);
+  const [dateSauvegarde, setDateSauvegarde] = useState<number>();
   const [seedsOuvertes, setSeedsOuvertes] = useState(false);
 
   /* Quel ecran est a l'affiche, et quel recit est ouvert. */
@@ -205,12 +226,16 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const [brouillons, setBrouillons] = useState<FicheBrouillonCompte[]>([]);
   const [erreurListe, setErreurListe] = useState("");
 
+  const listerRecits = useCallback(async () => masquerAncienneDemonstration(await listerProjets(), chargerProjet),
+    [listerProjets, chargerProjet]);
   const rafraichirFiches = useCallback(() => {
-    listerProjets().then((liste) => { setFiches(liste); setErreurListe(""); })
+    listerRecits().then((liste) => { setFiches(liste); setErreurListe(""); })
       .catch(() => setErreurListe(t("Vos récits en ligne n’ont pas pu être chargés.")));
-  }, [listerProjets]);
+  }, [listerRecits]);
   const rafraichirBrouillons = useCallback(() => {
-    if (compteId) void listerBrouillonsCompte(compteId).then(setBrouillons).catch(() => {});
+    if (compteId) void listerBrouillonsCompte(compteId)
+      .then(liste => masquerAncienneDemonstration(liste, id => lireBrouillonCompte(compteId, id)))
+      .then(setBrouillons).catch(() => {});
   }, [compteId]);
   const [titre, setTitre] = useState<string>("");
   const [fullText, setFullText] = useState<string>("");
@@ -218,6 +243,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const [suiviInventaire, setSuiviInventaire] = useState<ProjetEnregistre['suiviInventaire']>();
   const [nombreScenesDemande, setNombreScenesDemande] = useState<number>();
   const [decoupagePrecedent, setDecoupagePrecedent] = useState<Scene[]>();
+  const motsRecit = useMemo(() => fullText.match(/\S+/gu)?.length ?? 0, [fullText]);
   const [lectureDocumentOuverte, setLectureDocumentOuverte] = useState(false);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [environments, setEnvironments] = useState<Environment[]>([]);
@@ -232,30 +258,6 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const [styleVisuel, setStyleVisuel] = useState<StyleVisuel>();
   const [chargementInterface, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Etape en cours de l'analyse, alimentee par la fonction d'arriere-plan.
-  const [progression, setProgression] = useState<string>("");
-
-  /* Demonstration : un recit deja analyse, rejoue sur les vrais ecrans. */
-  const [demonstrationEnCours, setDemonstrationEnCours] = useState(false);
-  const demonstrationArretRef = useRef<AbortController | null>(null);
-  const demonstrationProjetRef = useRef<ProjetEnregistre | null>(null);
-
-  /**
-   * Les setters que la demonstration a le droit de piloter.
-   *
-   * Memorise, et sans dependance : les setters de `useState` sont stables pour
-   * toute la vie du composant. Reconstruire cet objet a chaque rendu ferait
-   * repartir le rejeu a chaque changement d'etat, donc a chaque etape qu'il
-   * pose lui-meme.
-   */
-  const piloteDemonstration = useMemo<PiloteDemonstration>(() => ({
-    setTitre, setFullText, setCharacters, setEnvironments, setScenes,
-    setStylePrompt, setStep, setProgression,
-  }), []);
-
-  // Une demonstration ne doit pas continuer a poser des etapes sur un ecran
-  // demonte : sans cet arret, le rejeu ecrirait dans le vide jusqu'a sa fin.
-  useEffect(() => () => demonstrationArretRef.current?.abort(), []);
 
   /**
    * Réglage d'image. Seule la résolution se choisit encore : la proportion est
@@ -264,6 +266,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const [resolution, setResolution] = useState<GenConfig['resolution']>('1K');
 
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const [tutorielOuvert, setTutorielOuvert] = useState(false);
   const [showSaveMenu, setShowSaveMenu] = useState(false);
   const [espace, setEspace] = useState<EspaceDisque | null>(null);
   const [sauvegardeAuto, setSauvegardeAuto] = useState<'inactive' | 'en-cours' | 'faite' | 'echec'>('inactive');
@@ -389,6 +392,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           setEchecLocal(false);
           if (!compteId) {
             setSauvegardeAuto('faite');
+            setDateSauvegarde(Date.now());
             setErreurSauvegarde("");
           }
         }
@@ -447,6 +451,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
         await effacerBrouillonCompte(compteId, idBrouillon, version).catch(() => {});
         if (projetRef.current === instantane) {
           setSauvegardeAuto('faite');
+          setDateSauvegarde(Date.now());
           setErreurSauvegarde("");
         }
         rafraichirFiches();
@@ -638,7 +643,6 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const extractionEnCours = analyse.occupe && analyse.travail?.tache === 'scenes';
   const premierDecoupageEnCours = extractionEnCours && !analyse.travail?.remplacement;
   const sceneEnRelecture = analyse.occupe && analyse.travail?.tache === 'relectureScene' ? analyse.travail.cible?.id : null;
-  const progressionAffichee = analyse.progression || progression;
 
   useEffect(() => {
     if (projetVide) return;
@@ -764,6 +768,10 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
    * cadrage. Il n'existe plus qu'ici.
    */
   const appliquerProjet = (data: ProjetEnregistre) => {
+      setSceneCible(undefined);
+      setRetourExport(false);
+      setLectureDocumentOuverte(false);
+      setError(null);
       setAnalyseAppliquee(data.analyseAppliquee);
       setDecoupageSuivi(data.decoupageSuivi);
       setRelecturePersonnage(data.relecturePersonnage);
@@ -789,7 +797,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       setNombreScenesDemande(data.nombreScenesDemande);
       setDecoupagePrecedent(data.decoupagePrecedent);
       // Sans cette ligne, un projet rouvert repartait en 1K sans le signaler.
-      if (data.resolution) setResolution(data.resolution);
+      setResolution(data.resolution ?? '1K');
       switch (data.currentStep) {
           case AppStep.ANALYZING: setStep(AppStep.UPLOAD); break;
           case AppStep.EXTRACTING_SCENES: setStep(data.scenes?.length ? AppStep.SCENE_REVIEW : AppStep.GENERATION_HUB); break;
@@ -798,80 +806,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       }
   };
 
-  /**
-   * Lance la demonstration : un recit deja analyse, rejoue etape par etape.
-   *
-   * Elle ouvre un recit a part entiere, avec son identifiant, exactement comme
-   * un import. Le visiteur peut donc le garder, le rouvrir et le modifier apres
-   * coup au lieu d'assister a quelque chose qui s'evapore.
-   *
-   * Aucun appel au modele : tout est deja calcule. Voir
-   * `services/demonstration.ts` pour le pourquoi de ce choix.
-   */
-  const lancerDemonstration = async () => {
-      arreterGeneration();
-      arreterDemonstration();
-
-      const id = creerIdProjet();
-      setProjetId(id);
-      setPropositionDecoupage(undefined);
-      setPerimetrePdf(undefined);
-      setSuiviInventaire(undefined);
-      setNombreScenesDemande(undefined);
-      setDecoupagePrecedent(undefined);
-      setPremierDecoupageIncomplet(false);
-      setError(null);
-      setEcran('travail');
-      setLoading(true);
-      const arret = new AbortController();
-      demonstrationArretRef.current = arret;
-      setDemonstrationEnCours(true);
-
-      try {
-          const projet = await chargerDemonstration(arret.signal);
-          arret.signal.throwIfAborted();
-          demonstrationProjetRef.current = projet;
-
-          if (projet.resolution) setResolution(projet.resolution);
-
-          setLoading(false);
-
-          await deroulerDemonstration(projet, piloteDemonstration, arret.signal);
-      } catch (err) {
-          // Une interruption n'est pas une panne : le visiteur a simplement
-          // repris la main, il n'a pas a lire un message d'erreur.
-          if (!arret.signal.aborted && !(err instanceof DemonstrationInterrompue)) {
-              notifierErreur(t("Démonstration indisponible."), err);
-              setEcran('accueil');
-          }
-      } finally {
-          if (demonstrationArretRef.current === arret) arreterDemonstration();
-      }
-  };
-
-  /** Coupe le rejeu en cours, sans rien effacer de ce qui est deja pose. */
-  const arreterDemonstration = () => {
-      if (demonstrationArretRef.current) {
-        demonstrationArretRef.current.abort();
-        setLoading(false);
-      }
-      demonstrationArretRef.current = null;
-      demonstrationProjetRef.current = null;
-      setDemonstrationEnCours(false);
-      setProgression("");
-  };
-
-  /** Saute au livre fini, pour qui ne veut pas regarder la fabrication. */
-  const allerAuLivre = () => {
-      const projet = demonstrationProjetRef.current;
-      arreterDemonstration();
-      if (projet) acheverDemonstration(projet, piloteDemonstration);
-  };
-
   /** Vide l'ecran et prend un identifiant neuf, sans rien detruire. */
   const nouveauProjet = () => {
+      setSceneCible(undefined);
+      setRetourExport(false);
+      setLectureDocumentOuverte(false);
       arreterGeneration();
-      arreterDemonstration();
       const id = creerIdProjet();
       setProjetId(id);
       setTitre("");
@@ -901,7 +841,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   /**
-   * Revient a la liste des recits en enregistrant d'abord celui qui est ouvert.
+   * Enregistre le récit ouvert avant de revenir à l’accueil ou d’en ouvrir un autre.
    *
    * Le logo, le titre du projet et l'entree « Tous mes recits » passent tous
    * par ici. Avant, ils changeaient d'ecran sans rien ecrire et comptaient sur
@@ -910,26 +850,34 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
    * attente, et les dernieres modifications etaient perdues.
    *
    * Une generation en cours n'est pas arretee : elle continue en fond et
-   * s'enregistre au fil des images. Une demonstration, elle, s'arrete, et ce
-   * qu'elle a deja pose est garde comme un recit.
+   * s'enregistre au fil des images.
    */
-  const revenirAccueil = async () => {
-      if (demonstrationEnCours) arreterDemonstration();
-
+  const sauvegarderAvantDeQuitter = async () => {
       if (!projetVide) {
           const enregistre = await enregistrerLocalement();
           if (!enregistre) {
               // On reste sur le recit : partir montrerait une fiche perimee
               // et laisserait croire que le travail est a l'abri.
               notifier(t("Enregistrement impossible, le récit reste ouvert pour ne rien perdre."), 'erreur');
-              return;
+              return false;
           }
           if (compteId) void enregistrerProjet();
       }
+      return true;
+  };
 
+  const revenirAccueil = async () => {
+      if (!await sauvegarderAvantDeQuitter()) return;
       rafraichirFiches();
       rafraichirBrouillons();
       setEcran('accueil');
+  };
+
+  const importerDepuisTutoriel = async () => {
+      if (ecran === 'travail' && !await sauvegarderAvantDeQuitter()) return false;
+      nouveauProjet();
+      setTutorielOuvert(false);
+      return true;
   };
 
   const ouvrirProjet = async (id: string) => {
@@ -949,6 +897,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           conflits.current.delete(id);
           setProjetId(id);
           setSauvegardeAuto('faite');
+          setDateSauvegarde(data.misAJourLe);
           setErreurSauvegarde("");
           setEchecLocal(false);
           setEcran('travail');
@@ -1003,16 +952,40 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       }
   };
 
+  const restaurerVersion = async (version: VersionRecit) => {
+    if (loading || generationEnCours || analyse.travail) throw new Error(t("Attendez la fin du travail en cours."));
+    if (ecran === 'travail' && !await sauvegarderAvantDeQuitter()) throw new Error(t("Sauvegarde interrompue."));
+    const data = await lireVersion(compteId, version.id);
+    if (!data) throw new Error(t("Ce récit est introuvable."));
+    const id = creerIdProjet();
+    const suffixe = t(" (copie restaurée)");
+    const copie = { ...data, titre: version.titre.endsWith(suffixe) ? version.titre : version.titre + suffixe };
+    // Écrire la copie avant de toucher à la corbeille. Les versions nommées restent disponibles.
+    if (compteId) {
+      await ecrireBrouillonCompte(compteId, id, copie);
+      brancheBrouillon.current = { projet: id, id };
+    } else await projetsLocaux.enregistrerProjet(id, copie);
+    if (version.corbeille) await oublierVersion(compteId, version.id).catch(() => {});
+    setProjetId(id);
+    appliquerProjet(copie);
+    setEcran('travail');
+    setHistorique(false);
+    notifier(t("Copie restaurée."));
+  };
+
   const effacerProjet = async (id: string) => {
       if (id === projetId) await synchronisation.current;
       try {
+          const contenu = await chargerProjet(id);
+          if (!contenu) throw new Error(t("Ce récit est introuvable."));
+          await archiverVersion(compteId, id, contenu, t("Récit supprimé"), true);
           await supprimerProjet(id);
           await purgerSuivisImages(compteId, id).catch(() => {});
       } catch (e) {
           notifierErreur(t("Suppression impossible."), e);
           return;
       }
-      const liste = await listerProjets().catch(() => [] as FicheProjet[]);
+      const liste = await listerRecits().catch(() => [] as FicheProjet[]);
       setFiches(liste);
       notifier(t("Récit supprimé."), 'info');
 
@@ -1021,7 +994,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       // automatique recreerait aussitot.
       if (id === projetId) {
           nouveauProjet();
-          if (liste.length > 0) setEcran('accueil');
+          setEcran('accueil');
       }
   };
 
@@ -1073,9 +1046,17 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       const text = await extractTextFromFile(file, octets, bilan => { pdf = bilan; });
       if (!text.trim()) throw new Error(t("Le récit ne contient pas de texte."));
 
+      if (fullText) {
+        const remplacer = await confirmer(t("Remplacer le fichier ?"),
+          t("Votre récit actuel restera disponible dans Mes récits. Le nouveau texte sera ouvert dans un récit séparé."),
+          { libelleConfirmer: t("Remplacer le fichier") });
+        if (!remplacer || !await sauvegarderAvantDeQuitter()) return;
+      }
+
       // Le nom du fichier sert de titre de départ, modifiable ensuite.
       const titreDeduit = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
       flushSync(() => {
+        if (fullText) nouveauProjet();
         setTitre(titreDeduit);
         setFullText(text);
         setPerimetrePdf(pdf);
@@ -1092,6 +1073,17 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   const handleStartAnalysis = async (count: number | null, textOverride?: string) => {
+    if (!suiviInventaire && (characters.length || environments.length || scenes.length)) {
+      if (!await confirmer(t("Recommencer l’inventaire ?"),
+        t("L’analyse remplacera les fiches et le style proposé. Une version locale sera créée avant l’envoi."),
+        { libelleConfirmer: t("Lancer l’analyse") })) return;
+      try {
+        await archiverVersion(compteId, projetId, projetRef.current.donnees, t("Avant le nouvel inventaire"));
+      } catch (e) {
+        notifierErreur(t("Version impossible à créer. Le récit est conservé."), e);
+        return;
+      }
+    }
     setError(null);
     await analyse.executer({
       tache: 'recit', text: textOverride || fullText,
@@ -1167,6 +1159,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           notifier(t("Personnage « {0} » ajouté.", nouveau.name));
       } catch (e) {
           notifierErreur(t("Ajout du personnage impossible."), e);
+          return false as const;
       } finally {
           setLoading(false);
       }
@@ -1222,7 +1215,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     }
   };
 
-  const handleAddEnvironment = async (method: 'manual'|'ai', data: any): Promise<string | void> => {
+  const handleAddEnvironment = async (method: 'manual'|'ai', data: any): Promise<string | false> => {
       setLoading(true);
       try {
           const nouveau: Environment = method === 'manual'
@@ -1233,6 +1226,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           return nouveau.id;
       } catch(e) {
           notifierErreur(t("Ajout du décor impossible."), e);
+          return false as const;
       } finally {
           setLoading(false);
       }
@@ -1268,7 +1262,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     const decrire = (projet: ProjetASauvegarder) => {
       const element = cible.type === 'char' ? projet.characters.find(c => c.id === cible.id)
         : cible.type === 'env' ? projet.environments.find(e => e.id === cible.id) : projet.scenes.find(s => s.id === cible.id);
-      if (!element) return;
+      if (!element || ('inclureIllustration' in element && element.inclureIllustration === false)) return;
       const entree = cible.type === 'scene' ? champsVisuelsScene.map(champ => (element as Scene)[champ])
         : Object.entries(element).filter(([champ]) => !['status', 'imageUrl', 'errorMessage'].includes(champ));
       return { element, empreinte: JSON.stringify([projet.stylePrompt, projet.styleVisuel, projet.resolution, entree]) };
@@ -1309,7 +1303,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       const styleImage = styleVisuel?.imageUrl;
       if (cible.type === 'char') await generateCharacterImage(attendu.element as Character, stylePrompt, { ...genConfig, aspectRatio: RATIO_PLANCHE }, signal, suivi, styleImage);
       else if (cible.type === 'env') await generateEnvironmentImage(attendu.element as Environment, stylePrompt, genConfig, signal, suivi, styleImage);
-      else await generateSceneImage(attendu.element as Scene, stylePrompt, characters, environments, genConfig, signal, suivi, styleImage);
+      else await generateSceneImage(attendu.element as Scene, stylePrompt,
+        characters.filter(c => c.inclureIllustration !== false), environments.filter(e => e.inclureIllustration !== false),
+        genConfig, signal, suivi, styleImage);
       if (reprise && decrire(projetRef.current.donnees)?.element.status === 'generating') maj('pending');
     } catch (e) {
       if (signal.aborted || (e as Error)?.name === 'AbortError') return;
@@ -1321,7 +1317,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   useEffect(() => {
-    if (ecran !== 'travail' || demonstrationEnCours) return;
+    if (ecran !== 'travail') return;
     const controleur = new AbortController();
     const { characters, environments, scenes } = projetRef.current.donnees;
     const cibles: CibleIllustration[] = [
@@ -1333,7 +1329,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       await genererIllustration(cible, controleur.signal, true).catch(() => {});
     }, () => controleur.signal.aborted);
     return () => controleur.abort();
-  }, [compteId, projetId, ecran, demonstrationEnCours]);
+  }, [compteId, projetId, ecran]);
 
   const lancerLotImages = async (cibles: CibleIllustration[], etape: AppStep) => {
     if (controleurRef.current) return;
@@ -1375,8 +1371,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   };
 
   const handleGenerateAssets = () => lancerLotImages([
-    ...characters.filter(c => c.status !== 'completed').map(({ id }) => ({ id, type: 'char' as const })),
-    ...environments.filter(e => e.status !== 'completed').map(({ id }) => ({ id, type: 'env' as const })),
+    ...characters.filter(c => c.inclureIllustration !== false && c.status !== 'completed').map(({ id }) => ({ id, type: 'char' as const })),
+    ...environments.filter(e => e.inclureIllustration !== false && e.status !== 'completed').map(({ id }) => ({ id, type: 'env' as const })),
   ], AppStep.GENERATION_HUB);
 
   const handleRetryAsset = async (id: string, type: CibleIllustration['type']) => {
@@ -1394,9 +1390,18 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   // --- Scènes -----------------------------------------------------------------
 
-  const handleStartSceneExtraction = async (count: number | null, debutSuite?: number) => {
+  const handleStartSceneExtraction = async (count: number | null, debutSuite?: number, nomVersion?: string) => {
     if (loading || generationEnCours || !fullText.trim()) return;
     setShowSceneAnalysisConfig(false);
+    if (scenes.length && debutSuite === undefined) {
+      try {
+        setLoading(true);
+        await archiverVersion(compteId, projetId, projetRef.current.donnees, nomVersion?.trim() || t("Avant le nouveau découpage"));
+      } catch (e) {
+        notifierErreur(t("Version impossible à créer. Le découpage est conservé."), e);
+        return;
+      } finally { setLoading(false); }
+    }
     setError(null);
     await analyse.executer({
       tache: 'scenes', text: fullText.slice(debutSuite ?? 0), sceneCount: count || undefined,
@@ -1500,7 +1505,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       }
       const remplacement = actuelle && appliquerSuggestionScanner(projet.fullText, actuelle, proposee);
       if (!remplacement || !actuelle) {
-        notifier(t("Comparez les extraits indiqués et ajustez leurs limites dans le Script."), 'info');
+        notifier(t("Comparez les extraits indiqués et ajustez leurs limites dans le découpage."), 'info');
         return;
       }
       setDecoupagePrecedent(projet.scenes);
@@ -1597,11 +1602,15 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       setStep(AppStep.SCENE_REVIEW);
       return;
     }
+    if (scenes.length && !scenes.some(s => illustrationAAchever(s) && !planAConfirmer(s)) && scenes.some(s => s.imageUrl)) {
+      changerEtapeDepuisNavigation(AppStep.SCENE_GALLERY);
+      return;
+    }
     const restants = scenes.filter(illustrationAAchever);
     const aFaire = restants.filter(scene => !planAConfirmer(scene));
     const aConfirmer = restants.length - aFaire.length;
     if (aConfirmer > 0) {
-      notifier(t("Scènes à vérifier dans le Script avant génération · {0}", aConfirmer), 'info');
+      notifier(t("Scènes à vérifier dans le découpage avant génération · {0}", aConfirmer), 'info');
       if (!aFaire.length && !scenes.some(scene => scene.imageUrl)) return;
     }
     const essais = scenes.filter(scene => scene.validationImage === 'generee').length;
@@ -1627,12 +1636,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     const scene = scenes.find(s => s.id === id);
     if (!scene) return;
     if (descriptionDejaUtilisee(scenes, scene.description, id)) {
-      notifier(t("Vérifiez le découpage de cette scène dans le Script avant de l’illustrer."), 'info');
+      notifier(t("Vérifiez la description de cette scène avant de l’illustrer."), 'info');
       setStep(AppStep.SCENE_REVIEW);
       return;
     }
     if (planAConfirmer(scene)) {
-      notifier(t("Vérifiez l’extrait et la description dans le Script avant de générer cette planche."), 'info');
+      notifier(t("Vérifiez l’extrait et la description dans le découpage avant de générer cette planche."), 'info');
       setStep(AppStep.SCENE_REVIEW);
       return;
     }
@@ -1680,7 +1689,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       if (targetStep === AppStep.REVIEW_CHARS || targetStep === AppStep.REVIEW_ENVIRONMENTS ||
           targetStep === AppStep.GENERATION_HUB) return inventaireDisponible;
       if (targetStep === AppStep.SCENE_REVIEW) return scenes.length > 0;
-      if (targetStep === AppStep.SCENE_GALLERY) return scenes.some(s => s.status !== 'pending');
+      if (targetStep === AppStep.SCENE_GALLERY) return scenes.length > 0;
       if (targetStep === AppStep.FINAL_BOOK) return livreDisponible;
       return false;
   };
@@ -1690,7 +1699,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     { label: "Casting", value: AppStep.REVIEW_CHARS, icon: "fa-users" },
     { label: t("Décors"), value: AppStep.REVIEW_ENVIRONMENTS, icon: "fa-tree" },
     { label: t("Galerie"), value: AppStep.GENERATION_HUB, icon: "fa-images" },
-    { label: "Script", value: AppStep.SCENE_REVIEW, icon: "fa-list-ol" },
+    { label: t("Découpage en scènes"), value: AppStep.SCENE_REVIEW, icon: "fa-list-ol" },
     { label: "Storyboard", value: AppStep.SCENE_GALLERY, icon: "fa-film" },
     { label: t("Livre"), value: AppStep.FINAL_BOOK, icon: "fa-book-open" },
   ];
@@ -1703,7 +1712,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   const actionMobile = ecran === 'travail' && livreDisponible && (
     step === AppStep.FINAL_BOOK || (step === AppStep.SCENE_GALLERY && !generationEnCours)
   );
-  const changerEtapeDepuisNavigation = (suivante: AppStep) => {
+  const changerEtapeDepuisNavigation = (suivante: AppStep, cible?: string) => {
+    const depuisScene = step === AppStep.SCENE_REVIEW && suivante === AppStep.SCENE_GALLERY
+      ? sceneActive('sequencier', projetId) : step === AppStep.SCENE_GALLERY && suivante === AppStep.SCENE_REVIEW
+      ? sceneActive('storyboard', projetId) : undefined;
+    setSceneCible(cible ?? (scenes.some(s => s.id === depuisScene) ? depuisScene : undefined));
+    if (suivante !== AppStep.SCENE_REVIEW && suivante !== AppStep.SCENE_GALLERY) setRetourExport(false);
     if (step === suivante) return;
     setStep(suivante);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1717,11 +1731,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     le récit emploie peu de personnages ou de décors. Le compteur indique la
     quantité de fiches disponibles.
   */
-  const imagesTotal = characters.length + environments.length;
-  const imagesFaites =
-    characters.filter(c => c.status === 'completed').length +
-    environments.filter(e => e.status === 'completed').length;
-  const scenesFaites = scenes.filter(s => s.status === 'completed').length;
+  const references = [...characters, ...environments].filter(f => f.inclureIllustration !== false);
+  const imagesTotal = references.length;
+  const imagesFaites = references.filter(f => f.status === 'completed').length;
+  const scenesFaites = scenes.filter(s => s.status === 'completed' && s.imageUrl).length;
+  const reserves = scenes.filter(sceneARevoirPourLivre);
+  const corrections = reserves.filter(s => s.validationImage === 'a-corriger').length;
 
   const etapeFaite = (valeur: AppStep): boolean => {
     switch (valeur) {
@@ -1730,7 +1745,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       case AppStep.REVIEW_ENVIRONMENTS: return environments.length > 0;
       case AppStep.GENERATION_HUB: return imagesTotal > 0 && imagesFaites === imagesTotal;
       case AppStep.SCENE_REVIEW: return scenes.length > 0;
-      case AppStep.SCENE_GALLERY: return scenes.length > 0 && scenesFaites === scenes.length;
+      case AppStep.SCENE_GALLERY: return scenes.length > 0 && scenesFaites === scenes.length && !reserves.length;
       // Le livre n'est jamais « fait » : on y revient autant qu'on veut, et
       // lui coller une coche laisserait croire que le travail est termine.
       default: return false;
@@ -1743,7 +1758,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       case AppStep.REVIEW_ENVIRONMENTS: return environments.length ? String(environments.length) : undefined;
       case AppStep.GENERATION_HUB: return imagesTotal ? `${imagesFaites}/${imagesTotal}` : undefined;
       case AppStep.SCENE_REVIEW: return scenes.length ? String(scenes.length) : undefined;
-      case AppStep.SCENE_GALLERY: return scenes.length ? `${scenesFaites}/${scenes.length}` : undefined;
+      case AppStep.SCENE_GALLERY: return corrections ? t("{0} à corriger", corrections)
+        : reserves.length ? t("{0} à vérifier", reserves.length)
+        : scenes.length ? `${scenesFaites}/${scenes.length}` : undefined;
       case AppStep.FINAL_BOOK: return scenesFaites ? String(scenesFaites) : undefined;
       default: return undefined;
     }
@@ -1830,8 +1847,20 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
     if (!await enregistrerProjet()) throw new Error(t('Le projet attend sa sauvegarde. Réessaie depuis le menu Sauvegarder.'));
   };
 
+  const accesVersions = <button type="button" className="min-h-11 px-3 text-left hover:bg-white/10"
+    disabled={loading || generationEnCours || Boolean(analyse.travail)}
+    onClick={event => {
+      event.currentTarget.closest('details')?.removeAttribute('open');
+      setShowSaveMenu(false);
+      setHistorique(true);
+    }}>{t("Versions du récit")}</button>;
+  const assistant = <ChatAssistant contexte={contexteAssistant} />;
+  const reglerStyle = (style: string) => {
+    if (style !== stylePrompt) setScenes(prev => prev.map(imageARevoir));
+    setStylePrompt(style);
+  };
   return (
-    <div className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}${demonstrationEnCours ? ' coquille--demonstration' : ''}`}>
+    <div className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}`}>
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
         {t("Aller au contenu")}
       </a>
@@ -1856,7 +1885,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 </button>
               )}
 
-              <div className="relative flex-1 min-w-0" ref={menuSauvegardeRef}>
+              <div className="relative sauvegarde-rail" ref={menuSauvegardeRef}>
                 <button
                   onClick={() => setShowSaveMenu(!showSaveMenu)}
                   aria-expanded={showSaveMenu}
@@ -1888,6 +1917,11 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                          <button role="menuitem" onClick={handleSaveLocal} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
                              <i className="fas fa-hdd w-5" aria-hidden="true"></i>{" " + t("Enregistrer maintenant")}
                          </button>
+                         <div className="grid text-sm">
+                           {accesVersions}
+                           <button type="button" className="min-h-11 px-3 text-left hover:bg-white/10" disabled={loading || generationEnCours}
+                             onClick={() => { setShowSaveMenu(false); void handleRestart(); }}>{t("Nouveau récit")}</button>
+                         </div>
                          {etatCompte.compte && (
                             <button role="menuitem" onClick={() => { setShowSaveMenu(false); setCompteOuvert(true); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white">
                                 <i className="fas fa-user w-5" aria-hidden="true"></i>{" " + t("Mon compte")}
@@ -1900,7 +1934,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                              <i className="fas fa-layer-group w-5" aria-hidden="true"></i>{" " + t("Tous mes récits")}
                          </button>
                          <button role="menuitem" onClick={handleExportJSON} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
-                             <i className="fas fa-file-export w-5" aria-hidden="true"></i>{" " + t("Exporter le projet (.json)")}
+                             <i className="fas fa-file-export w-5" aria-hidden="true"></i>{" " + t("Télécharger une sauvegarde JSON")}
                          </button>
                          <button role="menuitem" onClick={handleImportClick} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
                              <i className="fas fa-file-import w-5" aria-hidden="true"></i>{" " + t("Importer un projet (.json)")}
@@ -1957,6 +1991,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
       <Suspense fallback={<p role="status" className="p-6 text-slate-300">{t("Chargement de l’espace de travail…")}</p>}>
       <div className="coquille__contenu">
+      <CentreNotifications />
       {ecran === 'accueil' ? (
         <Accueil
           fiches={fiches}
@@ -1964,13 +1999,18 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           onRecupererBrouillon={recupererBrouillon}
           onSupprimerBrouillon={supprimerBrouillon}
           onOuvrir={ouvrirProjet}
-          onNouveau={nouveauProjet}
+          onNouveau={() => {
+            flushSync(nouveauProjet);
+            document.getElementById('file-upload')?.click();
+          }}
+          assistant={assistant}
+          onCorbeille={() => setHistorique(true)}
           onImporter={handleImportClick}
-          onDemonstration={() => { void lancerDemonstration(); }}
+          onTutoriel={() => setTutorielOuvert(true)}
           onAide={() => setShowHelpModal(true)}
           onAccesGemini={() => ouvrirAccesGemini()}
           enLigne={!!espaceCompte}
-          changementCompteBloque={loading || generationEnCours || demonstrationEnCours}
+          changementCompteBloque={loading || generationEnCours}
           onCompte={() => setCompteOuvert(true)}
           erreurListe={erreurListe}
           onRecharger={() => { rafraichirFiches(); rafraichirBrouillons(); }}
@@ -1980,18 +2020,41 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           nbEtapes={navItems.length}
         />
       ) : (
-      <main id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
-          <nav className="actions-projet-mobile" aria-label={t("Actions du récit")}>
-            <button type="button" onClick={() => { void revenirAccueil(); }}
-              aria-label={titre.trim() ? t("{0}, revenir à tous mes récits", titre) : undefined}>
-              <i className="fas fa-arrow-left" aria-hidden="true"></i>
-              <span>{titre.trim() || t("Tous mes récits")}</span>
-            </button>
-            {!projetVide && <button type="button" onClick={() => { void handleExportJSON(); }}>{t("Exporter le projet")}</button>}
-            {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>{t("Mon compte")}</button>}
-            <BoutonLangue className="bouton-langue-mobile" />
-          </nav>
-          {compteId && !demonstrationEnCours && (
+      <main key={projetId} id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
+          <header className="entete-atelier">
+            <div className="min-w-0">
+              <button type="button" className="retour-recits" onClick={() => void revenirAccueil()}>← {t("Mes récits")}</button>
+              {step !== AppStep.FINAL_BOOK && <strong className="block truncate text-white" title={titre}>{titre || t("Nouveau récit")}</strong>}
+              {!projetVide && sauvegardeAuto !== 'echec' && <p className="text-sm text-slate-300">
+                {sauvegardeAuto === 'faite' ? <>
+                  {espaceCompte ? t("Enregistré dans votre compte") : t("Enregistré dans ce navigateur")}
+                  {dateSauvegarde && ' · ' + new Date(dateSauvegarde).toLocaleTimeString(localeCourante(), { hour: '2-digit', minute: '2-digit' })}
+                </> : t("Enregistrement…")}
+              </p>}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4">
+              <div hidden={step === AppStep.FINAL_BOOK}>{assistant}</div>
+              <details className="outils-mobile" key={projetId}>
+                <summary>{t("Menu du récit")}</summary>
+                <div>
+                  {accesVersions}
+                  <button type="button" disabled={projetVide} onClick={() => void handleExportJSON()}>{t("Télécharger une sauvegarde JSON")}</button>
+                  <button type="button" onClick={handleImportClick}>{t("Ouvrir une sauvegarde")}</button>
+                  <button type="button" disabled={loading || generationEnCours} onClick={() => void handleRestart()}>{t("Nouveau récit")}</button>
+                  <button type="button" onClick={() => ouvrirAccesGemini()}>{t("Accès IA")}</button>
+                  {espaceCompte && <button type="button" onClick={() => setCompteOuvert(true)}>{t("Mon compte")}</button>}
+                  <button type="button" onClick={() => setShowHelpModal(true)}>{t("Aide")}</button>
+                  <BoutonLangue className="bouton-langue-mobile" />
+                </div>
+              </details>
+            </div>
+          </header>
+          {step !== AppStep.FINAL_BOOK && <OnboardingTour key={step} step={step} />}
+          {retourExport && <button type="button" className="action-principale self-start my-2" onClick={() => {
+            setOuvrirExport(true);
+            changerEtapeDepuisNavigation(AppStep.FINAL_BOOK);
+          }}>{t("Revenir à l’export")}</button>}
+          {compteId && (
             <div className="mt-3 flex justify-end">
               <button type="button" className="min-h-11 rounded-lg border border-slate-600 px-3 text-sm hover:bg-white/10 disabled:opacity-50"
                 aria-haspopup="dialog" disabled={loading || generationEnCours || Boolean(analyse.travail)} onClick={ouvrirSeeds}>
@@ -2004,7 +2067,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               <p>{erreurSauvegarde}</p>
               {!conflits.current.has(projetId) && <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void enregistrerProjet(); }}>{t("Réessayer")}</button>}
               {espaceCompte && !conflits.current.has(projetId) && <button type="button" className="mr-3 min-h-11 underline" onClick={() => setCompteOuvert(true)}>{t("Renouveler la connexion")}</button>}
-              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void handleExportJSON(); }}>{t("Exporter le projet")}</button>
+              <button type="button" className="mr-3 min-h-11 underline" onClick={() => { void handleExportJSON(); }}>{t("Télécharger une sauvegarde JSON")}</button>
               <button type="button" className="min-h-11 underline" onClick={() => {
                 void (echecLocal ? quitterSansSauvegarder() : revenirAccueil());
               }}>{echecLocal ? t("Quitter le récit") : t("Retrouver les brouillons locaux")}</button>
@@ -2052,7 +2115,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               <p>{t("Inventaire partiel · {0} sur {1} parties traitées",
                 suiviInventaire.tranches.filter(Boolean).length, suiviInventaire.tranches.length)}</p>
               <p>{t("Parties à reprendre · {0}", suiviInventaire.tranches.flatMap((partie, index) => partie ? [] : [index + 1]).join(", "))}</p>
-              <button type="button" className="min-h-11 underline" onClick={() => { void handleStartAnalysis(null); }}
+              <button type="button" className="min-h-11 underline" onClick={() => setLectureDocumentOuverte(true)}
                 disabled={loading || generationEnCours}>{t("Reprendre les parties manquantes")}</button>
             </section>
           )}
@@ -2070,7 +2133,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               className="my-4 space-y-3 rounded-xl border border-primary/40 bg-primary/10 p-4">
               <h2 id="titre-proposition-decoupage" className="font-heading text-lg font-bold text-white">{t("Nouveau découpage")}</h2>
               <p role="status" className="text-sm">
-                {propositionDecoupage.etat === 'en-cours' ? progressionAffichee || t("Lecture du récit en cours.")
+                {propositionDecoupage.etat === 'en-cours' ? analyse.progression || t("Lecture du récit en cours.")
                   : propositionDecoupage.etat === 'prete' ? t("Vérifiez la proposition avant de remplacer les scènes actuelles.")
                   : propositionDecoupage.scenes.length ? t("Découpage interrompu. Les scènes reçues restent consultables.")
                   : t("Découpage interrompu.")}
@@ -2089,6 +2152,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                       return (
                       <li key={scene.id}>
                         <strong>{scene.title}</strong>
+                        <p className="text-indigo-200">{actuelle?.imageUrl ? t("Illustration réutilisable") : actuelle ? t("Extrait conservé") : t("Passage nouveau ou modifié")}</p>
                         <p className="text-sm">{scene.description}</p>
                         {actuelle && propositionDecoupage.etat === 'prete' && (
                           <div className="space-y-1 text-sm text-slate-300">
@@ -2129,34 +2193,26 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           )}
 
           {step === AppStep.UPLOAD || step === AppStep.ANALYZING ? (
-            <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
-                <FileUpload onFileSelect={handleFileSelect} isLoading={chargementInterface || analyse.travail?.tache === 'recit'} progression={progressionAffichee} />
-                <button
-                    type="button"
-                    disabled={!fullText.trim()}
-                    aria-haspopup="dialog"
-                    onClick={() => setLectureDocumentOuverte(true)}
-                    className="min-h-11 rounded-full border border-white/15 px-5 text-sm font-semibold text-slate-200 transition enabled:hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    <i className="fas fa-book-open mr-2" aria-hidden="true"></i>
-                    {t("Lire le document")}
+            <div className="flex flex-col items-center gap-4 py-6">
+              {fullText && <section className="texte-importe">
+                <p className="text-emerald-300"><i className="fas fa-check mr-2" />{t("Texte importé")}</p>
+                <h1 className="font-heading text-2xl font-bold break-words">{titre}</h1>
+                <p>{t(motsRecit === 1 ? "{0} mot" : "{0} mots", motsRecit)}</p>
+                <blockquote className="line-clamp-4 break-words">{fullText.slice(0, 360)}</blockquote>
+                <button type="button" aria-haspopup="dialog" className="action-principale" onClick={() => setLectureDocumentOuverte(true)}>
+                  {t("Vérifier et analyser")}
                 </button>
-                {step === AppStep.UPLOAD && fullText && !analyse.travail && (
-                  <button type="button" disabled={loading} className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
-                    onClick={() => setLectureDocumentOuverte(true)}>
-                    {t("Vérifier le texte avant l’analyse")}
-                  </button>
-                )}
+              </section>}
+              <FileUpload key={projetId + Boolean(fullText)} remplacement={Boolean(fullText)}
+                onFileSelect={handleFileSelect} isLoading={chargementInterface || generationEnCours || Boolean(analyse.travail)} progression={analyse.progression} />
             </div>
           ) : step === AppStep.REVIEW_CHARS ? (
             <div className="py-8">
                 <CharacterReview
                     characters={characters}
                     stylePrompt={stylePrompt}
-                    onStyleChange={style => {
-                      if (style !== stylePrompt) setScenes(prev => prev.map(imageARevoir));
-                      setStylePrompt(style);
-                    }}
+                    onStyleChange={reglerStyle}
+                    scenes={scenes} resolution={resolution} onResolutionChange={setResolution} imagesDejaGenerees={imagesDejaGenerees}
                     onRemoveCharacter={handleRemoveCharacter}
                     onAddCharacter={handleAddCharacter}
                     onUpdateCharacter={handleUpdateCharacter}
@@ -2169,15 +2225,9 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
             </div>
           ) : step === AppStep.REVIEW_ENVIRONMENTS ? (
             <div className="py-8 flex flex-col gap-8">
-                {/* La résolution se choisit ICI, dernier moment avant la
-                    première image : les décors sont générés à l'écran suivant. */}
-                <ChoixFormat
-                    resolution={resolution}
-                    onResolutionChange={setResolution}
-                    imagesDejaGenerees={imagesDejaGenerees}
-                    sousTitre={t("À fixer maintenant : la génération commence à l'écran suivant, et une image déjà produite garde sa finesse.")}
-                />
                 <EnvironmentReview
+                    characters={characters} stylePrompt={stylePrompt} onStyleChange={reglerStyle}
+                    scenes={scenes} resolution={resolution} onResolutionChange={setResolution} imagesDejaGenerees={imagesDejaGenerees}
                     environments={environments}
                     onRemoveEnvironment={handleRemoveEnvironment}
                     onUpdateEnvironment={handleUpdateEnvironment}
@@ -2192,8 +2242,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                     characters={characters}
                     environments={environments}
                     titre={titre}
-                    onRestart={handleRestart}
-                    onNextStep={ouvrirReglagesDecoupage}
+                    scenesExistantes={scenes.length > 0}
+                    onNextStep={scenes.length ? () => changerEtapeDepuisNavigation(AppStep.SCENE_REVIEW) : ouvrirReglagesDecoupage}
                     onRetry={handleRetryAsset}
                     isGenerating={generationEnCours}
                     onStop={handleArretDemande}
@@ -2211,7 +2261,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                         muet pendant plusieurs minutes et rien ne distinguait un
                         travail en cours d'une panne. */}
                     <p className="text-primary text-sm font-mono min-h-[1.25rem]" aria-live="polite">
-                        {progressionAffichee || t("Lecture du récit en entier")}
+                        {analyse.progression || t("Lecture du récit en entier")}
                     </p>
                     <p className="text-slate-400 text-sm max-w-sm">
                         {t("L’IA repère chaque scène, son lieu et son casting dans le récit. Elle reformule ensuite les détails visibles à partir de citations vérifiées.")}
@@ -2236,15 +2286,21 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                           </>
                         )}
                         {fullText.trim() && !propositionDecoupage && (
+                          <details className="mb-2 text-sm text-slate-300">
+                            <summary className="cursor-pointer py-3">{t("Options de découpage")}</summary>
+                            <p>{t("Une version locale sera enregistrée avant la nouvelle analyse. Le remplacement reste à confirmer.")}</p>
+                            <p>{bilanVersion(scenes.length, scenesFaites)}</p>
+                            {accesVersions}
                           <button type="button" className="mb-4 min-h-11 rounded-lg border border-white/20 px-4 disabled:opacity-50"
                             disabled={loading || generationEnCours} onClick={ouvrirReglagesDecoupage}>{t("Relancer le découpage")}</button>
+                          </details>
                         )}
                       </>
                     )}
                     {propositionsScanner.length > 0 && (
                       <section className="mb-5 space-y-3 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4" aria-label={t("Propositions du Scanner à examiner")}>
                         <h2 className="font-semibold text-amber-100">{t("Propositions du Scanner à examiner")}</h2>
-                        <p className="text-sm text-slate-200">{t("Vérifiez les passages déjà couverts avant d’ajouter ces moments au Script.")}</p>
+                        <p className="text-sm text-slate-200">{t("Vérifiez les passages déjà couverts avant d’ajouter ces moments au découpage.")}</p>
                         {propositionsScanner.map(proposee => {
                           const voisines = scenesRecouvertes(fullText, proposee, scenes);
                           const changements = voisines.length === 1 ? appliquerSuggestionScanner(fullText, voisines[0], proposee) : undefined;
@@ -2259,7 +2315,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                                   <button type="button" className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950 disabled:opacity-50"
                                     disabled={loading || generationEnCours || Boolean(sceneEnRelecture)}
                                     onClick={() => examinerSuggestionScanner(proposee)}>
-                                    {voisines.length ? changements?.length === 1 ? t("Retenir ce moment") : t("Scinder la scène ici") : t("Insérer dans le Script")}
+                                    {voisines.length ? changements?.length === 1 ? t("Retenir ce moment") : t("Scinder la scène ici") : t("Insérer dans le découpage")}
                                   </button>
                                 )}
                                 {voisines.length > 0 && !changements && (
@@ -2274,9 +2330,11 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                       </section>
                     )}
                     <SceneReview
+                        projetId={projetId} sceneCible={sceneCible}
+                        onVoirPlanche={id => changerEtapeDepuisNavigation(AppStep.SCENE_GALLERY, id)}
                         scenes={scenes}
                         recit={fullText}
-                        enCours={premierDecoupageEnCours ? progressionAffichee || t("Analyse du récit en cours") : ""}
+                        enCours={premierDecoupageEnCours ? analyse.progression || t("Analyse du récit en cours") : ""}
                         decoupageIncomplet={premierDecoupageIncomplet}
                         allCharacters={characters}
                         allEnvironments={environments}
@@ -2290,7 +2348,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                         onGenerateScenes={handleGenerateScenes}
                         onMoveScene={handleMoveScene}
                         onAutoSort={handleAutoSort}
-                        onAddEnvironment={async (data) => (await handleAddEnvironment('manual', data)) as string}
+                        onAddEnvironment={async data => (await handleAddEnvironment('manual', data)) || ''}
                         onUpdateEnvironment={handleUpdateEnvironment}
                         reglagesFormat={
                             <ChoixFormat
@@ -2307,20 +2365,26 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           ) : step === AppStep.FINAL_BOOK ? (
              <div className="py-4 sm:py-8">
                 <BookViewer
+                    ouvrirExport={ouvrirExport} onExportOuvert={() => setOuvrirExport(false)}
+                    onRevoirScene={(id, destination) => {
+                      setRetourExport(true);
+                      changerEtapeDepuisNavigation(destination === 'script' ? AppStep.SCENE_REVIEW : AppStep.SCENE_GALLERY, id);
+                    }}
                     scenes={scenes}
                     fullText={fullText}
                     pdf={perimetrePdf}
                     titre={titre}
                     onTitreChange={setTitre}
-                    onRestart={handleRestart}
                 />
              </div>
           ) : (
              <div className="py-4 sm:py-8">
                 <SceneGallery
+                    projetId={projetId} sceneCible={sceneCible}
+                    allCharacters={characters} allEnvironments={environments}
+                    onVoirDecoupage={id => changerEtapeDepuisNavigation(AppStep.SCENE_REVIEW, id)}
                     scenes={scenes}
                     ratioImage={genConfig.aspectRatio}
-                    onRestart={handleRestart}
                     onRetry={handleRetryScene}
                     onNextStep={() => changerEtapeDepuisNavigation(AppStep.FINAL_BOOK)}
                     isGenerating={generationEnCours}
@@ -2333,12 +2397,12 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                 />
              </div>
           )}
-          {!demonstrationEnCours && <OnboardingTour step={step} />}
       </main>
       )}
 
-      <ChatAssistant contexte={contexteAssistant} />
-      <CentreNotifications />
+      {historique && <Suspense fallback={null}><Historique compte={compteId} projet={ecran === 'travail' ? projetId : undefined}
+        donnees={ecran === 'travail' && !projetVide ? projetASauvegarder : undefined}
+        fermer={() => setHistorique(false)} restaurer={restaurerVersion} /></Suspense>}
       {demandeAcces && <AccesGeminiModal
         etat={etatCompte}
         onChangerCompte={onChangerCompte}
@@ -2377,40 +2441,21 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
             if (!await enregistrerProjet()) throw new Error(t('Le projet attend sa sauvegarde. Réessaie depuis le menu Sauvegarder.'));
           }} />
       )}
-      {showHelpModal && <HelpModal onClose={() => setShowHelpModal(false)} />}
+      {showHelpModal && <HelpModal onClose={() => setShowHelpModal(false)} onTutoriel={() => setTutorielOuvert(true)} />}
+      {tutorielOuvert && <Suspense fallback={null}>
+        <TutorielGaston onFermer={() => setTutorielOuvert(false)} onImporter={importerDepuisTutoriel} />
+      </Suspense>}
       {ecran === 'travail' && lectureDocumentOuverte && fullText.trim() && (
         <LectureDocument titre={titre} texte={fullText} pdf={perimetrePdf} onFermer={() => setLectureDocumentOuverte(false)}
-          avantAnalyse={step === AppStep.UPLOAD && !loading && !analyse.travail
+          avantAnalyse={(step === AppStep.UPLOAD || Boolean(suiviInventaire)) && !loading && !generationEnCours && !analyse.travail
             ? { acces: libelleAccesAnalyse(), lancer: () => { void handleStartAnalysis(null); } } : undefined} />
       )}
-      {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} onConfirm={handleStartSceneExtraction} onCancel={() => setShowSceneAnalysisConfig(false)} />}
+      {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} version={scenes.length ? bilanVersion(scenes.length, scenesFaites) : undefined}
+        onConfirm={(count, nom) => handleStartSceneExtraction(count, undefined, nom)} onCancel={() => setShowSceneAnalysisConfig(false)} />}
       {editingImage && <ImageEditorModal imageUrl={editingImage.url}
         cleSuivi={cleSuiviImage(compteId, projetId, `retouche-${editingImage.type}`, editingImage.id)}
         config={{ ...genConfig, aspectRatio: editingImage.type === 'char' ? RATIO_PLANCHE : RATIO_ILLUSTRATION }}
         onClose={() => setEditingImage(null)} onSave={handleSaveEditedImage} />}
-      {/* Pendant la demonstration, le visiteur doit pouvoir reprendre la main a
-          tout moment. Sans ces deux boutons, il regarde defiler des ecrans sans
-          savoir si l'application lui repond encore, ce qui est exactement la
-          sensation qu'on cherche a lui epargner. Le guide d'accueil se tait
-          pendant ce temps : deux voix qui commentent le meme ecran s'annulent. */}
-      {demonstrationEnCours ? (
-        <div className="demo-bandeau" role="status" aria-live="polite">
-          <span className="demo-bandeau__texte">
-            <i className="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
-            {demonstrationProjetRef.current ? t("Démonstration, sur un récit déjà analysé") : t("Chargement de la démonstration…")}
-          </span>
-          {demonstrationProjetRef.current && <button type="button" className="demo-bandeau__bouton" onClick={allerAuLivre}>
-            {t("Aller au livre")}
-          </button>}
-          <button
-            type="button"
-            className="demo-bandeau__bouton demo-bandeau__bouton--discret"
-            onClick={arreterDemonstration}
-          >
-            {t("Arrêter")}
-          </button>
-        </div>
-      ) : null}
       </div>
       </Suspense>
     </div>

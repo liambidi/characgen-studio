@@ -364,7 +364,7 @@ const paginationScene = (scene: Scene, mesurer: typeof estimerMesure, index: num
   const lieu = [scene.location, sceneARevoirPourLivre(scene) ? t('Scène à vérifier') : ''].filter(Boolean).join(' · ');
   const page = paginerNumerique(titre, lieu, texteDe(scene), mesurer);
   if (!page.tientSurUnePage) {
-    throw new Error(t('Le texte de la scène {0} « {1} » dépasse une page. Scindez cette scène dans le Script pour l’exporter en HTML ou EPUB.', index + 1, titre));
+    throw new Error(t('Le texte de la scène {0} « {1} » dépasse une page. Scindez cette scène dans le découpage pour l’exporter en HTML ou EPUB.', index + 1, titre));
   }
   return page;
 };

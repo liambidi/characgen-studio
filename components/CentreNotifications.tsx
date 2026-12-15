@@ -58,23 +58,17 @@ const Message: React.FC<{ notification: Notification }> = ({ notification }) => 
 };
 
 const FenetreConfirmation: React.FC<{ demande: DemandeConfirmation }> = ({ demande }) => {
-  const boutonRef = useRef<HTMLButtonElement>(null);
-
-  // La touche Echap annule, et le focus arrive directement sur le bouton principal.
+  const dialogue = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    boutonRef.current?.focus();
-    const auClavier = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') demande.resoudre(false);
-    };
-    window.addEventListener('keydown', auClavier);
-    return () => window.removeEventListener('keydown', auClavier);
+    const element = dialogue.current!;
+    element.showModal();
+    return () => element.close();
   }, [demande]);
 
   return (
-    <div
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[120] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
+    <dialog ref={dialogue}
+      className="m-auto max-h-[90dvh] w-[94vw] max-w-md rounded-2xl bg-transparent text-slate-100 backdrop:bg-black/80"
+      onCancel={event => { event.preventDefault(); demande.resoudre(false); }}
       aria-labelledby="titre-confirmation"
     >
       <div className="bg-surface border border-white/10 rounded-2xl w-full max-w-md shadow-2xl animate-fade-in overflow-hidden">
@@ -96,7 +90,7 @@ const FenetreConfirmation: React.FC<{ demande: DemandeConfirmation }> = ({ deman
           </div>
         </div>
 
-        <div className="p-4 bg-white/5 border-t border-white/5 flex justify-end gap-3">
+        <div className="p-4 bg-white/5 border-t border-white/5 flex flex-wrap justify-end gap-3">
           <button
             onClick={() => demande.resoudre(false)}
             className="px-5 py-2.5 min-h-[44px] text-slate-300 hover:text-white hover:bg-white/5 rounded-lg text-sm font-medium transition"
@@ -104,7 +98,6 @@ const FenetreConfirmation: React.FC<{ demande: DemandeConfirmation }> = ({ deman
             {demande.libelleAnnuler}
           </button>
           <button
-            ref={boutonRef}
             onClick={() => demande.resoudre(true)}
             className={`px-6 py-2.5 min-h-[44px] rounded-lg text-sm font-bold shadow-lg transition text-white ${
               demande.dangereux ? 'bg-red-600 hover:bg-red-500' : 'bg-primary hover:bg-primary-hover'
@@ -114,7 +107,7 @@ const FenetreConfirmation: React.FC<{ demande: DemandeConfirmation }> = ({ deman
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 
@@ -133,7 +126,7 @@ const CentreNotifications: React.FC = () => {
   return (
     <>
       <div
-        className="fixed top-20 right-4 sm:right-6 z-[110] flex flex-col gap-3 w-[min(24rem,calc(100vw-2rem))] pointer-events-none print:hidden"
+        className="messages-atelier flex flex-col gap-2 print:hidden"
         role="status"
         aria-live="polite"
       >

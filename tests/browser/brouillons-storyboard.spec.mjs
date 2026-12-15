@@ -116,10 +116,11 @@ const corriger = async (page, titre) => {
 };
 const ouvrir = async (page, origine) => {
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect(titreScene(page)).toHaveValue('Scène actuelle');
 };
 const relancer = async page => {
+  if (!await bouton(page, 'Relancer le découpage').isVisible()) await page.getByText('Options de découpage', {exact:true}).click();
   await bouton(page, 'Relancer le découpage').click();
   await page.getByRole('dialog').getByRole('button', { name: /Lancer/ }).click();
 };
@@ -146,11 +147,11 @@ test('retrouve une image en cours sans relancer le fournisseur', async ({ page, 
     return route.fulfill({ json: fin ? { etat: 'termine', resultat: illustration } : { etat: 'encours' } });
   });
   await ouvrir(page, origine);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => suivis).toBeGreaterThan(0);
   await page.reload();
   fin = true;
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect.poll(() => scenario.distant.scenes[0].validationImage).toBe('generee');
   expect(preparations).toBe(1);
   expect(lancements).toBe(1);
@@ -193,7 +194,7 @@ test('reprend une illustration lancée avec la présentation précédente des r�
       transaction.onerror = () => { base.close(); reject(transaction.error); };
     };
   }), { cle, travail: { id, empreinte, creeLe: Date.now(), envoiConfirme: true } });
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect.poll(() => scenario.distant.scenes[0].validationImage).toBe('generee');
   expect(nouvellesDemandes).toBe(0);
 });
@@ -222,7 +223,7 @@ test('récupère la retouche dans son aperçu avant de la valider', async ({ pag
     return route.fulfill({ json: fin ? { etat: 'termine', resultat: retouche } : { etat: 'encours' } });
   });
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await bouton(page, 'Retoucher').click();
   const fenetre = page.getByRole('dialog', { name: "Retouche de l'image" });
   await fenetre.getByRole('textbox', { name: 'Consigne' }).fill('Changez la couleur du manteau.');
@@ -230,7 +231,7 @@ test('récupère la retouche dans son aperçu avant de la valider', async ({ pag
   await expect.poll(() => suivis).toBeGreaterThan(0);
   await page.reload();
   fin = true;
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await bouton(page, 'Retoucher').click();
   await expect(fenetre.getByAltText('Image après 1 retouche')).toHaveAttribute('src', retouche);
   expect(scenario.distant.scenes[0].validationImage).toBeUndefined();
@@ -254,7 +255,7 @@ test('envoie la référence de style et uniquement le personnage présent dans l
     return route.fulfill({ json: { result: illustration } });
   });
   await ouvrir(page, origine);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => donnees?.args[2]?.map(fiche => fiche.name)).toEqual(['Témoin 0']);
   expect(donnees.args[1]).toBe('Pigments sur papier');
   expect(donnees.args[5]).toBe(illustration);
@@ -291,7 +292,7 @@ test('prépare quatre identités et un moment vérifié pour une scène de group
     return route.fulfill({ json: { result: illustration } });
   });
   await ouvrir(page, origine);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => donnees?.fn).toBe('generateSceneImage');
   const [plan, , fiches] = donnees.args;
   expect(plan.momentIllustration).toBe(moment);
@@ -334,8 +335,10 @@ test('une grande série commence par deux planches d’essai', async ({ page, or
     demandes++;
     return route.fulfill({ json: { result: illustration } });
   });
-  await ouvrir(page, origine);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.goto(origine);
+  await bouton(page, 'Reprendre le récit').click();
+  await expect(page.locator('.ligne-compacte__ouvrir')).toHaveCount(8);
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect(page.getByRole('dialog')).toContainText('2 demandes');
   await bouton(page, 'Générer les planches d’essai').click();
   await expect.poll(() => scenario.distant.scenes.filter(s => s.validationImage === 'generee').length).toBe(2);
@@ -353,7 +356,7 @@ test('suspend le reste du lot après une erreur de facturation', async ({ page, 
     return route.fulfill({ status: 429, json: { error: 'Le crédit est épuisé.', code: 'openai_quota' } });
   });
   await ouvrir(page, origine);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect(page.getByText('Lot suspendu à cause de la facturation.', { exact: false })).toBeVisible();
   expect(demandes).toBeGreaterThan(0);
   expect(demandes).toBeLessThanOrEqual(3);
@@ -369,7 +372,7 @@ test('préserve le storyboard pendant un échec puis demande de valider la propo
   await page.getByRole('button', { name: /^Storyboard, etape/ }).click();
   await expect(page.locator('.storyboard__illustration img')).toHaveAttribute('src', illustration);
   if (await etapesMobile.isVisible()) await etapesMobile.click();
-  await page.getByRole('button', { name: /^Script, etape/ }).click();
+  await page.getByRole('button', { name: /^Découpage en scènes, etape/ }).click();
   await corriger(page, 'Correction pendant le découpage');
   scenario.analyse = { etat: 'erreur', message: 'Échec de découpage simulé.' };
   await expect(page.getByText('Découpage interrompu. Les scènes reçues restent consultables.')).toBeVisible();
@@ -387,6 +390,17 @@ test('préserve le storyboard pendant un échec puis demande de valider la propo
   await bouton(page, 'Remplacer les scènes').click();
   await expect(titreScene(page)).toHaveValue('Correction pendant le découpage');
   await expect(bouton(page, 'Restaurer le découpage précédent')).toBeVisible();
+  await bouton(page, 'Restaurer le découpage précédent').click();
+  await bouton(page, 'Restaurer').click();
+  await expect(titreScene(page)).toHaveValue('Correction pendant le découpage');
+  if (!await bouton(page, 'Relancer le découpage').isVisible()) await page.getByText('Options de découpage', {exact:true}).click();
+  await bouton(page, 'Versions du récit').click();
+  const historique = page.getByRole('dialog', { name: 'Versions du récit' });
+  await expect(historique.getByRole('article')).toHaveCount(2);
+  await expect(historique.getByRole('article').first()).toContainText('Avant le nouveau découpage');
+  await historique.getByRole('button', {name:'Restaurer une copie'}).last().click();
+  await expect(titreScene(page)).toHaveValue('Scène actuelle');
+  await expect(page.locator('.entete-atelier')).toContainText('copie restaurée');
 });
 
 test('reprend le découpage après rechargement sans renvoyer le lancement', async ({ page, origine, scenario }) => {
@@ -398,7 +412,7 @@ test('reprend le découpage après rechargement sans renvoyer le lancement', asy
   const sondages = scenario.suivis.length;
 
   await page.reload();
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect.poll(() => scenario.suivis.length).toBeGreaterThan(sondages);
   await expect(page.getByText('Voir les scènes proposées (1)', { exact: true })).toBeVisible();
   scenario.analyse = { etat: 'termine', resultat: { scenes: [scene('Proposition récupérée')] } };
@@ -413,8 +427,8 @@ test('retrouve l’analyse du récit après rechargement et ignore un double cli
   scenario.distant.scenes = [];
   scenario.analyse = { etat: 'encours', etape: 'Lecture du récit' };
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
-  await bouton(page, 'Vérifier le texte avant l’analyse').click();
+  await bouton(page, 'Reprendre le récit').click();
+  await bouton(page, 'Vérifier et analyser').click();
   await bouton(page, 'Lancer l’analyse').evaluate(element => {
     element.click();
     element.click();
@@ -430,7 +444,7 @@ test('retrouve l’analyse du récit après rechargement et ignore un double cli
       suggestedStyle: 'Aquarelle',
     },
   };
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect(page.getByRole('heading', { name: /Casting/ })).toBeVisible();
   await expect.poll(() => scenario.distant.characters.length).toBe(1);
   expect(scenario.distant.characters[0].name).toBe('Lise');
@@ -448,7 +462,7 @@ test('envoie une seule fois les octets d’une illustration et la retrouve aprè
   await expect.poll(() => scenario.distant.scenes[0].title).toBe('Deuxième correction');
   expect(scenario.imagesEnvoyees.reduce((total, taille) => total + taille, 0)).toBe(octetsImage);
   await page.reload();
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect(titreScene(page)).toHaveValue('Deuxième correction');
   expect(Object.keys(scenario.images)).toHaveLength(1);
 });
@@ -471,8 +485,8 @@ test('garde la correction d’une première scène reçue avant un échec', asyn
   scenario.distant.scenes = [];
   scenario.distant.characters = [{ id: 'gardienne', name: 'La gardienne', status: 'completed', imageUrl: illustration }];
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
-  await bouton(page, 'Étape suivante').click();
+  await bouton(page, 'Reprendre le récit').click();
+  await bouton(page, 'Découper le récit en scènes').click();
   await page.getByRole('dialog').getByRole('button', { name: /Lancer/ }).click();
   await expect(titreScene(page)).toHaveValue('Proposition partielle');
   await corriger(page, 'Première scène corrigée');
@@ -492,8 +506,8 @@ test('récupère un extrait livré avant l’échec puis ne redécoupe que la su
     partiel: { scenes: [{ ...scene('Le pont', ''), plageRecit: [0, premiere.length], momentIllustration: 'traverse le pont de pierre' }] },
   };
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
-  await bouton(page, 'Étape suivante').click();
+  await bouton(page, 'Reprendre le récit').click();
+  await bouton(page, 'Découper le récit en scènes').click();
   await page.getByRole('dialog').getByRole('button', { name: /Lancer/ }).click();
   const premiereZone = page.getByRole('textbox', { name: 'Texte original de la scène 1' });
   await expect(premiereZone).toHaveValue(premiere);
@@ -523,15 +537,15 @@ test('une fiche renommée reste la référence de sa scène et le manuscrit rest
     return route.fulfill({ json: { result: illustration } });
   });
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await bouton(page, 'Modifier la fiche de Nora').click();
   await page.locator('input[value="Nora"]').fill('Mina');
   await bouton(page, 'Confirmer').click();
   await expect(bouton(page, 'Modifier la fiche de Mina')).toBeAttached();
   if (isMobile) await page.getByRole('button', { name: /Étape 2 sur 7/ }).click();
-  await page.getByRole('button', { name: /^Script(?:, etape|$)/ }).click();
+  await page.getByRole('button', { name: /^Découpage en scènes(?:, etape|$)/ }).click();
   await expect(page.getByRole('textbox', { name: 'Texte original de la scène 1' })).toHaveValue(narration);
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => rendus.length).toBe(1);
   expect(rendus[0].args[0].charactersPresent).toEqual(['Mina']);
   expect(rendus[0].args[2]).toEqual([expect.objectContaining({ id: 'nora', name: 'Mina', anciensNoms: ['Nora'], imageUrl: expect.any(String) })]);
@@ -547,7 +561,7 @@ test('réordonne deux scènes qui commencent par le même refrain', async ({ pag
     { ...scene('Printemps', printemps), id: 'printemps', status: 'pending' },
   ];
   await page.goto(origine);
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect(titreScene(page)).toHaveValue('Automne');
   await bouton(page, 'Réordonner').click();
   await expect(titreScene(page)).toHaveValue('Printemps');
@@ -561,7 +575,7 @@ test('récupère une copie après un conflit et conserve la version du compte', 
   await corriger(page, 'Correction locale en conflit');
   await bouton(page, 'Retrouver les brouillons locaux').click();
   expect(scenario.conflits).toBe(1);
-  await bouton(page, 'Continuer').click();
+  await bouton(page, 'Reprendre le récit').click();
   await expect(titreScene(page)).toHaveValue('Version distante indépendante');
   await page.reload();
   await bouton(page, 'Récupérer une copie').click();
@@ -593,7 +607,7 @@ test('confirme le script provisoire avant de lancer sa planche', async ({ page, 
     return route.fulfill({ json: { result: illustration } });
   });
   await ouvrir(page, origine);
-  const generer = page.getByRole('button', { name: /Générer le Storyboard/ });
+  const generer = page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ });
   await expect(generer).toBeDisabled();
   await bouton(page, 'Confirmer cette description').click();
   await expect(generer).toBeDisabled();
@@ -614,7 +628,7 @@ test('confirme le script provisoire avant de lancer sa planche', async ({ page, 
 test('Ajouter et Scanner confine le clavier et rend le focus à son bouton', async ({ page, origine, scenario }) => {
   scenario.distant.scenes[0].status = 'pending';
   await ouvrir(page, origine);
-  const ouvrirScanner = bouton(page, 'Ajouter / Scanner');
+  const ouvrirScanner = bouton(page, 'Ajouter une scène');
   await ouvrirScanner.focus();
   await page.keyboard.press('Enter');
   const dialogue = page.getByRole('dialog', { name: 'Ajouter une Scène' });
@@ -655,7 +669,7 @@ test('Scanner, scission et relecture concurrente conservent le bon moment jusqu�
     sceneDeTest('Le coffre', coffre, 'soulève le coffre noir', 'Lise hisse le coffre noir.'),
     sceneDeTest('Le retour', arrivee, 'compte trois verres', 'Lise compte trois verres.'),
   ] } };
-  await bouton(page, 'Ajouter / Scanner').click();
+  await bouton(page, 'Rechercher dans le récit avec l’IA').click();
   const scanner = page.getByRole('dialog', { name: 'Ajouter une Scène' });
   await scanner.getByRole('tab', { name: 'Scanner', exact: true }).click();
   await scanner.getByRole('spinbutton', { name: 'Combien de scènes' }).fill('3');
@@ -705,7 +719,7 @@ test('Scanner, scission et relecture concurrente conservent le bon moment jusqu�
   await expect(apercu.locator('p')).toHaveText(planPlacard.description);
   expect(scenario.demandes[2].scene.plageRecit).toEqual([recit.indexOf(arrivee), recit.indexOf(arrivee) + arrivee.length]);
   expect(scenario.demandes[2].scene.momentIllustration).toBe('ouvre le placard');
-  await page.getByRole('button', { name: /Générer le Storyboard/ }).click();
+  await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => images.find(plan => plan.description === descriptionComplete)?.descriptionDuMoment).toEqual(planPlacard);
   expect(images.some(plan => plan.description === 'Lise dispose trois verres devant elle.')).toBe(false);
   await expect.poll(() => scenario.distant.scenes.map(s => s.originalTextExcerpt)).toEqual([lanterne + ' ', coffre, arrivee, depart]);

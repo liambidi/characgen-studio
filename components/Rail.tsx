@@ -83,7 +83,7 @@ const Rail: React.FC<RailProps> = ({
    */
   useEffect(() => {
     const surTouche = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open], [aria-modal="true"]:not(dialog)')) return;
       const cible = e.target as HTMLElement | null;
       if (cible) {
         const balise = cible.tagName;
@@ -145,6 +145,7 @@ const Rail: React.FC<RailProps> = ({
       </button>
 
       <button type="button" className="rail__projet" onClick={onAccueil} title={t("Revenir a la liste des projets")}>
+        <span className="text-indigo-200 text-sm">← {t("Mes récits")}</span>
         <b>{titreProjet || t("Recit sans titre")}</b>
         <small>{sousTitre}</small>
       </button>

@@ -217,6 +217,7 @@ export interface FicheProjet {
   nbPlanches: number;
   /** Vignette de 320 px de large, refabriquee seulement quand le compte change. */
   apercu?: string;
+  extrait?: string;
 }
 
 const nouvelId = (): string => {
@@ -315,6 +316,7 @@ export const construireFiche = async (
     nbDecors: projet.environments.length,
     nbScenes: projet.scenes.length,
     nbPlanches,
+    extrait: apercu ? undefined : projet.fullText?.trim().slice(0, 180),
     apercu,
   };
 };
@@ -681,3 +683,65 @@ export const exportAssetsToZip = async (
   const contenu = await zip.generateAsync({ type: "blob" });
   saveAs(contenu, `${nomDeFichierSur(titre, "CharacGen")}_Images_${new Date().toISOString().slice(0, 10)}.zip`);
 };
+
+
+// Le catalogue léger et le contenu lourd changent dans la même transaction.
+// Un quota dépassé ne laisse ni entrée fantôme ni version inaccessible.
+export const bilanVersion = (scenes: number, images: number) =>
+  [t(scenes === 1 ? "{0} scène" : "{0} scènes", scenes), t(images === 1 ? "{0} planche" : "{0} planches", images)].join(' · ');
+
+export interface VersionRecit {
+  id: string;
+  projet: string;
+  titre: string;
+  nom: string;
+  date: number;
+  scenes: number;
+  images: number;
+  corbeille: boolean;
+}
+
+const catalogueVersions = (compte?: string) => 'versions:' + (compte ?? 'local');
+const cleVersion = (compte: string | undefined, id: string) => catalogueVersions(compte) + ':' + id;
+
+export const listerVersions = async (compte?: string) =>
+  (await relire<VersionRecit[]>(catalogueVersions(compte))) ?? [];
+
+export const lireVersion = (compte: string | undefined, id: string) =>
+  relire<ProjetEnregistre>(cleVersion(compte, id));
+
+async function modifierVersions(compte: string | undefined, id: string,
+  ajout?: { fiche: VersionRecit; contenu: ProjetEnregistre }) {
+  const base = await ouvrirBase();
+  const index = catalogueVersions(compte);
+  await new Promise<void>((resolve, reject) => {
+    const transaction = base.transaction(NOM_MAGASIN, 'readwrite');
+    const magasin = transaction.objectStore(NOM_MAGASIN);
+    const lecture = magasin.get(index);
+    lecture.onsuccess = () => {
+      const fiches: VersionRecit[] = lecture.result ?? [];
+      if (ajout) {
+        magasin.add(ajout.contenu, cleVersion(compte, id));
+        magasin.put([ajout.fiche, ...fiches], index);
+      } else {
+        magasin.delete(cleVersion(compte, id));
+        magasin.put(fiches.filter(f => f.id !== id), index);
+      }
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error(t("Sauvegarde interrompue.")));
+  });
+}
+
+export const oublierVersion = (compte: string | undefined, id: string) => modifierVersions(compte, id);
+
+export async function archiverVersion(compte: string | undefined, projet: string,
+  donnees: Omit<ProjetEnregistre, 'misAJourLe'>, nom: string, corbeille = false) {
+  const date = Date.now();
+  const fiche: VersionRecit = {
+    id: creerIdProjet(), projet, titre: donnees.titre || t("Récit sans titre"), nom, date,
+    scenes: donnees.scenes.length, images: donnees.scenes.filter(s => s.imageUrl).length, corbeille,
+  };
+  await modifierVersions(compte, fiche.id, { fiche, contenu: { ...donnees, misAJourLe: date } });
+  return fiche;
+}

@@ -112,9 +112,9 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
         onClick={() => setIsOpen(!isOpen)}
         aria-label={isOpen ? t("Fermer l'assistant") : t("Ouvrir l'assistant créatif")}
         aria-expanded={isOpen}
-        className="assistant-flottant fixed bottom-6 right-6 z-[90] w-14 h-14 bg-white text-black rounded-full shadow-2xl flex items-center justify-center hover:bg-slate-200 transition print:hidden"
+        className="assistant-acces"
       >
-        <i className={`fas ${isOpen ? 'fa-times' : 'fa-comment-dots'} text-lg`} aria-hidden="true"></i>
+        <i className="fas fa-comment-dots mr-2" aria-hidden="true" />{t("Assistant créatif")}
       </button>
 
       {isOpen && (
@@ -127,7 +127,8 @@ const ChatAssistant: React.FC<ChatAssistantProps> = ({ contexte }) => {
                 <h3 className="text-white font-heading font-bold text-sm flex items-center gap-2">
                     <i className="fas fa-wand-magic-sparkles text-amber-400" aria-hidden="true"></i>{" " + t("Assistant créatif")}
                 </h3>
-                <span className="text-[10px] text-slate-400 font-mono uppercase">
+                <button className="size-11" aria-label={t("Fermer")} onClick={() => setIsOpen(false)}><i className="fas fa-xmark" /></button>
+                <span className="hidden text-[10px] text-slate-400 font-mono uppercase">
                   {nbPersonnages > 0 ? `${nbPersonnages} perso${nbPersonnages > 1 ? 's' : ''} connus` : t("Projet vide")}
                 </span>
             </div>

@@ -1,1 +1,1367 @@
-{"version":"2.0","timestamp":1787724000000,"project":{"titre":"La maison de la douane, projet de démonstration","characters":[{"id":"p1","name":"Maëlle Trévidic","role":"Douanière, revenue au pays après quinze ans","importance":"principal","shortDescription":"Elle rouvre une maison que tout le village préférait fermée.","personality":"Obstinée sans être bruyante. Elle pose les questions que les autres contournent, et supporte mal qu'on lui réponde par le silence.","physicalDescription":"Femme de quarante ans, cheveux châtains coupés court, ciré jaune délavé, mains abîmées par le sel.","status":"completed","fichierImage":"46f755a4595db6c8f487.jpg"},{"id":"p2","name":"Ivan Bourdelot","role":"Gardien du phare","importance":"principal","shortDescription":"Il sait, et il a décidé il y a longtemps de ne pas dire.","personality":"Taiseux par habitude plus que par nature. Loyal à un mort.","physicalDescription":"Homme massif, barbe grise taillée court, veste de quart bleu marine, une cicatrice sur le dos de la main gauche.","status":"completed","fichierImage":"e148f2df682151118a5f.jpg"},{"id":"p3","name":"Sœur Anne-Lise Le Goaziou de Kernévez","role":"Religieuse, archiviste du presbytère","importance":"secondaire","shortDescription":"Un nom volontairement trop long : il faut bien qu'une carte apprenne à se taire.","personality":"Méthodique, ironique, peu impressionnée par les autorités civiles.","physicalDescription":"Femme âgée, petite, lunettes rondes, habit gris, lanterne tempête toujours à portée.","status":"completed","fichierImage":"85eccd493e96124b647a.jpg"},{"id":"p4","name":"Le fils Kerdraon","role":"Pêcheur","importance":"secondaire","shortDescription":"Il répond non quand il veut dire oui.","personality":"Méfiant, précis, économe de ses mots comme de son carburant.","physicalDescription":"Jeune homme sec, bonnet de laine noire, vareuse rapiécée, toujours pieds nus dans ses bottes.","status":"completed","fichierImage":"824384a9df8e07977b44.jpg"},{"id":"p5","name":"Corentin Trévidic","role":"Ancien douanier, mort avant le récit","importance":"figurant","shortDescription":"Il n'apparaît jamais, et tout le livre tourne autour de lui.","personality":"Rigoureux jusqu'à la manie, secret jusqu'au mensonge.","physicalDescription":"Homme de soixante-dix ans sur une photographie jaunie, uniforme des douanes, casquette à la main.","status":"completed","fichierImage":"9e81ade12873dd6cf390.jpg"},{"id":"p6","name":"Yveline Corre","role":"Postière","importance":"figurant","shortDescription":"Elle a lu toutes les enveloppes sans jamais ouvrir une lettre.","personality":"Curieuse, bavarde, parfaitement honnête à sa façon.","physicalDescription":"Femme d'une soixantaine d'années, chignon, blouse bleue, lunettes remontées sur le front.","status":"completed","fichierImage":"81718ad4b4f8632eead9.jpg"}],"environments":[{"id":"d1","name":"La maison de la douane","importance":"principal","type":"indoor","description":"Salle basse aux murs chaulés, table de chêne massif, registre ouvert, lampe à pétrole, sol de dalles inégales, fenêtre à petits carreaux donnant sur la jetée.","mood":"Lumière rasante et froide, poussière en suspension, odeur de sel et de bois mouillé.","status":"completed","fichierImage":"e3dd50d24b2d2b2e0f90.jpg"},{"id":"d2","name":"La jetée et le phare","importance":"principal","type":"outdoor","description":"Digue de granit battue par la houle, phare trapu à bandes blanches et rouges, bittes d'amarrage rongées, brouillard bas.","mood":"Gris uniforme, horizon absent, embruns, lumière diffuse sans source visible.","status":"completed","fichierImage":"31514c181506334248a6.jpg"},{"id":"d3","name":"La cave du presbytère","importance":"secondaire","type":"indoor","description":"Voûte basse en pierre, murs de craie, porte murée à la chaux fraîche, marches usées, casiers à bouteilles vides.","mood":"Noir presque total percé par une lanterne, ombres portées immenses, humidité.","status":"completed","fichierImage":"774689af7cfacb480afd.jpg"},{"id":"d4","name":"Le souvenir de 1943","importance":"figurant","type":"abstract","description":"Superposition de fragments : écriture manuscrite, timbre oblitéré, silhouette de femme à contre-jour, papier brûlé aux bords.","mood":"Sépia délavé, contours instables, tout est à demi effacé.","status":"completed","fichierImage":"109d23d28290d471be46.jpg"}],"scenes":[{"id":"s1","title":"L'ouverture de la maison","location":"La maison de la douane","environmentId":"d1","environmentDetail":"Salle basse aux murs chaulés, table de chêne massif, registre ouvert, lampe à pétrole, sol de dalles inégales, fenêtre à petits carreaux donnant sur la jetée.","description":"Maëlle pousse la porte restée fermée depuis la mort de Corentin et pose sa lampe sur la table.","originalTextExcerpt":"La pluie tombait sur Kervarec depuis onze jours. Maëlle Trévidic remonta le\ncol de son ciré et poussa la porte de la maison de la douane, dont personne\nn'avait tourné la clef depuis la mort du vieux Corentin. À l'intérieur,\nl'odeur du sel et du bois mouillé avait remplacé celle du tabac.","charactersPresent":["Maëlle Trévidic"],"status":"completed","fichierImage":"56cd7bdfcfa25b05fb6e.jpg"},{"id":"s2","title":"Une écriture après la sienne","location":"La maison de la douane","environmentId":"d1","environmentDetail":"Salle basse aux murs chaulés, table de chêne massif, registre ouvert, lampe à pétrole, sol de dalles inégales, fenêtre à petits carreaux donnant sur la jetée.","description":"Penchée sur le registre, Maëlle découvre que quelqu'un a écrit après la dernière ligne du vieux douanier.","originalTextExcerpt":"Elle posa sa lampe sur la table. Le registre était là, ouvert à la page du\ndouze novembre, et quelqu'un y avait écrit après lui.","charactersPresent":["Maëlle Trévidic"],"status":"completed","fichierImage":"9f36d5fabbf427adceb7.jpg"},{"id":"s3","title":"L'avertissement du phare","location":"La jetée et le phare","environmentId":"d2","environmentDetail":"Digue de granit battue par la houle, phare trapu à bandes blanches et rouges, bittes d'amarrage rongées, brouillard bas.","description":"Ivan barre le chemin à Maëlle dans le brouillard et lui dit de rentrer chez elle.","originalTextExcerpt":"Au matin, le brouillard avait mangé la jetée. Ivan Bourdelot l'attendait\ndevant le phare, les mains dans les poches, avec cette façon qu'il avait de\nregarder la mer comme si elle lui devait de l'argent.\n\nRentre chez toi, dit-il. Cette histoire n'est pas la tienne.\n\nMaëlle lui montra la page arrachée. Il ne la prit pas.","charactersPresent":["Maëlle Trévidic","Ivan Bourdelot"],"status":"completed","fichierImage":"869821d46a97e6c06fcc.jpg"},{"id":"s4","title":"La porte murée","location":"La cave du presbytère","environmentId":"d3","environmentDetail":"Voûte basse en pierre, murs de craie, porte murée à la chaux fraîche, marches usées, casiers à bouteilles vides.","description":"Sœur Anne-Lise descend la première et s'arrête net devant un mur de chaux trop fraîche pour son âge supposé.","originalTextExcerpt":"La cave du presbytère sentait la craie. Sœur Anne-Lise descendit la première,\nsa lanterne au bout du bras, et s'arrêta net devant la porte murée. On\nl'avait fermée proprement, avec de la chaux fraîche, et cela ne faisait pas\ntrente ans que le vieux Corentin était mort.","charactersPresent":["Sœur Anne-Lise Le Goaziou de Kernévez"],"status":"completed","fichierImage":"dba8ba01476963807248.jpg"},{"id":"s5","title":"Ce que le fils Kerdraon n'a pas vu","location":"La jetée et le phare","environmentId":"d2","environmentDetail":"Digue de granit battue par la houle, phare trapu à bandes blanches et rouges, bittes d'amarrage rongées, brouillard bas.","description":"Interrogé sur la nuit du douze, le pêcheur regarde l'horizon longtemps avant de répondre qu'il n'a rien vu.","originalTextExcerpt":"Le fils Kerdraon parlait peu. Il conduisait sa barque à travers les cailloux\ncomme d'autres traversent leur salon, et quand Maëlle lui demanda ce qu'il\navait vu la nuit du douze, il regarda longtemps l'horizon avant de répondre\nqu'il n'avait rien vu du tout, ce qui, chez lui, voulait dire le contraire.","reperageIncertain":true,"charactersPresent":["Le fils Kerdraon","Maëlle Trévidic"],"status":"completed","fichierImage":"29004e8d2230744b911a.jpg"},{"id":"s6","title":"La tempête découvre le toit","location":"La maison de la douane","environmentId":"d1","environmentDetail":"Salle basse aux murs chaulés, table de chêne massif, registre ouvert, lampe à pétrole, sol de dalles inégales, fenêtre à petits carreaux donnant sur la jetée.","description":"Le vent arrache la moitié des ardoises et met au jour une caisse de bois cerclée de fer.","originalTextExcerpt":"La tempête arriva le jeudi. Elle emporta le hangar à filets, deux barques et\nla moitié du toit de la maison de la douane, et découvrit sous les ardoises\nune caisse de bois cerclée de fer que personne n'avait cherchée parce que\npersonne ne savait qu'elle existait.","charactersPresent":["Maëlle Trévidic"],"status":"completed","fichierImage":"5128acbeb220e978b4ea.jpg"},{"id":"s7","title":"Cent quarante lettres","location":"La maison de la douane","environmentId":"d1","environmentDetail":"Salle basse aux murs chaulés, table de chêne massif, registre ouvert, lampe à pétrole, sol de dalles inégales, fenêtre à petits carreaux donnant sur la jetée.","description":"Les quatre personnages entourent la caisse ouverte, remplie non pas d'or mais de lettres.","originalTextExcerpt":"Ils se retrouvèrent tous les quatre dans la salle basse, autour de la caisse\nouverte. Dedans, il n'y avait pas d'or. Il y avait cent quarante lettres,\ntoutes de la même écriture, toutes adressées à une femme morte en 1943.","charactersPresent":["Maëlle Trévidic","Ivan Bourdelot","Sœur Anne-Lise Le Goaziou de Kernévez","Le fils Kerdraon"],"status":"completed","fichierImage":"1ac946896a300854539e.jpg"},{"id":"s8","title":"L'âtre du presbytère","location":"Le souvenir de 1943","environmentId":"d4","environmentDetail":"Superposition de fragments : écriture manuscrite, timbre oblitéré, silhouette de femme à contre-jour, papier brûlé aux bords.","description":"Maëlle brûle les lettres une à une pendant qu'Ivan la regarde faire sans rien dire.","originalTextExcerpt":"Au petit jour, Maëlle brûla les lettres une à une dans l'âtre du presbytère.\nIvan la regarda faire sans rien dire. Quand la dernière eut pris, il posa sa\nmain sur son épaule, et ce fut la seule chose qu'il trouva à faire.","charactersPresent":["Maëlle Trévidic","Ivan Bourdelot"],"status":"completed","fichierImage":"60763ea8918596995e36.jpg"}],"stylePrompt":"Illustration au lavis, palette désaturée de gris bleutés et de sables, lumière du nord, traits d'encre fins, ambiance de littoral breton en novembre.","fullText":"DIQQBAsiCSDKDyA5MARAomUr4FUSLQChCBhACwEMAHASwBcAnAUzCuYFsamHjgLWANgFcuYOgHt2AIwr0wAZyEMwAaW4A3CswDGYACZMqI+WHEA7AF4sAVuKXyAdJAoBrgQJYAVBgEv1NPRpdDnM6fg9CbXEBfRZ5czBtGl8wJjpWO3l5cP4qcQY6FgMwAX52WXizWJL+PTsKMyYAGn1Q1m5KxsIzAHIKTTkJJTMfGsSPADNYoxoTUrB2fPS9ITB/JiEADzASfKYzOhozJwABkp6juh8GLiUmwgEe8QMlfVX5Jhi0t7ApcVmFnYaO5Rv1ZOkOFRStpRtpPh4fmEZNoHMQ0O4WHlsgocuwqHFXvMkR4nMAWMwAOazRgsHxhOQCAAHLTs6m46UZYyoFApRSEhDqQisYDM4jZ0mYLW+AEchJ9ZT0hFUAJ5gMFyHzaG7pagMAAXcxEqNIlFoNNiW2IIFW5UOZhaCKkDCB7i0ejVA3S5TMFNG82saR8TCc0E0VQAQnYGAYBOJ0o8KHRCmY9OCBUww/HMZRJSUmCZykcTKmzHN8xltGR8y1+kxdHCkywJhQAOcJBXAj3g2KESlu7hjdgDqLsIcKGipDElESxT3VBMMXkHY0AJX25srTAsYn+LUCdAAtMCnCQ0oUwGRqf9mCKevn0ty5vxDvtGsaIK4p8IJ4sDgwcqwPIsFo/6VkGIYxI0XLaoBjjEOQ1D0DejD/PIvD8NotY/Gw+ZSMqdB6jeHwHN28xarIwZgLAgDKgK8IBmI0B7ALMRT5nCKYMrkHA0IRzSENipQHNwUEUKsfxCMsYn/vIUrpPIfQMAwABXYQit8BiZlySwsOwSjgWA8BmA8fRzhM3DsEGrDOjhQ4HDWbK6MUZGUFsYATP+AB3m6yYknz8FBzazN2j6EDSQlqqWYCyiwCLrK5uzMAcRxgHS3aLAUxoIWaN6yomzC8E2wImGo0b/gk3IMKUcj4kIEGJOYKxBXI2IyAw0VgJyjC1gwZYmJhwKxpaI5jnofQScwJhdWyPXrnmrzZLG9qpOkuUps4bgIt+sTeqmvlRUIFwCIQ6rpOoqzzGYIiSa0QrNGAnZ9tG4TmBShR4nMPRkPkNAWAkYIHNUvh5Cm+UdpBJndjc+xrKsKw7hJLRwvtNCI1W27fi06h2FVyzJDFLBRH+sjMJlppIQTRzSuhYhMHiKnAYpNCaHmYABkIgROOiCK03kBThCwlA+loHVucCaQyRa2ytdFJhpA8ZT/IcoxwxIchOWUFQJOrN0NHd6maqyMHxEIvVqtGqH5oQSoExUHzVH8AJwgw2gCJZxRmco7X4j15hQb0J2JFWztkJZFVI9FhDe50LBQdkc4KvCLBMJs1LgqTiHmvINCbMQ0ACCYdvMChQjqLxANDKbuXmiWT44lOMhZHdolDMo2v9Y3hCsuylEoEwNctJ2vSqgHj76E8DB1cPc7sStQhaA054eEmE33EMhTFjFZRKWOmrakod1r+WFB6BN8hBiYnLW25tNjul57QwAjAAnAALAAzOn2VxIYdBWqs+KHHSLYO46164MAAN/zA8GWZe5Yr6XygjXc4AAj6u/8Jp4QIiTQgoYGhjEertQKREGgmChlUQIJMwAAEU55rXmAYBgZgeI3g2A+G4EtOxYn4NkQghYqiKGUJUFK3IhAeB8kjCYEkxgfFEQTL6dswZiGdCXfgnIiHBiAA===","currentStep":2,"formatId":"moyen_p","cadrage":"paysage","resolution":"2K"}}
+{
+  "version": "2.0",
+  "timestamp": 1797206400000,
+  "project": {
+    "titre": "Les Récits du Grand Baobab",
+    "characters": [
+      {
+        "id": "gaston",
+        "name": "Gaston",
+        "role": "Jeune gibbon qui découvre la valeur de son intelligence corporelle et choisit son propre rythme.",
+        "shortDescription": "Un jeune gibbon débordant d’énergie, habile de ses mains et expressif par le mouvement.",
+        "personality": "Énergique, joueur, créatif et sensible ; il devient pensif face à la pression de la performance.",
+        "physicalDescription": "Âge apparent : jeune. Morphologie et posture : gibbon souple, constamment en mouvement ; il enchaîne les culbutes, se balance, saute, danse et mime, puis reste assis immobile avant de marcher lentement en se balançant. Visage : large sourire à son arrivée, souffle court, puis expression sérieuse et réfléchie. Cheveux ou pelage : couleur et aspect non précisés. Yeux : non précisés. Peau : non précisée. Vêtements : non précisés. Accessoires : petit panier tressé qu’il tend à Madame Odette ; liane évoquée pour faire un nœud. Signes distinctifs : mains habiles et pieds de danseur ; il mime un petit singe découvrant une banane magique.",
+        "importance": "principal",
+        "status": "completed",
+        "referenceVueUnique": true,
+        "fichierImage": "a8c13ab4754038575ae7.webp"
+      },
+      {
+        "id": "odette",
+        "name": "Madame Odette",
+        "role": "Chouette qui accueille Gaston, valorise ses talents et l’aide à réfléchir à la liberté de bouger.",
+        "shortDescription": "Une chouette attentive et encourageante qui reçoit Gaston dans son bureau.",
+        "personality": "Bienveillante, amusée, compréhensive et rassurante.",
+        "physicalDescription": "Âge apparent : non précisé. Morphologie et posture : chouette ; taille, corpulence et posture habituelle non précisées. Visage : expression amusée et attentive ; elle s’adresse doucement à Gaston. Cheveux ou plumage : couleur et aspect non précisés. Yeux : non précisés. Peau : non précisée. Vêtements : non précisés. Accessoires : petit panier tressé tendu par Gaston. Signes distinctifs : non précisés.",
+        "importance": "secondaire",
+        "status": "completed",
+        "referenceVueUnique": true,
+        "fichierImage": "01abefbbdccf038a2fd8.webp"
+      },
+      {
+        "id": "fanny",
+        "name": "Fanny",
+        "role": "Renarde et pisteuse",
+        "shortDescription": "Renarde et pisteuse",
+        "personality": "Curieuse, attentive et sensible à ce qui arrive aux autres animaux.",
+        "physicalDescription": "Jeune renarde rousse aux oreilles dressées et à la queue touffue, claire à son extrémité.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "e91ba30dae21ca550a68.webp"
+      },
+      {
+        "id": "cedric",
+        "name": "Cédric",
+        "role": "Castor qui repère les motifs et construit",
+        "shortDescription": "Castor qui repère les motifs et construit",
+        "personality": "Méthodique et inventif, il se demande comment accueillir l’imprévu.",
+        "physicalDescription": "Jeune castor brun au corps rond et à la large queue plate.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "69c8874a9ec5eddc4948.webp"
+      },
+      {
+        "id": "leo-gecko",
+        "name": "Léo le gecko",
+        "role": "Explorateur et cartographe",
+        "shortDescription": "Explorateur et cartographe",
+        "personality": "Curieux, agile et attaché aux repères que lui donnent ses cartes.",
+        "physicalDescription": "Jeune gecko aux grands yeux, à la peau vert olive ponctuée de jaune et aux doigts arrondis.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "1b20ce2333106b2d4bf2.webp"
+      },
+      {
+        "id": "ross",
+        "name": "Ross",
+        "role": "Rossignol qui compose ses propres mélodies",
+        "shortDescription": "Rossignol qui compose ses propres mélodies",
+        "personality": "Attentif et inventif, il hésite à faire entendre ses compositions.",
+        "physicalDescription": "Petit rossignol au plumage brun roux et à la poitrine claire.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "c95468fb265a5cf9f8a8.webp"
+      },
+      {
+        "id": "penelope",
+        "name": "Pénélope",
+        "role": "Perroquet conteur",
+        "shortDescription": "Perroquet conteur",
+        "personality": "Bavarde, vive et pleine d’imagination, elle s’interroge sur ce que les mots peuvent faire.",
+        "physicalDescription": "Jeune perroquet au plumage rouge, bleu, vert et jaune, avec un bec recourbé.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "a345c3880518aea4710f.webp"
+      },
+      {
+        "id": "dalia",
+        "name": "Dalia",
+        "role": "Enquête sur le cours de la rivière",
+        "shortDescription": "Enquête sur le cours de la rivière",
+        "personality": "Empathique, attentive et courageuse.",
+        "physicalDescription": "Dans les planches, dauphin gris au rostre allongé et au dos arrondi.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "e6b00c5fdfc7e2cc80eb.webp"
+      },
+      {
+        "id": "leo-loutre",
+        "name": "Léo la loutre",
+        "role": "Construit le barrage sur la rivière",
+        "shortDescription": "Construit le barrage sur la rivière",
+        "personality": "Sur la défensive au début, il accepte peu à peu de parler avec Dalia.",
+        "physicalDescription": "Loutre brune et élancée, avec un museau clair et des oreilles rondes.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "03183d8a2d55cdb91d69.webp"
+      },
+      {
+        "id": "ulysse",
+        "name": "Ulysse",
+        "role": "Ourson qui consigne ses pensées dans un journal d’écorce",
+        "shortDescription": "Ourson qui consigne ses pensées dans un journal d’écorce",
+        "personality": "Observateur et réfléchi, il a besoin de moments de calme.",
+        "physicalDescription": "Jeune ours brun au museau clair et aux petites oreilles rondes.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "711586def6b9c902813b.webp"
+      }
+    ],
+    "environments": [
+      {
+        "id": "bureau",
+        "name": "Le bureau de Madame Odette",
+        "type": "indoor",
+        "description": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "mood": "Bois chaleureux, lumière filtrée par la forêt.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "dd8d57659fe9c8a9ea07.webp"
+      },
+      {
+        "id": "abords",
+        "name": "Les abords du baobab",
+        "type": "outdoor",
+        "description": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "mood": "Lumière dorée entre les feuilles.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "be8f7c8cc2217715dad1.webp"
+      },
+      {
+        "id": "foret",
+        "name": "La forêt",
+        "type": "outdoor",
+        "description": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "mood": "Verts et ocres du sous-bois, éclairage variable selon les récits.",
+        "importance": "principal",
+        "status": "completed",
+        "fichierImage": "1b936bef612f84254c00.webp"
+      },
+      {
+        "id": "jeux",
+        "name": "Le coin des jeux",
+        "type": "outdoor",
+        "description": "Un plateau de jeu en bois posé sur une souche dans la forêt.",
+        "mood": "Clairière ensoleillée.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "3a1488d5f8e15a1b904d.webp"
+      },
+      {
+        "id": "grotte",
+        "name": "La grotte de Léo",
+        "type": "indoor",
+        "description": "Refuge rocheux derrière une cascade, avec des stalactites et un couchage de feuilles décrit par Léo.",
+        "mood": "Roche sombre et lumière froide de l’eau.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "7ea65368eb869344e815.webp"
+      },
+      {
+        "id": "riviere",
+        "name": "La rivière",
+        "type": "outdoor",
+        "description": "Cours d’eau bordé de racines, de plantes et de berges basses où des flaques subsistent après la baisse de l’eau.",
+        "mood": "Reflets verts du bois sur l’eau.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "2ffdfc9b1726476ccbbd.webp"
+      },
+      {
+        "id": "barrage",
+        "name": "Le barrage",
+        "type": "outdoor",
+        "description": "Assemblage de branches, de boue et de pierres qui retient l’eau entre deux berges.",
+        "mood": "Ombre du sous-bois et lumière reflétée sur la rivière.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "aced582f687fa2e1a21e.webp"
+      },
+      {
+        "id": "taniere",
+        "name": "La tanière imaginée par Ulysse",
+        "type": "indoor",
+        "description": "Petit refuge arrondi muni d’une porte en bois que l’ourson imagine pouvoir ouvrir et refermer.",
+        "mood": "Lumière chaude à l’intérieur du refuge.",
+        "importance": "secondaire",
+        "status": "completed",
+        "fichierImage": "78403901afa6b7f1ca40.webp"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "baobab-01",
+        "title": "Une entrée en culbutes",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Gaston atterrit sur un coussin après une série de culbutes, sous le regard de Madame Odette.",
+        "originalTextExcerpt": "Le soleil était haut dans le ciel quand une forme bondissante et pleine d'énergie fit son entrée dans le bureau de Madame Odette.  C'était Gaston, un jeune gibbon qui semblait incapable de rester immobile.  Il ne marcha pas jusqu'à la chouette, il fit une série de culbutes et atterrit souplement sur un coussin.  \"Bonjour, Madame Odette!\" lança-t-il, le souffle court mais le sourire large.  \"Bonjour, Gaston. Quelle entrée dynamique!\" s'amusa la chouette.  \"Je ne peux pas m'en empêcher,\" expliqua Gaston en se balançant d'avant en arrière. \"Pour moi, penser, c'est bouger.\"  \"Je ne peux pas réfléchir en restant assis. J'ai besoin de me balancer, de sauter, de toucher les choses.\"  \"Je comprends le monde avec mon corps\". Il vivait dans la canopée, ce toit de feuilles tout en haut de la forêt, et son quotidien était un ballet aérien, un dialogue constant entre ses muscles et les branches.  \"",
+        "plageRecit": [
+          0,
+          898
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "d9f89e4a6065864759ca.webp"
+      },
+      {
+        "id": "baobab-02",
+        "title": "La mémoire des mains",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Gaston montre ses mains en expliquant à Madame Odette qu’il retient mieux les gestes quand il les fait lui-même.",
+        "originalTextExcerpt": "C'est une intelligence très puissante, celle du corps,\" affirma Madame Odette. \"Montre-moi ce que tu sais faire.\"  \"C'est simple,\" dit Gaston. \"Si on me dit comment faire un nouveau nœud avec une liane, j'oublie tout de suite.\"  \"Mais si je le fais une seule fois avec mes mains, alors je m'en souviens pour toujours. Mon corps a une meilleure mémoire que ma tête\".",
+        "plageRecit": [
+          900,
+          1265
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "b9afa9cb607ec7b2d7f3.webp"
+      },
+      {
+        "id": "baobab-03",
+        "title": "La banane mimée",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Au milieu du bureau, Gaston mime une histoire en dansant devant Madame Odette.",
+        "originalTextExcerpt": "Il se leva d'un bond. \"Regardez!\" Il se mit alors à danser.  Sans un mot, juste avec ses gestes, il raconta l'histoire d'un petit singe qui avait trouvé une banane magique. C'était drôle, touchant et tout le monde pouvait comprendre.",
+        "plageRecit": [
+          1267,
+          1500
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "12fbccb2355f559fdfc6.webp"
+      },
+      {
+        "id": "baobab-04",
+        "title": "Un panier pour Odette",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Gaston tend un petit panier tressé à Madame Odette.",
+        "originalTextExcerpt": "\"J'adore le mime et le théâtre,\" ajouta-t-il. \"Et j'aime aussi fabriquer des choses. Tenez.\"  Il tendit à la chouette un petit panier tressé avec une habileté incroyable. \"Mes doigts savent comment faire\".  \"Tu as des mains d'or et des pieds de danseur, Gaston,\" dit la chouette. \"Sais-tu que beaucoup de métiers ont besoin de cette intelligence du mouvement?\"  \"Ah bon? Je pensais que c'était juste bon pour jouer.\"  \"Loin de là. Tu pourrais être un grand athlète ou un danseur étoile, qui exprime des émotions à travers son corps.\"  \"Tu pourrais être un artisan, un menuisier ou un potier, qui crée des objets magnifiques et utiles avec ses mains.\"  \"Tu pourrais même devenir un chirurgien, qui a besoin d'une main incroyablement sûre et précise pour soigner les autres\".",
+        "plageRecit": [
+          1502,
+          2275
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "09e1c79d15cc7c7869bc.webp"
+      },
+      {
+        "id": "baobab-05",
+        "title": "Le poids de la performance",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Après son saut, Gaston se tient accroupi près du coussin, le visage devenu sérieux. Madame Odette l’écoute.",
+        "originalTextExcerpt": "Gaston fit un saut périlleux de joie. Mais en atterrissant, son visage devint sérieux.\n\"J'ai un souci, Madame Odette. J'adore me balancer et danser juste pour le plaisir, pour sentir le vent et la joie dans mon corps.\"  \"Mais depuis quelque temps, les autres me disent : 'Tu devrais t'entraîner! Tu pourrais devenir le champion de saut de liane! Tu dois pratiquer tous les jours pour être le meilleur!'\"  \"Et maintenant, quand je saute, je ne pense plus au plaisir. Je pense à la performance, à ne pas faire d'erreur. Et... c'est moins amusant.\"",
+        "plageRecit": [
+          2277,
+          2822
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "ed3e232baeec2b63e5e8.webp"
+      },
+      {
+        "id": "baobab-06",
+        "title": "Un instant immobile",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Gaston reste assis sans bouger sur le coussin, en face de la chouette qui vient de lui poser une question.",
+        "originalTextExcerpt": "\"Est-il plus important de bouger d'une manière qui te fait gagner un prix,\" demanda-t-elle doucement, \"ou d'une manière qui te fait te sentir libre?\" Gaston s'assit, et pour la première fois, il resta immobile, perdu dans ses pensées.",
+        "plageRecit": [
+          2824,
+          3058
+        ],
+        "charactersPresent": [
+          "Gaston",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "9af4ceb2035868c718f1.webp"
+      },
+      {
+        "id": "baobab-07",
+        "title": "Sa propre cadence",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Gaston s’éloigne à petits pas du tronc du baobab par un sentier éclairé.",
+        "originalTextExcerpt": "En quittant le baobab, il marcha lentement, se balançant au rythme d'un nouveau refrain intérieur.  Dans le mouvement, je me trouve, Alors chaque pas, chaque danse, me prouve Que je peux choisir ma cadence : Entre pure danse et performance ?",
+        "plageRecit": [
+          3060,
+          3301
+        ],
+        "charactersPresent": [
+          "Gaston"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "27084615a0fcb39e64bb.webp"
+      },
+      {
+        "id": "baobab-08",
+        "title": "Les histoires de la forêt",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Fanny baisse le museau vers les feuilles, près de l’entrée où Madame Odette l’accueille.",
+        "originalTextExcerpt": "Par une journée d'automne où l'air sentait les feuilles mortes et les champignons, Fanny, une jeune renarde au pelage roux comme le feu, trottina jusqu'au bureau de Madame Odette.\nElle ne regardait pas devant elle, mais reniflait le sol, observait une coccinelle sur une feuille, écoutait le cri d'un oiseau lointain.\n\"Bonjour, Fanny. Le monde semble te raconter beaucoup d'histoires aujourd'hui,\" l'accueillit la chouette depuis l'entrée du Grand Baobab.\n\"Bonjour, Madame Odette,\" répondit Fanny, ses yeux brillants de curiosité. \"Le monde me parle, oui! Je connais cette forêt par cœur.\"",
+        "plageRecit": [
+          3303,
+          3892
+        ],
+        "charactersPresent": [
+          "Fanny",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "0ff907c5e94b33a2ec4f.webp"
+      },
+      {
+        "id": "baobab-09",
+        "title": "Les traces presque invisibles",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Fanny suit de minuscules empreintes sur le sol couvert de feuilles.",
+        "originalTextExcerpt": "\"Je sais où trouver les mûres les plus sucrées, je peux dire s'il va pleuvoir rien qu'en sentant l'humidité de l'air...\"\n\"...et je sais reconnaître chaque arbre juste au bruit que fait le vent dans ses feuilles. Je me sens chez moi ici, parmi tout ce qui vit\".\n\"Tu as l'intelligence de la nature,\" dit Madame Odette. \"Tu sais observer et comprendre le monde vivant. Quels talents cela te donne-t-il?\"\n\"Je suis une excellente pisteuse,\" expliqua Fanny. \"Je peux suivre les traces presque invisibles d'une souris sur la terre sèche.\"",
+        "plageRecit": [
+          3894,
+          4425
+        ],
+        "charactersPresent": [
+          "Fanny"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "522838d66296a40ea046.webp"
+      },
+      {
+        "id": "baobab-10",
+        "title": "Les trésors de Fanny",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Fanny étale les plumes, les cailloux et les feuilles de sa collection devant Madame Odette.",
+        "originalTextExcerpt": "\"J'aime aussi collectionner. Regardez!\" Elle ouvrit son sac et en sortit des trésors.\nDevant elle étaient étalées des plumes d'oiseaux, des cailloux de différentes couleurs, des feuilles de chêne, d'érable, de châtaignier...\n\"Je les classe par famille, par couleur, par taille. J'aime mettre de l'ordre dans les merveilles de la nature\".",
+        "plageRecit": [
+          4427,
+          4764
+        ],
+        "charactersPresent": [
+          "Fanny",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "1f27c80e7a05ea15a88f.webp"
+      },
+      {
+        "id": "baobab-11",
+        "title": "Témoin et gardienne",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Fanny est assise face à Madame Odette, les oreilles dressées et la tête légèrement inclinée.",
+        "originalTextExcerpt": "Elle ajouta, plus doucement : \"Et je crois que je comprends les animaux. Je vois quand un lapin a peur, ou quand un oiseau est blessé. Ça me rend triste de voir la nature souffrir\".\n\"Ta connexion avec le monde naturel est un don vital, Fanny,\" dit la chouette. \"Surtout à notre époque. Tu pourrais faire tant de choses importantes.\"\n\"Comme quoi?\" demanda Fanny, intriguée.\n\"Tu pourrais devenir une biologiste, qui étudie la vie des plantes et des animaux pour mieux les comprendre. Ou une vétérinaire, qui les soigne quand ils sont malades.\"\n\"Tu pourrais être une agricultrice, qui sait comment faire pousser la nourriture en respectant la terre, ou une garde forestière, qui protège la forêt et tous ses habitants.\"\n\"Tu pourrais même être une grande cheffe cuisinière, qui connaît tous les secrets des herbes et des baies sauvages\".\nFanny agita sa queue, ravie. Mais ensuite, elle s'assit et fronça les sourcils. \"J'ai un doute, Madame Odette.\"",
+        "plageRecit": [
+          4766,
+          5711
+        ],
+        "charactersPresent": [
+          "Fanny",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "550f0179a2d7663622a0.webp"
+      },
+      {
+        "id": "baobab-12",
+        "title": "Les mésanges",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Cachée dans un buisson, Fanny observe les mésanges perchées plus haut.",
+        "originalTextExcerpt": "\"J'adore observer. Je peux passer des heures cachée dans un buisson à regarder une famille de mésanges sans faire un bruit.\"",
+        "plageRecit": [
+          5713,
+          5837
+        ],
+        "charactersPresent": [
+          "Fanny"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "e5cac743887fd35dfd57.webp"
+      },
+      {
+        "id": "baobab-13",
+        "title": "L’oisillon tombé du nid",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Fanny s’abaisse devant un oisillon tombé sur le tapis de feuilles.",
+        "originalTextExcerpt": "\"Mais l'autre jour, j'ai vu un oisillon tombé du nid. Il était tout petit et il appelait ses parents.\"\n\"Une partie de moi voulait le laisser là, en me disant que 'c'est la nature'. Mais une autre partie voulait courir le prendre, le réchauffer et essayer de le remettre dans son nid. Je ne savais pas quoi faire.\"",
+        "plageRecit": [
+          5839,
+          6152
+        ],
+        "charactersPresent": [
+          "Fanny"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "fe3d3161c5619f1d753e.webp"
+      },
+      {
+        "id": "baobab-14",
+        "title": "La danse des feuilles",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Madame Odette et Fanny regardent par la fenêtre les feuilles qui tombent.",
+        "originalTextExcerpt": "Madame Odette regarda par la fenêtre les feuilles d'automne qui tombaient, chacune suivant sa propre danse. La nature était à la fois belle et cruelle, pleine de vie et de fins.\n\"Est-ce notre rôle d'être un observateur silencieux du monde et de ne pas gêner son fonctionnement,\" demanda-t-elle, \"ou sommes-nous une petite partie de ce monde aussi, avec le choix de définir en petite partie son fonctionnement?\"\nFanny sentit que cette question était aussi vaste que la forêt elle-même. Elle n'avait pas la réponse, mais elle savait qu'elle y penserait longtemps.",
+        "plageRecit": [
+          6154,
+          6715
+        ],
+        "charactersPresent": [
+          "Fanny",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "d7cad5dfd3a7668b010a.webp"
+      },
+      {
+        "id": "baobab-15",
+        "title": "Le nez au vent",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Fanny repart dans la forêt, la queue relevée et le nez au vent.",
+        "originalTextExcerpt": "En repartant, le nez au vent, elle fredonnait un refrain qui sentait la terre et les bois.\n\"Je suis les yeux qui voient la beauté,\nEt les mains qui savent la préserver.\nTémoin et gardienne à la fois, C'est ça, ma plus belle voix.\"",
+        "plageRecit": [
+          6717,
+          6947
+        ],
+        "charactersPresent": [
+          "Fanny"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "9a084ca4acddbbfd0213.webp"
+      },
+      {
+        "id": "baobab-16",
+        "title": "Un rendez-vous avec Odette",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Cédric arrive avec son plan roulé, devant Madame Odette dans le bureau.",
+        "originalTextExcerpt": "Cédric le Castor et l'Intelligence des Motifs (Logico-Mathématique)\nUn matin clair, alors que le soleil dessinait des taches de lumière sur le sol de son bureau, Madame Odette reçut la visite de Cédric, un jeune castor à l'air très sérieux. Il tenait sous sa patte un petit plan roulé, dessiné sur une feuille de bouleau.\n\"Bonjour, Madame Odette,\" dit-il poliment. \"J'espère que je ne vous dérange pas. J'ai un rendez-vous.\"\n\"Bonjour, Cédric. Tu es toujours le bienvenu,\" hulula doucement la chouette. \"Assieds-toi. Veux-tu une tisane? Dis-moi ce qui t'amène.\"",
+        "plageRecit": [
+          6949,
+          7509
+        ],
+        "charactersPresent": [
+          "Cédric",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "0aa8806720d1d9f942d4.webp"
+      },
+      {
+        "id": "baobab-17",
+        "title": "Un barrage sur une feuille",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Assis sur un coussin, Cédric montre son plan de barrage à Madame Odette.",
+        "originalTextExcerpt": "Cédric s'installa sur un coussin de mousse et déroula son plan. C'était le dessin d'un barrage, parfait et incroyablement détaillé. \"Voilà,\" commença-t-il. \"J'adore construire. C'est ce que je fais toute la journée. Je ne construis pas n'importe comment. D'abord, je trie mes cailloux par taille : les petits, les moyens, les gros. Ensuite, je classe les branches par longueur. J'aime que tout soit en ordre. Ça me rend heureux quand les choses s'emboîtent parfaitement.\"\nMadame Odette hocha la tête. \"Je vois. Tu as le don de l'ordre. Et dis-moi, qu'est-ce que tu sais faire de spécial avec ce don?\"",
+        "plageRecit": [
+          7511,
+          8111
+        ],
+        "charactersPresent": [
+          "Cédric",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "aa2a136a085dc48a0a0b.webp"
+      },
+      {
+        "id": "baobab-18",
+        "title": "Plusieurs coups d’avance",
+        "location": "Le coin des jeux",
+        "environmentId": "jeux",
+        "environmentDetail": "Un plateau de jeu en bois posé sur une souche dans la forêt.",
+        "description": "Cédric se tient devant un plateau de jeu posé sur une souche.",
+        "originalTextExcerpt": "Le visage de Cédric s'illumina. \"Oh, plein de choses! Je peux regarder un courant d'eau et deviner exactement où il va aller si je place une bûche ici, ou un rocher là. C'est comme un jeu de cause à effet. Je sais prévoir les choses. J'adore aussi les jeux de stratégie, comme les 'Dames-Pommes de Pin'. Je gagne presque toujours, car je pense à plusieurs coups d'avance. Et je résous tous les casse-têtes que les écureuils inventent. Mon cerveau aime quand il y a un problème et qu'il faut trouver la seule bonne solution.\"",
+        "plageRecit": [
+          8113,
+          8637
+        ],
+        "charactersPresent": [
+          "Cédric"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "dbf65a1e2339b8538ef0.webp"
+      },
+      {
+        "id": "baobab-19",
+        "title": "Le pont de brindilles",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Cédric présente à Madame Odette son petit pont fait de brindilles.",
+        "originalTextExcerpt": "Il montra un petit modèle de pont, fait de brindilles, qu'il sortit de sa poche. \"Pour faire ça, il faut suivre les étapes dans le bon ordre, sinon tout s'écroule. C'est une longue chaîne de logique\".",
+        "plageRecit": [
+          8639,
+          8839
+        ],
+        "charactersPresent": [
+          "Cédric",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "9c175ca443ac7d7f3789.webp"
+      },
+      {
+        "id": "baobab-20",
+        "title": "L’ordre et ses possibilités",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Cédric écoute Madame Odette devant les plans qu’il a dépliés sur la table.",
+        "originalTextExcerpt": "\"C'est une compétence très précieuse, Cédric,\" dit Madame Odette. \"As-tu déjà pensé à tout ce que tu pourrais faire avec?\"\n\"Pas vraiment,\" admit le castor. \"Je construis des barrages, c'est tout.\"\n\"Peut-être,\" suggéra la chouette, \"mais un esprit qui aime l'ordre et la résolution de problèmes peut faire bien plus. Tu pourrais dessiner les plans des plus solides et des plus beaux barrages de toute la forêt, comme un architecte. Ou bien, tu pourrais organiser les réserves de noisettes pour l'hiver pour que personne n'en manque, comme un gestionnaire de stock. Tu pourrais même mener des expériences pour découvrir quel bois flotte le mieux ou résiste le plus à l'eau, comme un scientifique\".",
+        "plageRecit": [
+          8841,
+          9536
+        ],
+        "charactersPresent": [
+          "Cédric",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "c49747fbf20601e9f475.webp"
+      },
+      {
+        "id": "baobab-21",
+        "title": "La branche tordue",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Cédric examine une branche tordue sur le sol de la forêt.",
+        "originalTextExcerpt": "Cédric semblait fasciné. Mais soudain, son museau se plissa d'inquiétude. \"Mais, Madame Odette, j'ai un souci. Parfois, en cherchant du bois, je trouve une branche magnifiquement tordue, avec des spirales et des nœuds. Elle est très belle, mais... elle ne rentre pas dans mes plans parfaits. Elle n'est pas droite. Elle casserait la symétrie de mon barrage. J'ai très envie de l'utiliser, juste parce qu'elle me plaît, mais ma tête me dit que ce n'est pas logique. Alors je la laisse.\"",
+        "plageRecit": [
+          9538,
+          10023
+        ],
+        "charactersPresent": [
+          "Cédric"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "28583bd5beaba28ab852.webp"
+      },
+      {
+        "id": "baobab-22",
+        "title": "La question d’Odette",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Madame Odette se penche vers Cédric, qui tient encore sa feuille.",
+        "originalTextExcerpt": "Madame Odette le regarda avec tendresse par-dessus ses lunettes de rosée. Elle ne dit rien pendant un long moment, laissant la question de Cédric flotter dans l'air chaud du baobab. Puis, elle demanda d'une voix très douce :\n\"Est-il plus important de construire quelque chose qui fonctionne parfaitement, ou quelque chose qui rend aussi ton cœur heureux de le regarder?\"\nCédric resta silencieux, son petit plan posé sur ses genoux. Il avait beaucoup de choses à penser.",
+        "plageRecit": [
+          10025,
+          10494
+        ],
+        "charactersPresent": [
+          "Cédric",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "b78aed9aad256dd120a2.webp"
+      },
+      {
+        "id": "baobab-23",
+        "title": "Où ranger ses rêves ?",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Cédric s’éloigne de l’entrée du baobab sur le chemin forestier.",
+        "originalTextExcerpt": "En repartant, il fredonnait un petit air qu'il venait d'inventer, une sorte de refrain pour ses pensées.\n\"\nCompter, mesurer, tout organiser,\nMais mes rêves, où les ranger ?\nFaut-il suivre ce que je sais faire\nOu ce qui me rend vraiment fier ?\"",
+        "plageRecit": [
+          10496,
+          10739
+        ],
+        "charactersPresent": [
+          "Cédric"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "ad19f486694ca3e87a73.webp"
+      },
+      {
+        "id": "baobab-24",
+        "title": "Bonjour, depuis le plafond",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Léo est accroché au plafond du bureau, au-dessus de Madame Odette.",
+        "originalTextExcerpt": "Un après-midi, alors qu'une fine pluie tambourinait sur les feuilles du Grand Baobab, Madame Odette vit une petite silhouette agile se faufiler à l'intérieur.\nC'était Léo, un jeune gecko aux yeux immenses et curieux.\nIl ne marchait pas sur le sol, mais sur les murs et même au plafond, se déplaçant avec une aisance déconcertante.\n\"Bonjour, Léo. N'aie pas peur de tomber, le sol de mousse est très accueillant,\" dit Madame Odette avec un sourire dans la voix.\n\"Je ne tomberai pas,\" répondit Léo, sa voix résonnant légèrement depuis le plafond.\n\"Je vois le chemin dans ma tête avant de bouger. Pour moi, le monde n'est pas plat. Il est fait de haut, de bas, de côtés, de recoins.\"\n\"C'est un grand terrain de jeu en trois dimensions.\" Il descendit le long du tronc pour rejoindre la chouette.",
+        "plageRecit": [
+          10741,
+          11531
+        ],
+        "charactersPresent": [
+          "Léo le gecko",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "43fad24fa771395524b8.webp"
+      },
+      {
+        "id": "baobab-25",
+        "title": "La grotte derrière la cascade",
+        "location": "La grotte de Léo",
+        "environmentId": "grotte",
+        "environmentDetail": "Refuge rocheux derrière une cascade, avec des stalactites et un couchage de feuilles décrit par Léo.",
+        "description": "Léo grimpe le long de la roche dans la grotte, près du rideau d’eau de la cascade.",
+        "originalTextExcerpt": "\"Ma maison est dans une grotte derrière la cascade. J'adore ça.\"\n\"Chaque jour, je m'amuse à trouver une nouvelle route pour aller de l'entrée à mon lit de feuilles, en passant par les stalactites.\"\n\"Je vois le monde en formes, en distances et en motifs\".",
+        "plageRecit": [
+          11533,
+          11787
+        ],
+        "charactersPresent": [
+          "Léo le gecko"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "fa4eb102b46e9305cfd9.webp"
+      },
+      {
+        "id": "baobab-26",
+        "title": "Des cartes sur des feuilles",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Léo montre ses cartes tracées sur des feuilles à Madame Odette.",
+        "originalTextExcerpt": "\"C'est une façon très spéciale de voir le monde,\" commenta Madame Odette. \"Quels sont les talents que cela te donne?\"\nLéo sortit de son petit sac une collection de feuilles larges. Sur chacune, il avait dessiné avec du jus de mûre des cartes incroyablement précises.\n\"Je fais des cartes,\" expliqua-t-il fièrement. \"Celle-ci montre le chemin le plus court vers les meilleurs champignons.\"\n\"Et celle-là, c'est une carte du ciel nocturne pour savoir où regarder pour voir la Grande Ourse. J'aide les autres à ne pas se perdre\".",
+        "plageRecit": [
+          11789,
+          12313
+        ],
+        "charactersPresent": [
+          "Léo le gecko",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "cf52ec0f084830a0f989.webp"
+      },
+      {
+        "id": "baobab-27",
+        "title": "La Vigne Tordue",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Léo se penche vers un enchevêtrement de brindilles en présence de Madame Odette.",
+        "originalTextExcerpt": "Il sortit ensuite un petit tas de brindilles emmêlées. \"C'est le casse-tête de la 'Vigne Tordue'. Personne n'arrive à le défaire.\"\n\"Mais moi, je ferme les yeux, je fais tourner les morceaux dans ma tête, et je vois la solution avant même de toucher les branches\".\n\"Tu as un véritable compas dans la tête, Léo,\" dit la chouette. \"Ton intelligence te permet de voyager dans l'espace, que ce soit avec tes pattes ou simplement avec ton imagination.\"",
+        "plageRecit": [
+          12315,
+          12761
+        ],
+        "charactersPresent": [
+          "Léo le gecko",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "5d1f6a324280c80138eb.webp"
+      },
+      {
+        "id": "baobab-28",
+        "title": "Un compas dans la tête",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Près de la fenêtre ronde, Madame Odette s’adresse à Léo dans son bureau.",
+        "originalTextExcerpt": "\"Sais-tu que c'est un don très recherché?\" \"Recherché? Pour quoi faire?\" s'étonna le gecko.\n\"Eh bien, tu pourrais devenir un grand explorateur, qui dessine les cartes des territoires inconnus pour que tout le monde puisse les découvrir en sécurité.\"\n\"Tu pourrais être un architecte, qui imagine et conçoit les terriers les plus confortables et les plus astucieux.\"\n\"Tu pourrais même être un artiste, un sculpteur qui crée de nouvelles formes, ou un pilote pour le service postal des lucioles, qui doit se faufiler entre les branches à toute vitesse\".\nLéo était ravi. Mais son enthousiasme s'éteignit un peu et il se mit à observer ses pattes.",
+        "plageRecit": [
+          12763,
+          13405
+        ],
+        "charactersPresent": [
+          "Léo le gecko",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "fef17a1ddc11dff79c7a.webp"
+      },
+      {
+        "id": "baobab-29",
+        "title": "Au-delà de la carte",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Depuis une branche, Léo regarde un chemin qui se perd dans la forêt.",
+        "originalTextExcerpt": "\"Madame Odette, il y a quelque chose qui m'inquiète. J'adore mes cartes. J'aime savoir où je vais. Ça me rassure. Mais parfois, je suis sur une branche, et je vois au loin une partie de la forêt que je ne connais pas, qui n'est sur aucune de mes cartes. Et j'ai une envie folle de tout laisser tomber et de courir voir ce qu'il y a là-bas. Mais j'ai peur de me perdre.\"",
+        "plageRecit": [
+          13407,
+          13776
+        ],
+        "charactersPresent": [
+          "Léo le gecko"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "106b0126b70ee3db2a3f.webp"
+      },
+      {
+        "id": "baobab-30",
+        "title": "Écouter la pluie",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Léo et Madame Odette restent auprès de la fenêtre ronde tandis que la pluie tombe dehors.",
+        "originalTextExcerpt": "Madame Odette laissa un instant le son de la pluie répondre à sa place. Le monde était plein de chemins connus et de sentiers inconnus. \"Est-il plus sage de suivre la carte qui te montre le chemin,\" demanda-t-elle finalement, \"ou d'explorer un sentier qui n'est sur aucune carte?\"",
+        "plageRecit": [
+          13778,
+          14058
+        ],
+        "charactersPresent": [
+          "Léo le gecko",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "a058b3c97f148606160f.webp"
+      },
+      {
+        "id": "baobab-31",
+        "title": "Un nouveau tracé",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Léo gravit la paroi de bois près d’une ouverture lumineuse du baobab.",
+        "originalTextExcerpt": "Léo leva ses grands yeux vers la chouette, un nouveau tracé commençant à se dessiner dans son esprit. En repartant, agilement, sur les murs, il chantonnait un refrain pour ne pas oublier sa question.\nDessus, dessous, et tout autour,\nDans ma tête, je vois le jour.\nMais dois-je suivre le plan tracé,\nOu m'aventurer, tout effrayé?",
+        "plageRecit": [
+          14060,
+          14388
+        ],
+        "charactersPresent": [
+          "Léo le gecko"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "faa66ce50dd8a6fda4a4.webp"
+      },
+      {
+        "id": "baobab-32",
+        "title": "Une voix au clair de lune",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Ross chante sur un perchoir du bureau tandis que Madame Odette lui fait face.",
+        "originalTextExcerpt": "Un soir, alors que la lune commençait à peindre le ciel en argent, une mélodie cristalline se fit entendre à l'entrée du bureau de Madame Odette.\nC'était Ross, un jeune rossignol, qui ne parlait pas, mais chantait.\n\"Bon-soir-Ma-dame-O-dette, puis-je-en-trer?\" trilla-t-il sur une gamme parfaite.\n\"Entre, Ross. Ta musique est toujours la bienvenue ici,\" répondit la chouette.\nRoss voleta à l'intérieur, se posant sur un perchoir près de la fenêtre.",
+        "plageRecit": [
+          14390,
+          14837
+        ],
+        "charactersPresent": [
+          "Ross",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "402ba965b8b47ce9d5b3.webp"
+      },
+      {
+        "id": "baobab-33",
+        "title": "Le rythme de la forêt",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Ross, posé sur une branche, écoute la pluie au-dessus des roseaux.",
+        "originalTextExcerpt": "\"Pour moi, tout est musique,\" expliqua-t-il. \"Le bruit de la pluie sur les feuilles, c'est un rythme de tambour.\"\n\"Le vent qui souffle dans les roseaux, c'est une mélodie de flûte.\"\n\"Même le silence a sa propre musique. Je ne peux pas m'empêcher de fredonner ou de taper du pied. Je sens le rythme de la forêt en moi\".\n\"Tu as l'oreille musicale, c'est certain,\" dit Madame Odette. \"Quels dons particuliers cela te donne-t-il?\"\n\"Je peux reconnaître n'importe quel oiseau les yeux fermés, juste en écoutant le rythme de son chant,\" répondit Ross.\n\"Je peux aussi me souvenir d'une très longue chanson après l'avoir entendue une seule fois.\"",
+        "plageRecit": [
+          14839,
+          15476
+        ],
+        "charactersPresent": [
+          "Ross"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "b8b86adfdd80d11a0f51.webp"
+      },
+      {
+        "id": "baobab-34",
+        "title": "Des mélodies pour les émotions",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Ross chante devant la fenêtre où paraît la lune. Madame Odette écoute à proximité.",
+        "originalTextExcerpt": "\"Mais ce que je préfère, c'est composer. Je crée des petites mélodies qui racontent des émotions.\"\n\"J'ai une chanson joyeuse pour les matins ensoleillés, une autre un peu triste pour quand une feuille tombe de l'arbre...\"\n\"...et une chanson pleine d'énergie pour encourager les fourmis qui travaillent\".",
+        "plageRecit": [
+          15478,
+          15781
+        ],
+        "charactersPresent": [
+          "Ross",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "f02b934a3f7109f772d3.webp"
+      },
+      {
+        "id": "baobab-35",
+        "title": "Traduire les sentiments",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Ross redresse la tête sur son perchoir pendant que Madame Odette lui parle.",
+        "originalTextExcerpt": "\"Tu sais traduire les sentiments en sons. C'est un langage universel,\" murmura la chouette. \"Tu pourrais apporter beaucoup de joie au monde avec ce talent.\"\n\"Vraiment?\" s'étonna Ross. \"Bien sûr. Tu pourrais devenir un grand compositeur, qui écrit l'hymne de la forêt que tout le monde chanterait en chœur.\"\n\"Tu pourrais être un musicien dont les concerts remplissent les cœurs de bonheur.\"\n\"Tu pourrais même devenir un musicothérapeute, quelqu'un qui utilise des mélodies douces pour apaiser ceux qui sont tristes ou anxieux, ou un professeur qui aide les autres à trouver leur propre voix\".\nLes yeux de Ross pétillaient d'excitation. Mais ensuite, une fausse note sembla se glisser dans sa posture.",
+        "plageRecit": [
+          15783,
+          16482
+        ],
+        "charactersPresent": [
+          "Ross",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "c1a4275c8625fcab68e3.webp"
+      },
+      {
+        "id": "baobab-36",
+        "title": "Les chansons apprises",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Dans les branches au crépuscule, plusieurs rossignols occupent des perchoirs distincts.",
+        "originalTextExcerpt": "\"J'ai un problème, Madame Odette. Les autres rossignols, les plus vieux, me disent que je dois apprendre les 'vraies' chansons de rossignol.\"\n\"Celles qui sont dans notre tradition, avec des trilles très compliqués et des notes qu'il faut chanter parfaitement.\"\n\"Ils disent que mes petites chansons improvisées sont trop simples, trop... brouillonnes. Je ne sais pas ce que je dois faire. J'aime chanter ce que je ressens sur le moment, même si ce n'est pas parfait.\"",
+        "plageRecit": [
+          16484,
+          16950
+        ],
+        "charactersPresent": [
+          "Ross"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "9b24368c644f47d6624a.webp"
+      },
+      {
+        "id": "baobab-37",
+        "title": "Le chant des grillons",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Madame Odette se tourne vers la lune derrière la fenêtre. Ross est sur son perchoir.",
+        "originalTextExcerpt": "Madame Odette tourna la tête vers la lune, qui brillait maintenant de tous ses feux. Elle écouta le chant des grillons, une musique simple mais si pleine de vie.\n\"Une chanson devient-elle plus belle quand elle est chantée parfaitement,\" demanda-t-elle à Ross, \"ou quand elle est remplie d'un sentiment sincère et spontané?\"",
+        "plageRecit": [
+          16952,
+          17275
+        ],
+        "charactersPresent": [
+          "Ross",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "c064e65bc608ff75ba3a.webp"
+      },
+      {
+        "id": "baobab-38",
+        "title": "La ritournelle de la nuit",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Ross prend son envol devant la lune, au-dessus des branches du baobab.",
+        "originalTextExcerpt": "Ross sentit la question vibrer en lui comme une corde de harpe. Il ne répondit pas, mais une nouvelle mélodie, à la fois hésitante et pleine d'espoir, naissait déjà dans son cœur. En s'envolant dans la nuit étoilée, son chant laissa une ritournelle en écho.\nUn rythme bat au fond de moi,\nUn monde de sons, c'est ma loi.\nDois-je chanter les notes apprises,\nOu la vraie chanson, celle que mon cœur vise?",
+        "plageRecit": [
+          17277,
+          17678
+        ],
+        "charactersPresent": [
+          "Ross"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "eca73e923d0a27dfc289.webp"
+      },
+      {
+        "id": "baobab-39",
+        "title": "Une pirouette pleine de mots",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Pénélope fait une pirouette au-dessus de Madame Odette, dans le bureau.",
+        "originalTextExcerpt": "Le lendemain, une cascade de couleurs vives et de bavardages joyeux déboula dans le bureau de Madame Odette.\nC'était Pénélope, la jeune perroquet, dont les plumes semblaient avoir attrapé tous les reflets de l'arc-en-ciel.\n\"Bonjour, bonjour, bonjour!\" cria-t-elle en faisant une petite pirouette.\n\"Quel lieu loquace et loquedu! J'adore ce mot, 'loquedu'. Je l'ai inventé hier. Ça veut dire 'un endroit où on a envie de parler'.\"\n\"Bonjour, Pénélope,\" sourit Madame Odette. \"Je suis ravie que mon bureau t'inspire. Installe-toi.\"\nPénélope ne s'assit pas. Elle voleta d'une étagère à l'autre, touchant les objets du bout de son bec.",
+        "plageRecit": [
+          17680,
+          18309
+        ],
+        "charactersPresent": [
+          "Pénélope",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "4b1960cd642eb90844e5.webp"
+      },
+      {
+        "id": "baobab-40",
+        "title": "Des histoires pour les oisillons",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Pénélope écarte les ailes près d’un nid où des oisillons écoutent.",
+        "originalTextExcerpt": "\"Ma vie est pleine de mots,\" expliqua-t-elle. \"Je me réveille le matin et je décris le lever du soleil avec des rimes.\"\n\"Je passe mes journées à raconter des histoires aux oisillons qui ne savent pas encore voler.\"\n\"J'adore apprendre des mots nouveaux que le vent du sud m'apporte. Les mots sont mes jouets, mes amis, ma maison\".\n\"C'est un talent merveilleux,\" dit la chouette. \"Sais-tu à quel point il peut être utile?\"",
+        "plageRecit": [
+          18311,
+          18731
+        ],
+        "charactersPresent": [
+          "Pénélope"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "94f3be61ec02baca26b7.webp"
+      },
+      {
+        "id": "baobab-41",
+        "title": "Les deux écureuils et la noisette",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Pénélope se place au milieu de deux écureuils qui se disputent une noisette.",
+        "originalTextExcerpt": "\"Oh oui!\" s'exclama Pénélope. \"L'autre jour, deux écureuils se disputaient pour une noisette. Ils criaient si fort!\"\n\"Alors, je me suis posée entre eux et j'ai commencé à raconter une histoire complètement farfelue sur une noisette qui voulait devenir une étoile filante.\"\n\"C'était si drôle qu'ils ont oublié leur dispute et se sont mis à rire. Mes mots ont ramené la paix\".",
+        "plageRecit": [
+          18733,
+          19107
+        ],
+        "charactersPresent": [
+          "Pénélope"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "a038f9cf0aa78a0840bd.webp"
+      },
+      {
+        "id": "baobab-42",
+        "title": "Les mots du jeu",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Sur le dossier d’un fauteuil, Pénélope déploie une aile pendant que Madame Odette la regarde.",
+        "originalTextExcerpt": "Elle se posa fièrement sur le dossier d'un fauteuil.\n\"Et je suis la championne du jeu 'Devine à quoi je pense'. Je peux faire deviner n'importe quoi, juste avec les bons mots.\"\n\"Je peux aussi me souvenir de très longues listes de baies à cueillir, simplement en les transformant en une petite chanson rigolote\".\n\"Un don pour les mots est un grand cadeau pour la communauté,\" murmura Madame Odette. \"Tu pourrais faire tant de choses avec.\"",
+        "plageRecit": [
+          19109,
+          19547
+        ],
+        "charactersPresent": [
+          "Pénélope",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "46b124f26c42a27b16ca.webp"
+      },
+      {
+        "id": "baobab-43",
+        "title": "Un don pour la communauté",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Pénélope se rapproche de Madame Odette et écoute sa proposition.",
+        "originalTextExcerpt": "\"'Comme quoi?' demanda Pénélope, curieuse.\"\n\"Tu pourrais devenir la conteuse officielle du bois, celle qui se souvient de toutes les histoires du passé pour qu'on ne les oublie pas, comme une historienne ou une écrivaine.\"\n\"Ou bien, tu pourrais être une messagère, capable de transmettre les nouvelles importantes d'un bout à l'autre de la forêt sans jamais changer un seul mot, comme une journaliste.\"\n\"Tu pourrais aussi devenir une enseignante pour les plus jeunes, ou même une avocate qui aide les autres à trouver les mots justes pour exprimer ce qu'ils ressentent et se défendre\".\nPénélope gonfla ses plumes de plaisir. Mais ensuite, elle baissa la tête, et ses couleurs parurent soudain moins vives.",
+        "plageRecit": [
+          19549,
+          20254
+        ],
+        "charactersPresent": [
+          "Pénélope",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "1c224b59e3126eeda53a.webp"
+      },
+      {
+        "id": "baobab-44",
+        "title": "Des mots qui sont vrais",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Pénélope et Madame Odette se font face tout près, à l’abri dans le bureau.",
+        "originalTextExcerpt": "\"Il y a quelque chose qui me tracasse, Madame Odette,\" confia-t-elle à voix basse. \"Parfois... je sais exactement quels mots intelligents et malins il faut utiliser pour obtenir ce que je veux.\"\n\"Pour avoir la plus grosse mangue... Et ça marche. Mais après, je sens un petit pincement ici,\" dit-elle en touchant sa poitrine avec son aile. \"Parce que ce ne sont pas les mots les plus vrais. Ce sont juste les plus habiles.\"\nMadame Odette la regarda avec une profonde bienveillance. \"Est-il plus puissant d'utiliser des mots qui sont malins,\" demanda-t-elle enfin, \"ou des mots qui sont vrais?\"",
+        "plageRecit": [
+          20256,
+          20848
+        ],
+        "charactersPresent": [
+          "Pénélope",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "fcb774d1d7c66878b5cd.webp"
+      },
+      {
+        "id": "baobab-45",
+        "title": "Par le rideau de lierre",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Pénélope s’envole en traversant l’ouverture bordée de lierre.",
+        "originalTextExcerpt": "En s'envolant par le rideau de lierre, Pénélope laissa derrière elle un petit refrain :\n\"Une histoire, une rime, un mot, un chant,\nAvec les mots, je suis puissant.\nMais quels mots choisir, quelle voie tracer?\nPour être juste, ou pour gagner?\"",
+        "plageRecit": [
+          20850,
+          21092
+        ],
+        "charactersPresent": [
+          "Pénélope"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "61e216d72be5a1bc9766.webp"
+      },
+      {
+        "id": "baobab-46",
+        "title": "Quand la rivière se tait",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Dalia émerge dans le mince courant qui passe au pied du baobab.",
+        "originalTextExcerpt": "Un jour, à l’entrée du Grand Baobab, il se passa quelque chose d’étonnant. La grande rivière, d’habitude si joyeuse et chantante, ne murmurait plus qu’un filet d’eau triste.\nLes petits poissons s’inquiétaient, les grenouilles ne coassaient plus avec entrain. Quelque chose n’allait pas.\nDalia, qui sentait les émotions des autres comme le courant de l’eau, sentait la peur et la confusion monter parmi ses amis.\n\"Je vais remonter la rivière pour voir ce qu'il se passe,\" déclara-t-elle avec courage. \"Nous ne pouvons pas rester dans l'incertitude.\"",
+        "plageRecit": [
+          21094,
+          21642
+        ],
+        "charactersPresent": [
+          "Dalia"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "2f823a073b18cadb3c95.webp"
+      },
+      {
+        "id": "baobab-47",
+        "title": "La rencontre des canards",
+        "location": "La rivière",
+        "environmentId": "riviere",
+        "environmentDetail": "Cours d’eau bordé de racines, de plantes et de berges basses où des flaques subsistent après la baisse de l’eau.",
+        "description": "Dalia rencontre une famille de canards rassemblée dans le peu d’eau qui reste.",
+        "originalTextExcerpt": "En chemin, elle croisa une famille de canards qui barbotaient tristement dans une flaque. \"C'est un monstre ! Il a volé notre rivière !\" cancana le père.\nDalia continua sa route, le cœur serré par les histoires qu'elle entendait. Elle devait trouver la source de ce problème.",
+        "plageRecit": [
+          21644,
+          21919
+        ],
+        "charactersPresent": [
+          "Dalia"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "1ddea4bbef9aa004220f.webp"
+      },
+      {
+        "id": "baobab-48",
+        "title": "Le barrage dans la rivière",
+        "location": "Le barrage",
+        "environmentId": "barrage",
+        "environmentDetail": "Assemblage de branches, de boue et de pierres qui retient l’eau entre deux berges.",
+        "description": "Dalia regarde la loutre juchée au sommet d’un barrage de branches et de pierres.",
+        "originalTextExcerpt": "Finalement, elle arriva devant un énorme barrage fait de branches, de boue et de pierres. C'était un vrai bouchon qui bloquait presque toute l'eau.\nSur le barrage, une loutre à l'air grincheux s'affairait, ajoutant une autre branche à son ouvrage.\n\"Hé ! Que fais-tu ?\" cria Dalia. La loutre se retourna brusquement. \"Ça ne te regarde pas ! Va-t'en ! C'est mon barrage !\" grogna-t-il.\nDalia fut surprise par sa colère. Mais au lieu de se fâcher à son tour, elle l'observa attentivement. Derrière son air grognon, elle crut voir de la solitude.\nElle décida de ne pas insister et fit demi-tour. Elle savait qui pourrait l'aider à comprendre : Madame Odette.",
+        "plageRecit": [
+          21921,
+          22575
+        ],
+        "charactersPresent": [
+          "Dalia",
+          "Léo la loutre"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "433ac759abec93b1fadc.webp"
+      },
+      {
+        "id": "baobab-49",
+        "title": "Ce que dit la colère",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Dalia parle à Madame Odette près des racines du baobab, au bord de l’eau.",
+        "originalTextExcerpt": "De retour au Grand Baobab, Dalia raconta tout à la vieille chouette. \"Il est si fâché, Madame Odette. Mais je ne pense pas qu'il soit méchant.\"\nMadame Odette cligna lentement ses grands yeux. \"Parfois, la colère est une carapace pour un cœur qui a peur,\" hulula-t-elle doucement.\n\"Que dois-je faire ?\" demanda Dalia.\n\"Pour comprendre ce que quelqu'un a sur le cœur,\" conseilla la chouette, \"il faut écouter ce que ses actions disent, pas seulement ses mots. Son barrage te parle. Essaie de comprendre son langage.\"",
+        "plageRecit": [
+          22577,
+          23091
+        ],
+        "charactersPresent": [
+          "Dalia",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "7f45f8e134ade1cc6031.webp"
+      },
+      {
+        "id": "baobab-50",
+        "title": "Le caillou offert",
+        "location": "Le barrage",
+        "environmentId": "barrage",
+        "environmentDetail": "Assemblage de branches, de boue et de pierres qui retient l’eau entre deux berges.",
+        "description": "Dalia présente un caillou à la loutre depuis l’eau, près du barrage.",
+        "originalTextExcerpt": "Dalia réfléchit aux paroles de la chouette. Le lendemain, elle retourna voir la loutre. Elle ne cria pas. Elle s'approcha doucement.\nDans sa gueule, elle tenait un joli caillou lisse et brillant, qu'elle déposa délicatement sur la rive, près de la loutre.\n\"C'est un très beau barrage,\" dit Dalia d'une voix douce. \"Tu as dû beaucoup travailler. Pourquoi l'as-tu construit ?\"\nLa loutre, qui s'appelait Léo, fut si surpris qu'il en laissa tomber sa branche. Personne ne lui avait jamais parlé si gentiment.",
+        "plageRecit": [
+          23093,
+          23597
+        ],
+        "charactersPresent": [
+          "Dalia",
+          "Léo la loutre"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "d7a22f159276d1674f59.webp"
+      },
+      {
+        "id": "baobab-51",
+        "title": "Un endroit tranquille",
+        "location": "Le barrage",
+        "environmentId": "barrage",
+        "environmentDetail": "Assemblage de branches, de boue et de pierres qui retient l’eau entre deux berges.",
+        "description": "La loutre et Dalia se font face entre l’eau et la berge du barrage.",
+        "originalTextExcerpt": "\"Je... je voulais juste un endroit calme,\" bafouilla-t-il. \"Vos jeux, vos cris... c'est trop bruyant. Je voulais une petite piscine juste pour moi, pour flotter en paix.\"\nLe cœur de Dalia se remplit de compassion. Léo n'était pas un monstre. Il était juste différent et se sentait submergé.\n\"Je comprends,\" dit Dalia. \"Et si on trouvait une solution ? Pour que tu aies ton coin tranquille, et que la rivière puisse continuer à chanter pour les autres ?\"\nDalia lui expliqua qu'ils pourraient aménager le barrage. Créer une petite retenue d'eau pour lui, et un passage pour que le reste de la rivière s'écoule.",
+        "plageRecit": [
+          23599,
+          24207
+        ],
+        "charactersPresent": [
+          "Dalia",
+          "Léo la loutre"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "288f855c19a10158a725.webp"
+      },
+      {
+        "id": "baobab-52",
+        "title": "La rivière chante à nouveau",
+        "location": "Le barrage",
+        "environmentId": "barrage",
+        "environmentDetail": "Assemblage de branches, de boue et de pierres qui retient l’eau entre deux berges.",
+        "description": "Dalia et la loutre regardent l’eau s’écouler à nouveau entre les branches.",
+        "originalTextExcerpt": "Pour la première fois, Léo sourit. L'idée de partager, mais à sa manière, lui plaisait. Ensemble, ils se mirent au travail, déplaçant quelques branches pour créer un chenal.\nBientôt, l'eau se remit à couler, joyeuse, et Léo avait sa piscine paisible. Il avait aussi trouvé quelque chose de plus précieux : une amie qui avait su écouter le langage de son cœur.",
+        "plageRecit": [
+          24209,
+          24568
+        ],
+        "charactersPresent": [
+          "Dalia",
+          "Léo la loutre"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "7930396701a26a7c7e09.webp"
+      },
+      {
+        "id": "baobab-53",
+        "title": "Un instant sur le seuil",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Ulysse attend sur le seuil du baobab. Madame Odette se tient à l’intérieur.",
+        "originalTextExcerpt": "Quelques jours plus tard, un visiteur très différent arriva au Grand Baobab. C'était Ulysse, un jeune ourson qui marchait lentement, l'air pensif.\nIl n'entra pas tout de suite, mais resta un moment sur le seuil, à observer la lumière à l'intérieur.\n\"Bonjour, Ulysse. Prends ton temps,\" dit Madame Odette, qui avait senti sa présence.\nUlysse entra et s'assit dans le coin le plus calme du bureau. \"Bonjour, Madame Odette,\" dit-il d'une voix grave et posée.",
+        "plageRecit": [
+          24570,
+          25025
+        ],
+        "charactersPresent": [
+          "Ulysse",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "cf9b5f522d525c38b775.webp"
+      },
+      {
+        "id": "baobab-54",
+        "title": "Tout un monde intérieur",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Ulysse est assis dans un coin du bureau pendant que Madame Odette l’écoute.",
+        "originalTextExcerpt": "\"J'aime bien être seul. Les autres oursons adorent se bagarrer et faire beaucoup de bruit.\"\n\"Moi, je préfère trouver un coin tranquille pour réfléchir.\"\n\"Je pense à ma journée, à ce que j'ai ressenti, à ce que j'aimerais faire demain.\"\n\"J'ai l'impression d'avoir tout un monde à l'intérieur de moi\".\n\"C'est l'intelligence de l'introspection,\" hulula doucement la chouette. \"C'est la capacité de se connaître soi-même.\"\n\"Qu'est-ce que cela te permet de faire?\"",
+        "plageRecit": [
+          25027,
+          25486
+        ],
+        "charactersPresent": [
+          "Ulysse",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "6ec883a47abaae99616c.webp"
+      },
+      {
+        "id": "baobab-55",
+        "title": "Le journal d’écorce",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Ulysse tient devant lui son journal fait d’un morceau d’écorce, en présence de Madame Odette.",
+        "originalTextExcerpt": "Ulysse sortit une large écorce lisse de son sac. \"Ceci est mon journal de pensées,\" expliqua-t-il.\n\"Chaque soir, je gratte des petits symboles pour me souvenir de mes idées ou de mes émotions. Ça m'aide à me comprendre\".",
+        "plageRecit": [
+          25488,
+          25708
+        ],
+        "charactersPresent": [
+          "Ulysse",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "8fb7602ff9b4d7486f96.webp"
+      },
+      {
+        "id": "baobab-56",
+        "title": "Grimper à un nouvel arbre",
+        "location": "La forêt",
+        "environmentId": "foret",
+        "environmentDetail": "Branches, buissons, litière de feuilles et passages boisés où les animaux s’observent et se déplacent.",
+        "description": "Ulysse se hisse dans un arbre de la forêt.",
+        "originalTextExcerpt": "Il continua : \"Je connais bien mes forces et mes faiblesses. Je sais que je suis très fort, mais que je ne cours pas très vite.\"\n\"Alors, quand on joue, je ne me fixe pas comme objectif d'être le plus rapide. Je me fixe des buts que je peux atteindre...\"\n\"...comme apprendre à grimper à un nouvel arbre chaque semaine. Ça me rend fier de moi\".",
+        "plageRecit": [
+          25710,
+          26052
+        ],
+        "charactersPresent": [
+          "Ulysse"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "4e3f4816a2e4bbf2d64b.webp"
+      },
+      {
+        "id": "baobab-57",
+        "title": "Le besoin de temps calme",
+        "location": "Le bureau de Madame Odette",
+        "environmentId": "bureau",
+        "environmentDetail": "Pièce arrondie creusée dans le bois du baobab, avec une grande fenêtre ronde, des étagères et un coussin au sol.",
+        "description": "Assis dans le bureau, Ulysse baisse les yeux pendant que Madame Odette lui parle.",
+        "originalTextExcerpt": "\"Se connaître est le début de toute sagesse,\" affirma Madame Odette. \"C'est une fondation très solide pour construire sa vie.\"\n\"As-tu une idée de ce que cette force pourrait t'apporter?\"\n\"Non, pas vraiment. Je sais juste que j'aime être seul pour travailler sur mes projets.\"\n\"Cette capacité à te concentrer pourrait faire de toi un grand penseur, un écrivain, un chercheur scientifique, ou un artiste qui peint les paysages de son âme\".\nUlysse semblait rassuré. Mais une ombre passa dans ses yeux.\n\"Le problème, Madame Odette, c'est que les autres ne me comprennent pas toujours. Parce que j'aime être seul, ils pensent que je suis triste, ou que je ne les aime pas.\"",
+        "plageRecit": [
+          26054,
+          26722
+        ],
+        "charactersPresent": [
+          "Ulysse",
+          "Madame Odette"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "8ee6898705f9382d25a3.webp"
+      },
+      {
+        "id": "baobab-58",
+        "title": "Une porte dans la tanière",
+        "location": "La tanière imaginée par Ulysse",
+        "environmentId": "taniere",
+        "environmentDetail": "Petit refuge arrondi muni d’une porte en bois que l’ourson imagine pouvoir ouvrir et refermer.",
+        "description": "L’ourson regarde la tanière munie d’une porte telle qu’il l’imagine.",
+        "originalTextExcerpt": "\"Parfois, j'aimerais bien jouer avec eux, mais j'ai aussi besoin de mon temps calme. C'est difficile de faire les deux.\"\n\"Comment peux-tu construire une tanière bien douillette pour toi tout seul,\" demanda Madame Odette, \"tout en laissant la porte ouverte pour que les amis puissent te rendre visite?\"\nUlysse réfléchit longuement. Il imagina une tanière avec une porte. Une porte qu'il pouvait ouvrir et fermer.",
+        "plageRecit": [
+          26724,
+          27135
+        ],
+        "charactersPresent": [
+          "Ulysse"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "d332621a8a585f9706a3.webp"
+      },
+      {
+        "id": "baobab-59",
+        "title": "Un pas plus léger",
+        "location": "Les abords du baobab",
+        "environmentId": "abords",
+        "environmentDetail": "Tronc de grande taille, racines saillantes et entrée creusée dans le bois, au bord d’un sentier forestier.",
+        "description": "Ulysse s’éloigne du baobab d’un pas plus léger, sur le sentier de la forêt.",
+        "originalTextExcerpt": "En repartant, il marchait d'un pas plus léger, un refrain murmuré entre ses dents.\nMa tanière a une belle porte,\nQue j'ouvre quand mon cœur le supporte.\nSolitude et amitié peuvent danser,\nQuand je sais les équilibrer.",
+        "plageRecit": [
+          27137,
+          27354
+        ],
+        "charactersPresent": [
+          "Ulysse"
+        ],
+        "status": "completed",
+        "validationImage": "validee",
+        "fichierImage": "125566258a4e457aabd3.webp"
+      }
+    ],
+    "stylePrompt": "Illustration jeunesse à la gouache, aux contours expressifs et au grain peint. Verts de sous-bois, ocres chauds et bleus indigo. Planches portrait au rapport 2:3.",
+    "fullText": "Le soleil était haut dans le ciel quand une forme bondissante et pleine d'énergie fit son entrée dans le bureau de Madame Odette.  C'était Gaston, un jeune gibbon qui semblait incapable de rester immobile.  Il ne marcha pas jusqu'à la chouette, il fit une série de culbutes et atterrit souplement sur un coussin.  \"Bonjour, Madame Odette!\" lança-t-il, le souffle court mais le sourire large.  \"Bonjour, Gaston. Quelle entrée dynamique!\" s'amusa la chouette.  \"Je ne peux pas m'en empêcher,\" expliqua Gaston en se balançant d'avant en arrière. \"Pour moi, penser, c'est bouger.\"  \"Je ne peux pas réfléchir en restant assis. J'ai besoin de me balancer, de sauter, de toucher les choses.\"  \"Je comprends le monde avec mon corps\". Il vivait dans la canopée, ce toit de feuilles tout en haut de la forêt, et son quotidien était un ballet aérien, un dialogue constant entre ses muscles et les branches.  \"\n\nC'est une intelligence très puissante, celle du corps,\" affirma Madame Odette. \"Montre-moi ce que tu sais faire.\"  \"C'est simple,\" dit Gaston. \"Si on me dit comment faire un nouveau nœud avec une liane, j'oublie tout de suite.\"  \"Mais si je le fais une seule fois avec mes mains, alors je m'en souviens pour toujours. Mon corps a une meilleure mémoire que ma tête\".\n\nIl se leva d'un bond. \"Regardez!\" Il se mit alors à danser.  Sans un mot, juste avec ses gestes, il raconta l'histoire d'un petit singe qui avait trouvé une banane magique. C'était drôle, touchant et tout le monde pouvait comprendre.\n\n\"J'adore le mime et le théâtre,\" ajouta-t-il. \"Et j'aime aussi fabriquer des choses. Tenez.\"  Il tendit à la chouette un petit panier tressé avec une habileté incroyable. \"Mes doigts savent comment faire\".  \"Tu as des mains d'or et des pieds de danseur, Gaston,\" dit la chouette. \"Sais-tu que beaucoup de métiers ont besoin de cette intelligence du mouvement?\"  \"Ah bon? Je pensais que c'était juste bon pour jouer.\"  \"Loin de là. Tu pourrais être un grand athlète ou un danseur étoile, qui exprime des émotions à travers son corps.\"  \"Tu pourrais être un artisan, un menuisier ou un potier, qui crée des objets magnifiques et utiles avec ses mains.\"  \"Tu pourrais même devenir un chirurgien, qui a besoin d'une main incroyablement sûre et précise pour soigner les autres\".\n\nGaston fit un saut périlleux de joie. Mais en atterrissant, son visage devint sérieux.\n\"J'ai un souci, Madame Odette. J'adore me balancer et danser juste pour le plaisir, pour sentir le vent et la joie dans mon corps.\"  \"Mais depuis quelque temps, les autres me disent : 'Tu devrais t'entraîner! Tu pourrais devenir le champion de saut de liane! Tu dois pratiquer tous les jours pour être le meilleur!'\"  \"Et maintenant, quand je saute, je ne pense plus au plaisir. Je pense à la performance, à ne pas faire d'erreur. Et... c'est moins amusant.\"\n\n\"Est-il plus important de bouger d'une manière qui te fait gagner un prix,\" demanda-t-elle doucement, \"ou d'une manière qui te fait te sentir libre?\" Gaston s'assit, et pour la première fois, il resta immobile, perdu dans ses pensées.\n\nEn quittant le baobab, il marcha lentement, se balançant au rythme d'un nouveau refrain intérieur.  Dans le mouvement, je me trouve, Alors chaque pas, chaque danse, me prouve Que je peux choisir ma cadence : Entre pure danse et performance ?\n\nPar une journée d'automne où l'air sentait les feuilles mortes et les champignons, Fanny, une jeune renarde au pelage roux comme le feu, trottina jusqu'au bureau de Madame Odette.\nElle ne regardait pas devant elle, mais reniflait le sol, observait une coccinelle sur une feuille, écoutait le cri d'un oiseau lointain.\n\"Bonjour, Fanny. Le monde semble te raconter beaucoup d'histoires aujourd'hui,\" l'accueillit la chouette depuis l'entrée du Grand Baobab.\n\"Bonjour, Madame Odette,\" répondit Fanny, ses yeux brillants de curiosité. \"Le monde me parle, oui! Je connais cette forêt par cœur.\"\n\n\"Je sais où trouver les mûres les plus sucrées, je peux dire s'il va pleuvoir rien qu'en sentant l'humidité de l'air...\"\n\"...et je sais reconnaître chaque arbre juste au bruit que fait le vent dans ses feuilles. Je me sens chez moi ici, parmi tout ce qui vit\".\n\"Tu as l'intelligence de la nature,\" dit Madame Odette. \"Tu sais observer et comprendre le monde vivant. Quels talents cela te donne-t-il?\"\n\"Je suis une excellente pisteuse,\" expliqua Fanny. \"Je peux suivre les traces presque invisibles d'une souris sur la terre sèche.\"\n\n\"J'aime aussi collectionner. Regardez!\" Elle ouvrit son sac et en sortit des trésors.\nDevant elle étaient étalées des plumes d'oiseaux, des cailloux de différentes couleurs, des feuilles de chêne, d'érable, de châtaignier...\n\"Je les classe par famille, par couleur, par taille. J'aime mettre de l'ordre dans les merveilles de la nature\".\n\nElle ajouta, plus doucement : \"Et je crois que je comprends les animaux. Je vois quand un lapin a peur, ou quand un oiseau est blessé. Ça me rend triste de voir la nature souffrir\".\n\"Ta connexion avec le monde naturel est un don vital, Fanny,\" dit la chouette. \"Surtout à notre époque. Tu pourrais faire tant de choses importantes.\"\n\"Comme quoi?\" demanda Fanny, intriguée.\n\"Tu pourrais devenir une biologiste, qui étudie la vie des plantes et des animaux pour mieux les comprendre. Ou une vétérinaire, qui les soigne quand ils sont malades.\"\n\"Tu pourrais être une agricultrice, qui sait comment faire pousser la nourriture en respectant la terre, ou une garde forestière, qui protège la forêt et tous ses habitants.\"\n\"Tu pourrais même être une grande cheffe cuisinière, qui connaît tous les secrets des herbes et des baies sauvages\".\nFanny agita sa queue, ravie. Mais ensuite, elle s'assit et fronça les sourcils. \"J'ai un doute, Madame Odette.\"\n\n\"J'adore observer. Je peux passer des heures cachée dans un buisson à regarder une famille de mésanges sans faire un bruit.\"\n\n\"Mais l'autre jour, j'ai vu un oisillon tombé du nid. Il était tout petit et il appelait ses parents.\"\n\"Une partie de moi voulait le laisser là, en me disant que 'c'est la nature'. Mais une autre partie voulait courir le prendre, le réchauffer et essayer de le remettre dans son nid. Je ne savais pas quoi faire.\"\n\nMadame Odette regarda par la fenêtre les feuilles d'automne qui tombaient, chacune suivant sa propre danse. La nature était à la fois belle et cruelle, pleine de vie et de fins.\n\"Est-ce notre rôle d'être un observateur silencieux du monde et de ne pas gêner son fonctionnement,\" demanda-t-elle, \"ou sommes-nous une petite partie de ce monde aussi, avec le choix de définir en petite partie son fonctionnement?\"\nFanny sentit que cette question était aussi vaste que la forêt elle-même. Elle n'avait pas la réponse, mais elle savait qu'elle y penserait longtemps.\n\nEn repartant, le nez au vent, elle fredonnait un refrain qui sentait la terre et les bois.\n\"Je suis les yeux qui voient la beauté,\nEt les mains qui savent la préserver.\nTémoin et gardienne à la fois, C'est ça, ma plus belle voix.\"\n\nCédric le Castor et l'Intelligence des Motifs (Logico-Mathématique)\nUn matin clair, alors que le soleil dessinait des taches de lumière sur le sol de son bureau, Madame Odette reçut la visite de Cédric, un jeune castor à l'air très sérieux. Il tenait sous sa patte un petit plan roulé, dessiné sur une feuille de bouleau.\n\"Bonjour, Madame Odette,\" dit-il poliment. \"J'espère que je ne vous dérange pas. J'ai un rendez-vous.\"\n\"Bonjour, Cédric. Tu es toujours le bienvenu,\" hulula doucement la chouette. \"Assieds-toi. Veux-tu une tisane? Dis-moi ce qui t'amène.\"\n\nCédric s'installa sur un coussin de mousse et déroula son plan. C'était le dessin d'un barrage, parfait et incroyablement détaillé. \"Voilà,\" commença-t-il. \"J'adore construire. C'est ce que je fais toute la journée. Je ne construis pas n'importe comment. D'abord, je trie mes cailloux par taille : les petits, les moyens, les gros. Ensuite, je classe les branches par longueur. J'aime que tout soit en ordre. Ça me rend heureux quand les choses s'emboîtent parfaitement.\"\nMadame Odette hocha la tête. \"Je vois. Tu as le don de l'ordre. Et dis-moi, qu'est-ce que tu sais faire de spécial avec ce don?\"\n\nLe visage de Cédric s'illumina. \"Oh, plein de choses! Je peux regarder un courant d'eau et deviner exactement où il va aller si je place une bûche ici, ou un rocher là. C'est comme un jeu de cause à effet. Je sais prévoir les choses. J'adore aussi les jeux de stratégie, comme les 'Dames-Pommes de Pin'. Je gagne presque toujours, car je pense à plusieurs coups d'avance. Et je résous tous les casse-têtes que les écureuils inventent. Mon cerveau aime quand il y a un problème et qu'il faut trouver la seule bonne solution.\"\n\nIl montra un petit modèle de pont, fait de brindilles, qu'il sortit de sa poche. \"Pour faire ça, il faut suivre les étapes dans le bon ordre, sinon tout s'écroule. C'est une longue chaîne de logique\".\n\n\"C'est une compétence très précieuse, Cédric,\" dit Madame Odette. \"As-tu déjà pensé à tout ce que tu pourrais faire avec?\"\n\"Pas vraiment,\" admit le castor. \"Je construis des barrages, c'est tout.\"\n\"Peut-être,\" suggéra la chouette, \"mais un esprit qui aime l'ordre et la résolution de problèmes peut faire bien plus. Tu pourrais dessiner les plans des plus solides et des plus beaux barrages de toute la forêt, comme un architecte. Ou bien, tu pourrais organiser les réserves de noisettes pour l'hiver pour que personne n'en manque, comme un gestionnaire de stock. Tu pourrais même mener des expériences pour découvrir quel bois flotte le mieux ou résiste le plus à l'eau, comme un scientifique\".\n\nCédric semblait fasciné. Mais soudain, son museau se plissa d'inquiétude. \"Mais, Madame Odette, j'ai un souci. Parfois, en cherchant du bois, je trouve une branche magnifiquement tordue, avec des spirales et des nœuds. Elle est très belle, mais... elle ne rentre pas dans mes plans parfaits. Elle n'est pas droite. Elle casserait la symétrie de mon barrage. J'ai très envie de l'utiliser, juste parce qu'elle me plaît, mais ma tête me dit que ce n'est pas logique. Alors je la laisse.\"\n\nMadame Odette le regarda avec tendresse par-dessus ses lunettes de rosée. Elle ne dit rien pendant un long moment, laissant la question de Cédric flotter dans l'air chaud du baobab. Puis, elle demanda d'une voix très douce :\n\"Est-il plus important de construire quelque chose qui fonctionne parfaitement, ou quelque chose qui rend aussi ton cœur heureux de le regarder?\"\nCédric resta silencieux, son petit plan posé sur ses genoux. Il avait beaucoup de choses à penser.\n\nEn repartant, il fredonnait un petit air qu'il venait d'inventer, une sorte de refrain pour ses pensées.\n\"\nCompter, mesurer, tout organiser,\nMais mes rêves, où les ranger ?\nFaut-il suivre ce que je sais faire\nOu ce qui me rend vraiment fier ?\"\n\nUn après-midi, alors qu'une fine pluie tambourinait sur les feuilles du Grand Baobab, Madame Odette vit une petite silhouette agile se faufiler à l'intérieur.\nC'était Léo, un jeune gecko aux yeux immenses et curieux.\nIl ne marchait pas sur le sol, mais sur les murs et même au plafond, se déplaçant avec une aisance déconcertante.\n\"Bonjour, Léo. N'aie pas peur de tomber, le sol de mousse est très accueillant,\" dit Madame Odette avec un sourire dans la voix.\n\"Je ne tomberai pas,\" répondit Léo, sa voix résonnant légèrement depuis le plafond.\n\"Je vois le chemin dans ma tête avant de bouger. Pour moi, le monde n'est pas plat. Il est fait de haut, de bas, de côtés, de recoins.\"\n\"C'est un grand terrain de jeu en trois dimensions.\" Il descendit le long du tronc pour rejoindre la chouette.\n\n\"Ma maison est dans une grotte derrière la cascade. J'adore ça.\"\n\"Chaque jour, je m'amuse à trouver une nouvelle route pour aller de l'entrée à mon lit de feuilles, en passant par les stalactites.\"\n\"Je vois le monde en formes, en distances et en motifs\".\n\n\"C'est une façon très spéciale de voir le monde,\" commenta Madame Odette. \"Quels sont les talents que cela te donne?\"\nLéo sortit de son petit sac une collection de feuilles larges. Sur chacune, il avait dessiné avec du jus de mûre des cartes incroyablement précises.\n\"Je fais des cartes,\" expliqua-t-il fièrement. \"Celle-ci montre le chemin le plus court vers les meilleurs champignons.\"\n\"Et celle-là, c'est une carte du ciel nocturne pour savoir où regarder pour voir la Grande Ourse. J'aide les autres à ne pas se perdre\".\n\nIl sortit ensuite un petit tas de brindilles emmêlées. \"C'est le casse-tête de la 'Vigne Tordue'. Personne n'arrive à le défaire.\"\n\"Mais moi, je ferme les yeux, je fais tourner les morceaux dans ma tête, et je vois la solution avant même de toucher les branches\".\n\"Tu as un véritable compas dans la tête, Léo,\" dit la chouette. \"Ton intelligence te permet de voyager dans l'espace, que ce soit avec tes pattes ou simplement avec ton imagination.\"\n\n\"Sais-tu que c'est un don très recherché?\" \"Recherché? Pour quoi faire?\" s'étonna le gecko.\n\"Eh bien, tu pourrais devenir un grand explorateur, qui dessine les cartes des territoires inconnus pour que tout le monde puisse les découvrir en sécurité.\"\n\"Tu pourrais être un architecte, qui imagine et conçoit les terriers les plus confortables et les plus astucieux.\"\n\"Tu pourrais même être un artiste, un sculpteur qui crée de nouvelles formes, ou un pilote pour le service postal des lucioles, qui doit se faufiler entre les branches à toute vitesse\".\nLéo était ravi. Mais son enthousiasme s'éteignit un peu et il se mit à observer ses pattes.\n\n\"Madame Odette, il y a quelque chose qui m'inquiète. J'adore mes cartes. J'aime savoir où je vais. Ça me rassure. Mais parfois, je suis sur une branche, et je vois au loin une partie de la forêt que je ne connais pas, qui n'est sur aucune de mes cartes. Et j'ai une envie folle de tout laisser tomber et de courir voir ce qu'il y a là-bas. Mais j'ai peur de me perdre.\"\n\nMadame Odette laissa un instant le son de la pluie répondre à sa place. Le monde était plein de chemins connus et de sentiers inconnus. \"Est-il plus sage de suivre la carte qui te montre le chemin,\" demanda-t-elle finalement, \"ou d'explorer un sentier qui n'est sur aucune carte?\"\n\nLéo leva ses grands yeux vers la chouette, un nouveau tracé commençant à se dessiner dans son esprit. En repartant, agilement, sur les murs, il chantonnait un refrain pour ne pas oublier sa question.\nDessus, dessous, et tout autour,\nDans ma tête, je vois le jour.\nMais dois-je suivre le plan tracé,\nOu m'aventurer, tout effrayé?\n\nUn soir, alors que la lune commençait à peindre le ciel en argent, une mélodie cristalline se fit entendre à l'entrée du bureau de Madame Odette.\nC'était Ross, un jeune rossignol, qui ne parlait pas, mais chantait.\n\"Bon-soir-Ma-dame-O-dette, puis-je-en-trer?\" trilla-t-il sur une gamme parfaite.\n\"Entre, Ross. Ta musique est toujours la bienvenue ici,\" répondit la chouette.\nRoss voleta à l'intérieur, se posant sur un perchoir près de la fenêtre.\n\n\"Pour moi, tout est musique,\" expliqua-t-il. \"Le bruit de la pluie sur les feuilles, c'est un rythme de tambour.\"\n\"Le vent qui souffle dans les roseaux, c'est une mélodie de flûte.\"\n\"Même le silence a sa propre musique. Je ne peux pas m'empêcher de fredonner ou de taper du pied. Je sens le rythme de la forêt en moi\".\n\"Tu as l'oreille musicale, c'est certain,\" dit Madame Odette. \"Quels dons particuliers cela te donne-t-il?\"\n\"Je peux reconnaître n'importe quel oiseau les yeux fermés, juste en écoutant le rythme de son chant,\" répondit Ross.\n\"Je peux aussi me souvenir d'une très longue chanson après l'avoir entendue une seule fois.\"\n\n\"Mais ce que je préfère, c'est composer. Je crée des petites mélodies qui racontent des émotions.\"\n\"J'ai une chanson joyeuse pour les matins ensoleillés, une autre un peu triste pour quand une feuille tombe de l'arbre...\"\n\"...et une chanson pleine d'énergie pour encourager les fourmis qui travaillent\".\n\n\"Tu sais traduire les sentiments en sons. C'est un langage universel,\" murmura la chouette. \"Tu pourrais apporter beaucoup de joie au monde avec ce talent.\"\n\"Vraiment?\" s'étonna Ross. \"Bien sûr. Tu pourrais devenir un grand compositeur, qui écrit l'hymne de la forêt que tout le monde chanterait en chœur.\"\n\"Tu pourrais être un musicien dont les concerts remplissent les cœurs de bonheur.\"\n\"Tu pourrais même devenir un musicothérapeute, quelqu'un qui utilise des mélodies douces pour apaiser ceux qui sont tristes ou anxieux, ou un professeur qui aide les autres à trouver leur propre voix\".\nLes yeux de Ross pétillaient d'excitation. Mais ensuite, une fausse note sembla se glisser dans sa posture.\n\n\"J'ai un problème, Madame Odette. Les autres rossignols, les plus vieux, me disent que je dois apprendre les 'vraies' chansons de rossignol.\"\n\"Celles qui sont dans notre tradition, avec des trilles très compliqués et des notes qu'il faut chanter parfaitement.\"\n\"Ils disent que mes petites chansons improvisées sont trop simples, trop... brouillonnes. Je ne sais pas ce que je dois faire. J'aime chanter ce que je ressens sur le moment, même si ce n'est pas parfait.\"\n\nMadame Odette tourna la tête vers la lune, qui brillait maintenant de tous ses feux. Elle écouta le chant des grillons, une musique simple mais si pleine de vie.\n\"Une chanson devient-elle plus belle quand elle est chantée parfaitement,\" demanda-t-elle à Ross, \"ou quand elle est remplie d'un sentiment sincère et spontané?\"\n\nRoss sentit la question vibrer en lui comme une corde de harpe. Il ne répondit pas, mais une nouvelle mélodie, à la fois hésitante et pleine d'espoir, naissait déjà dans son cœur. En s'envolant dans la nuit étoilée, son chant laissa une ritournelle en écho.\nUn rythme bat au fond de moi,\nUn monde de sons, c'est ma loi.\nDois-je chanter les notes apprises,\nOu la vraie chanson, celle que mon cœur vise?\n\nLe lendemain, une cascade de couleurs vives et de bavardages joyeux déboula dans le bureau de Madame Odette.\nC'était Pénélope, la jeune perroquet, dont les plumes semblaient avoir attrapé tous les reflets de l'arc-en-ciel.\n\"Bonjour, bonjour, bonjour!\" cria-t-elle en faisant une petite pirouette.\n\"Quel lieu loquace et loquedu! J'adore ce mot, 'loquedu'. Je l'ai inventé hier. Ça veut dire 'un endroit où on a envie de parler'.\"\n\"Bonjour, Pénélope,\" sourit Madame Odette. \"Je suis ravie que mon bureau t'inspire. Installe-toi.\"\nPénélope ne s'assit pas. Elle voleta d'une étagère à l'autre, touchant les objets du bout de son bec.\n\n\"Ma vie est pleine de mots,\" expliqua-t-elle. \"Je me réveille le matin et je décris le lever du soleil avec des rimes.\"\n\"Je passe mes journées à raconter des histoires aux oisillons qui ne savent pas encore voler.\"\n\"J'adore apprendre des mots nouveaux que le vent du sud m'apporte. Les mots sont mes jouets, mes amis, ma maison\".\n\"C'est un talent merveilleux,\" dit la chouette. \"Sais-tu à quel point il peut être utile?\"\n\n\"Oh oui!\" s'exclama Pénélope. \"L'autre jour, deux écureuils se disputaient pour une noisette. Ils criaient si fort!\"\n\"Alors, je me suis posée entre eux et j'ai commencé à raconter une histoire complètement farfelue sur une noisette qui voulait devenir une étoile filante.\"\n\"C'était si drôle qu'ils ont oublié leur dispute et se sont mis à rire. Mes mots ont ramené la paix\".\n\nElle se posa fièrement sur le dossier d'un fauteuil.\n\"Et je suis la championne du jeu 'Devine à quoi je pense'. Je peux faire deviner n'importe quoi, juste avec les bons mots.\"\n\"Je peux aussi me souvenir de très longues listes de baies à cueillir, simplement en les transformant en une petite chanson rigolote\".\n\"Un don pour les mots est un grand cadeau pour la communauté,\" murmura Madame Odette. \"Tu pourrais faire tant de choses avec.\"\n\n\"'Comme quoi?' demanda Pénélope, curieuse.\"\n\"Tu pourrais devenir la conteuse officielle du bois, celle qui se souvient de toutes les histoires du passé pour qu'on ne les oublie pas, comme une historienne ou une écrivaine.\"\n\"Ou bien, tu pourrais être une messagère, capable de transmettre les nouvelles importantes d'un bout à l'autre de la forêt sans jamais changer un seul mot, comme une journaliste.\"\n\"Tu pourrais aussi devenir une enseignante pour les plus jeunes, ou même une avocate qui aide les autres à trouver les mots justes pour exprimer ce qu'ils ressentent et se défendre\".\nPénélope gonfla ses plumes de plaisir. Mais ensuite, elle baissa la tête, et ses couleurs parurent soudain moins vives.\n\n\"Il y a quelque chose qui me tracasse, Madame Odette,\" confia-t-elle à voix basse. \"Parfois... je sais exactement quels mots intelligents et malins il faut utiliser pour obtenir ce que je veux.\"\n\"Pour avoir la plus grosse mangue... Et ça marche. Mais après, je sens un petit pincement ici,\" dit-elle en touchant sa poitrine avec son aile. \"Parce que ce ne sont pas les mots les plus vrais. Ce sont juste les plus habiles.\"\nMadame Odette la regarda avec une profonde bienveillance. \"Est-il plus puissant d'utiliser des mots qui sont malins,\" demanda-t-elle enfin, \"ou des mots qui sont vrais?\"\n\nEn s'envolant par le rideau de lierre, Pénélope laissa derrière elle un petit refrain :\n\"Une histoire, une rime, un mot, un chant,\nAvec les mots, je suis puissant.\nMais quels mots choisir, quelle voie tracer?\nPour être juste, ou pour gagner?\"\n\nUn jour, à l’entrée du Grand Baobab, il se passa quelque chose d’étonnant. La grande rivière, d’habitude si joyeuse et chantante, ne murmurait plus qu’un filet d’eau triste.\nLes petits poissons s’inquiétaient, les grenouilles ne coassaient plus avec entrain. Quelque chose n’allait pas.\nDalia, qui sentait les émotions des autres comme le courant de l’eau, sentait la peur et la confusion monter parmi ses amis.\n\"Je vais remonter la rivière pour voir ce qu'il se passe,\" déclara-t-elle avec courage. \"Nous ne pouvons pas rester dans l'incertitude.\"\n\nEn chemin, elle croisa une famille de canards qui barbotaient tristement dans une flaque. \"C'est un monstre ! Il a volé notre rivière !\" cancana le père.\nDalia continua sa route, le cœur serré par les histoires qu'elle entendait. Elle devait trouver la source de ce problème.\n\nFinalement, elle arriva devant un énorme barrage fait de branches, de boue et de pierres. C'était un vrai bouchon qui bloquait presque toute l'eau.\nSur le barrage, une loutre à l'air grincheux s'affairait, ajoutant une autre branche à son ouvrage.\n\"Hé ! Que fais-tu ?\" cria Dalia. La loutre se retourna brusquement. \"Ça ne te regarde pas ! Va-t'en ! C'est mon barrage !\" grogna-t-il.\nDalia fut surprise par sa colère. Mais au lieu de se fâcher à son tour, elle l'observa attentivement. Derrière son air grognon, elle crut voir de la solitude.\nElle décida de ne pas insister et fit demi-tour. Elle savait qui pourrait l'aider à comprendre : Madame Odette.\n\nDe retour au Grand Baobab, Dalia raconta tout à la vieille chouette. \"Il est si fâché, Madame Odette. Mais je ne pense pas qu'il soit méchant.\"\nMadame Odette cligna lentement ses grands yeux. \"Parfois, la colère est une carapace pour un cœur qui a peur,\" hulula-t-elle doucement.\n\"Que dois-je faire ?\" demanda Dalia.\n\"Pour comprendre ce que quelqu'un a sur le cœur,\" conseilla la chouette, \"il faut écouter ce que ses actions disent, pas seulement ses mots. Son barrage te parle. Essaie de comprendre son langage.\"\n\nDalia réfléchit aux paroles de la chouette. Le lendemain, elle retourna voir la loutre. Elle ne cria pas. Elle s'approcha doucement.\nDans sa gueule, elle tenait un joli caillou lisse et brillant, qu'elle déposa délicatement sur la rive, près de la loutre.\n\"C'est un très beau barrage,\" dit Dalia d'une voix douce. \"Tu as dû beaucoup travailler. Pourquoi l'as-tu construit ?\"\nLa loutre, qui s'appelait Léo, fut si surpris qu'il en laissa tomber sa branche. Personne ne lui avait jamais parlé si gentiment.\n\n\"Je... je voulais juste un endroit calme,\" bafouilla-t-il. \"Vos jeux, vos cris... c'est trop bruyant. Je voulais une petite piscine juste pour moi, pour flotter en paix.\"\nLe cœur de Dalia se remplit de compassion. Léo n'était pas un monstre. Il était juste différent et se sentait submergé.\n\"Je comprends,\" dit Dalia. \"Et si on trouvait une solution ? Pour que tu aies ton coin tranquille, et que la rivière puisse continuer à chanter pour les autres ?\"\nDalia lui expliqua qu'ils pourraient aménager le barrage. Créer une petite retenue d'eau pour lui, et un passage pour que le reste de la rivière s'écoule.\n\nPour la première fois, Léo sourit. L'idée de partager, mais à sa manière, lui plaisait. Ensemble, ils se mirent au travail, déplaçant quelques branches pour créer un chenal.\nBientôt, l'eau se remit à couler, joyeuse, et Léo avait sa piscine paisible. Il avait aussi trouvé quelque chose de plus précieux : une amie qui avait su écouter le langage de son cœur.\n\nQuelques jours plus tard, un visiteur très différent arriva au Grand Baobab. C'était Ulysse, un jeune ourson qui marchait lentement, l'air pensif.\nIl n'entra pas tout de suite, mais resta un moment sur le seuil, à observer la lumière à l'intérieur.\n\"Bonjour, Ulysse. Prends ton temps,\" dit Madame Odette, qui avait senti sa présence.\nUlysse entra et s'assit dans le coin le plus calme du bureau. \"Bonjour, Madame Odette,\" dit-il d'une voix grave et posée.\n\n\"J'aime bien être seul. Les autres oursons adorent se bagarrer et faire beaucoup de bruit.\"\n\"Moi, je préfère trouver un coin tranquille pour réfléchir.\"\n\"Je pense à ma journée, à ce que j'ai ressenti, à ce que j'aimerais faire demain.\"\n\"J'ai l'impression d'avoir tout un monde à l'intérieur de moi\".\n\"C'est l'intelligence de l'introspection,\" hulula doucement la chouette. \"C'est la capacité de se connaître soi-même.\"\n\"Qu'est-ce que cela te permet de faire?\"\n\nUlysse sortit une large écorce lisse de son sac. \"Ceci est mon journal de pensées,\" expliqua-t-il.\n\"Chaque soir, je gratte des petits symboles pour me souvenir de mes idées ou de mes émotions. Ça m'aide à me comprendre\".\n\nIl continua : \"Je connais bien mes forces et mes faiblesses. Je sais que je suis très fort, mais que je ne cours pas très vite.\"\n\"Alors, quand on joue, je ne me fixe pas comme objectif d'être le plus rapide. Je me fixe des buts que je peux atteindre...\"\n\"...comme apprendre à grimper à un nouvel arbre chaque semaine. Ça me rend fier de moi\".\n\n\"Se connaître est le début de toute sagesse,\" affirma Madame Odette. \"C'est une fondation très solide pour construire sa vie.\"\n\"As-tu une idée de ce que cette force pourrait t'apporter?\"\n\"Non, pas vraiment. Je sais juste que j'aime être seul pour travailler sur mes projets.\"\n\"Cette capacité à te concentrer pourrait faire de toi un grand penseur, un écrivain, un chercheur scientifique, ou un artiste qui peint les paysages de son âme\".\nUlysse semblait rassuré. Mais une ombre passa dans ses yeux.\n\"Le problème, Madame Odette, c'est que les autres ne me comprennent pas toujours. Parce que j'aime être seul, ils pensent que je suis triste, ou que je ne les aime pas.\"\n\n\"Parfois, j'aimerais bien jouer avec eux, mais j'ai aussi besoin de mon temps calme. C'est difficile de faire les deux.\"\n\"Comment peux-tu construire une tanière bien douillette pour toi tout seul,\" demanda Madame Odette, \"tout en laissant la porte ouverte pour que les amis puissent te rendre visite?\"\nUlysse réfléchit longuement. Il imagina une tanière avec une porte. Une porte qu'il pouvait ouvrir et fermer.\n\nEn repartant, il marchait d'un pas plus léger, un refrain murmuré entre ses dents.\nMa tanière a une belle porte,\nQue j'ouvre quand mon cœur le supporte.\nSolitude et amitié peuvent danser,\nQuand je sais les équilibrer.",
+    "currentStep": 2,
+    "resolution": "1K"
+  }
+}

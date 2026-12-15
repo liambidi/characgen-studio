@@ -4,9 +4,10 @@ import { t } from '../services/langue';
 
 interface HelpModalProps {
   onClose: () => void;
+  onTutoriel: () => void;
 }
 
-const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
+const HelpModal: React.FC<HelpModalProps> = ({ onClose, onTutoriel }) => {
   const [activeTab, setActiveTab] = useState<'tuto' | 'tips' | 'faq'>('tuto');
   const dialogue = useRef<HTMLDialogElement>(null);
 
@@ -30,7 +31,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     {
       icon: "fa-file-lines",
       title: t("1. Le texte"),
-      desc: t("Importez un récit au format PDF, Word (.docx), LibreOffice (.odt), texte ou Markdown. Une fois le fichier importé, « Lire le document » affiche le texte extrait. L’IA analyse ce texte pour repérer les personnages et les lieux. Pour les PDF, l’extraction est limitée à 500 pages.")
+      desc: t("Importez un récit au format PDF, Word (.docx), LibreOffice (.odt), texte ou Markdown. Une fois le fichier importé, « Vérifier et analyser » affiche le texte extrait. L’IA analyse ce texte pour repérer les personnages et les lieux. Pour les PDF, l’extraction est limitée à 500 pages.")
     },
     {
       icon: "fa-users",
@@ -49,7 +50,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
     },
     {
       icon: "fa-list-ol",
-      title: "5. Script",
+      title: t("5. Découpage en scènes"),
       desc: t("Le découpage automatique suit les actions et les descriptions, y compris celles des dialogues. Comparez les descriptions visuelles à leurs extraits, puis vérifiez les personnages présents et les décors.")
     },
     {
@@ -118,6 +119,8 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                     <div className="text-center mb-10">
                         <h3 className="text-2xl font-bold text-white mb-2">{t("Comment ça marche ?")}</h3>
                         <p className="text-slate-300">{t("Transformez votre texte en livre illustré, en sept étapes.")}</p>
+                        <button type="button" className="mt-4 min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950"
+                          onClick={() => { fermer(); onTutoriel(); }}>{t("Suivre le tutoriel avec Gaston")}</button>
                     </div>
                     
                     <div className="space-y-6 relative before:absolute before:left-6 before:top-4 before:bottom-4 before:w-0.5 before:bg-slate-700">
@@ -154,7 +157,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             <h3 className="font-bold text-lg text-white">{t("Où va votre travail")}</h3>
                         </div>
                         <p className="text-sm text-slate-300 leading-relaxed">
-                            {t("Votre projet s’enregistre automatiquement dans votre compte si vous êtes connecté, ou dans ce navigateur si vous travaillez sans compte. Vous pouvez aussi télécharger une copie avec") + " "}<strong>{t("Exporter le projet")}</strong>.
+                            {t("Votre projet s’enregistre automatiquement dans votre compte si vous êtes connecté, ou dans ce navigateur si vous travaillez sans compte. Vous pouvez aussi télécharger une copie avec") + " "}<strong>{t("Télécharger une sauvegarde JSON")}</strong>.
                         </p>
                     </div>
 
@@ -208,7 +211,7 @@ const HelpModal: React.FC<HelpModalProps> = ({ onClose }) => {
                             {t("Puis-je imprimer le livre ?")}
                         </h4>
                         <p className="text-sm text-slate-300 pl-6">
-                            {t("Oui. À l’étape Livre, cliquez sur « Télécharger en PDF ». Ouvrez ensuite le fichier de") + " "}{FORMAT_LIVRE.dimensions}{" " + t("pour l’imprimer.")}
+                            {t("Oui. Dans « Exporter le livre », sélectionnez « Imprimer ». Ouvrez ensuite le fichier de") + " "}{FORMAT_LIVRE.dimensions}{" " + t("pour l’imprimer.")}
                         </p>
                     </div>
                  </div>
