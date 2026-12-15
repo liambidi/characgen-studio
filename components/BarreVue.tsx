@@ -107,13 +107,21 @@ const BarreVue: React.FC<BarreVueProps> = ({
                 disabled={compte === 0 && choix.valeur !== 'tous'}
                 onClick={() => onEtat(choix.valeur)}
               >
-                {t(choix.libelle)}<b>{compte}</b>
+                 {choix.valeur === 'faits' && nom === t("scène") ? t("Illustrées") : t(choix.libelle)}{' '}<b>{compte}</b>
               </button>
             );
           })}
         </div>
       )}
 
+      <label className="choix-vue-mobile">{t("Vue")}
+        <select value={densite} onChange={event => onDensite(event.target.value as Densite)}>
+          {DENSITES.map(choix => <option key={choix.valeur} value={choix.valeur}
+            disabled={choix.valeur === 'planches' && !planchesPossibles}>
+            {choix.valeur === 'cartes' ? libelleCartes ?? t(choix.libelle) : t(choix.libelle)}
+          </option>)}
+        </select>
+      </label>
       <div className="barre-vue__densites" role="group" aria-label={t("Densite d'affichage")}>
         {DENSITES.map((choix) => {
           const bloquee = choix.valeur === 'planches' && !planchesPossibles;

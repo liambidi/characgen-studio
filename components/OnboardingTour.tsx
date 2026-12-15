@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import { FORMAT_LIVRE } from '../services/formats';
 import { AppStep } from '../types';
@@ -35,14 +35,14 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
     stepNumber: 4
   },
   [AppStep.SCENE_REVIEW]: {
-    title: "Le séquencier",
+    title: "Découpage en scènes",
     content: "Votre récit est découpé en scènes. Vérifiez les personnages et le décor de chacune. Vous pouvez réordonner, insérer ou retirer des scènes.",
     icon: "fa-list-ol",
     stepNumber: 5
   },
   [AppStep.SCENE_GALLERY]: {
     title: "Le storyboard",
-    content: "L'IA combine les visages de l'étape 4 avec les actions du séquencier. Chaque illustration peut être téléchargée, régénérée ou retouchée. Le bouton Arrêter interrompt la série sans rien perdre.",
+    content: "L'IA combine les visages de l'étape 4 avec les actions des scènes. Chaque illustration peut être téléchargée, régénérée ou retouchée. Le bouton Arrêter interrompt la série sans rien perdre.",
     icon: "fa-film",
     stepNumber: 6
   },
@@ -54,90 +54,21 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
   }
 };
 
-const TOTAL_STEPS = 7;
-
 const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
-  const [isVisible, setIsVisible] = useState(false);
-  const [currentContent, setCurrentContent] = useState<{ title: string; content: string; icon: string; stepNumber: number } | null>(null);
-
-  useEffect(() => {
-    // Vérifier si cette étape a déjà été vue. La lecture passe par un accès
-    // protégé : en navigation privée, un localStorage interdit levait une
-    // exception ici même, et la page entière devenait blanche.
-    const hasSeenStep = lirePreference(`characgen_tuto_step_${step}`);
-    
-    // Si on a du contenu pour cette étape et qu'elle n'a pas été vue
-    if (TUTORIAL_CONTENT[step] && !hasSeenStep) {
-        setCurrentContent(TUTORIAL_CONTENT[step]);
-        const timer = setTimeout(() => setIsVisible(true), 800);
-        return () => clearTimeout(timer);
-    } else {
-        setIsVisible(false);
-    }
-  }, [step]);
-
-  const handleDismiss = () => {
-      setIsVisible(false);
-      ecrirePreference(`characgen_tuto_step_${step}`, 'true');
-  };
-
-  if (!isVisible || !currentContent) return null;
-
-  return (
-    <div className="conseil-flottant max-w-sm min-[901px]:fixed min-[901px]:bottom-8 min-[901px]:right-8 min-[901px]:z-[100] min-[901px]:animate-blob-bounce">
-        <div className="bg-slate-900/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden group hover:border-primary/50 transition-colors">
-            
-            {/* Header / Progress */}
-            <div className="h-1 w-full bg-slate-800">
-                <div 
-                    className="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-1000"
-                    style={{ width: `${(currentContent.stepNumber / TOTAL_STEPS) * 100}%` }}
-                ></div>
-            </div>
-
-            <div className="p-5 relative">
-                <button 
-                    onClick={handleDismiss}
-                    aria-label={t("Fermer ce conseil")}
-                    className="absolute top-2 right-2 text-slate-400 hover:text-white transition w-11 h-11 flex items-center justify-center rounded-full hover:bg-white/10"
-                >
-                    <i className="fas fa-times" aria-hidden="true"></i>
-                </button>
-
-                <div className="flex gap-4">
-                    <div className="shrink-0 mt-1">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-primary/30 animate-pulse-slow">
-                            <i className={`fas ${currentContent.icon}`} aria-hidden="true"></i>
-                        </div>
-                    </div>
-                    
-                    <div className="flex-1 pr-4">
-                        <div className="flex items-center gap-2 mb-1">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                {t("Étape") + " "}{currentContent.stepNumber}/{TOTAL_STEPS}
-                            </span>
-                        </div>
-                        <h3 className="font-heading font-bold text-white text-lg mb-2 leading-tight">
-                            {t(currentContent.title)}
-                        </h3>
-                        <p className="text-sm text-slate-300 leading-relaxed font-light">
-                            {t(currentContent.content, FORMAT_LIVRE.dimensions)}
-                        </p>
-                    </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-white/5 flex justify-end">
-                    <button 
-                        onClick={handleDismiss}
-                        className="text-xs font-bold text-white bg-white/10 hover:bg-white/20 px-5 py-3 min-h-[44px] rounded-full transition flex items-center gap-2"
-                    >
-                        {t("Continuer") + " "}<i className="fas fa-chevron-right text-[10px]" aria-hidden="true"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
+  const contenu = TUTORIAL_CONTENT[step];
+  const cle = `characgen_tuto_step_${step}`;
+  const [ouvert, changer] = useState(() => step === AppStep.UPLOAD && !window.matchMedia('(max-width: 900px)').matches && !lirePreference(cle));
+  if (!contenu) return null;
+  return <details className="conseil-etape" open={ouvert} onToggle={event => changer(event.currentTarget.open)}>
+    <summary><i className="fas fa-lightbulb mr-2" aria-hidden="true" />{t(contenu.title)}</summary>
+    <div className="flex flex-wrap items-center gap-x-4">
+      <p className="flex-1 basis-64">{t(contenu.content, FORMAT_LIVRE.dimensions)}</p>
+      <button type="button" className="min-h-11 underline" onClick={() => {
+        ecrirePreference(cle, 'true');
+        changer(false);
+      }}>{t("Compris")}</button>
     </div>
-  );
+  </details>;
 };
 
 export default OnboardingTour;

@@ -77,12 +77,12 @@ function FiltreImportance<T extends { importance?: Importance }>({
         type="button"
         onClick={() => onChange([])}
         aria-pressed={actives.length === 0}
-        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors
+        className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors
           ${actives.length === 0
             ? 'bg-primary/20 border-primary text-white'
-            : 'bg-black/20 border-white/5 text-slate-400 hover:text-white hover:border-white/25'}`}
+            : 'bg-black/20 border-white/5 text-slate-300 hover:text-white hover:border-white/25'}`}
       >
-        {t("Tout") + " "}<span className="font-mono opacity-60">{elements.length}</span>
+        {t("Tout") + " "}<span className="font-mono text-slate-200">{elements.length}</span>
       </button>
 
       {ORDRE_IMPORTANCE.map((importance) => (
@@ -91,13 +91,13 @@ function FiltreImportance<T extends { importance?: Importance }>({
           type="button"
           onClick={() => basculer(importance)}
           aria-pressed={actives.includes(importance)}
-          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors
+          className={`min-h-11 px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors
             ${actives.includes(importance)
               ? 'bg-primary/20 border-primary text-white'
-              : 'bg-black/20 border-white/5 text-slate-400 hover:text-white hover:border-white/25'}`}
+              : 'bg-black/20 border-white/5 text-slate-300 hover:text-white hover:border-white/25'}`}
         >
           {t(LIBELLE_IMPORTANCE[importance])}{' '}
-          <span className="font-mono opacity-60">{compte[importance]}</span>
+          <span className="font-mono text-slate-200">{compte[importance]}</span>
         </button>
       ))}
     </div>
@@ -107,15 +107,8 @@ function FiltreImportance<T extends { importance?: Importance }>({
 /** Pastille posée sur une carte, pour lire le classement sans filtrer. */
 export const PastilleImportance: React.FC<{ importance?: Importance }> = ({ importance }) => {
   if (!importance) return null;
-  const teinte =
-    importance === 'principal'
-      ? 'bg-primary/20 text-primary-100 border-primary/40'
-      : importance === 'secondaire'
-        ? 'bg-white/5 text-slate-300 border-white/10'
-        : 'bg-white/5 text-slate-500 border-white/10';
-
   return (
-    <span className={`px-2 py-0.5 rounded-md border text-[10px] font-mono uppercase tracking-wider ${teinte}`}>
+    <span className="px-2 py-0.5 rounded-md border text-xs text-slate-200 bg-white/5 border-white/10">
       {t(LIBELLE_IMPORTANCE[importance])}
     </span>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { lireTypeAcces, ouvrirAccesGemini } from '../services/accesGemini';
 import { t } from '../services/langue';
 import { bilanPdf, type PerimetrePdf } from '../services/perimetreRecit';
 
@@ -11,6 +12,8 @@ interface LectureDocumentProps {
 }
 
 export default function LectureDocument({ titre, texte, pdf, onFermer, avantAnalyse }: LectureDocumentProps) {
+  const acces = lireTypeAcces();
+  const mots = texte.match(/\S+/gu)?.length ?? 0;
   const dialogue = useRef<HTMLDialogElement>(null);
   const titreId = useId();
 
@@ -53,20 +56,28 @@ export default function LectureDocument({ titre, texte, pdf, onFermer, avantAnal
       <article
         aria-label={t("Texte du document")}
         tabIndex={0}
-        className="min-h-0 overflow-y-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+        className="min-h-[15dvh] overflow-y-auto overscroll-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
       >
         <div className="mx-auto max-w-[65ch] whitespace-pre-wrap break-words px-5 py-5 font-['Literata_Variable',Georgia,serif] text-base leading-[1.8] sm:px-8 sm:py-7 sm:text-lg">
           {texte}
         </div>
       </article>
       {avantAnalyse && (
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 sm:px-6">
+        <footer className="flex max-h-[34dvh] overflow-auto shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3 sm:px-6">
           <div className="text-sm text-slate-300">
-            <p>{t("{0} caractères · {1} octets de texte", texte.length.toLocaleString(), new Blob([texte]).size.toLocaleString())}</p>
-            <p>{avantAnalyse.acces}</p>
+            <p>{t(mots === 1 ? "{0} mot" : "{0} mots", mots)} · {avantAnalyse.acces}</p>
+            {acces && <p>{t("Le texte affiché sera transmis pour l’inventaire des personnages et des lieux.")} {acces === 'openai' || acces === 'proprietaire'
+              ? t("Utilisation de l’accès fourni par le service.") : t("La tarification de la clé sélectionnée s’applique.")}</p>}
+            <details><summary className="cursor-pointer">{t("Détails techniques")}</summary>
+              {t("{0} caractères · {1} octets de texte", texte.length.toLocaleString(), new Blob([texte]).size.toLocaleString())}
+            </details>
           </div>
-          <button type="button" className="min-h-11 rounded-lg bg-primary px-4 font-semibold text-slate-950"
-            onClick={() => { fermer(); avantAnalyse.lancer(); }}>{t("Lancer l’analyse")}</button>
+          <button type="button" className="action-principale"
+            onClick={() => {
+              if (!lireTypeAcces()) { ouvrirAccesGemini(); return; }
+              fermer();
+              avantAnalyse.lancer();
+            }}>{acces ? t("Lancer l’analyse") : t("Configurer l’accès IA")}</button>
         </footer>
       )}
     </dialog>

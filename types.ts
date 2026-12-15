@@ -20,6 +20,7 @@ export const LIBELLE_IMPORTANCE: Record<Importance, string> = {
 };
 
 export interface Character {
+  inclureIllustration?: boolean;
   id: string;
   name: string;
   anciensNoms?: string[];
@@ -44,6 +45,7 @@ export interface Character {
 }
 
 export interface Environment {
+  inclureIllustration?: boolean;
   id: string;
   name: string;
   /** Même raison que pour les personnages, voir `Importance`. */

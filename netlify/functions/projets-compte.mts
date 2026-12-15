@@ -164,6 +164,7 @@ export default async (req: Request, context: Context) => {
         id, titre: fiche.titre.slice(0, 500), misAJourLe: Date.now(), etape: fiche.etape,
         nbPersonnages: fiche.nbPersonnages, nbDecors: fiche.nbDecors, nbScenes: fiche.nbScenes,
         nbPlanches: fiche.nbPlanches, apercu: fiche.apercu,
+        ...(typeof fiche.extrait === 'string' && !fiche.apercu ? { extrait: fiche.extrait.slice(0, 180) } : {}),
       },
     };
     if (references) nouveau.images = references;

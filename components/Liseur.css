@@ -1,0 +1,104 @@
+/* Feuilletage et outils de lecture uniquement. L'export compose ses propres pages. */
+.liseur dialog article, .liseur dialog article * { transition-property: none; }
+.liseur .liseur-recit {
+  /* Le feuillet montre un nombre entier de lignes avant « Suite du passage ». */
+  height: 100%;
+  height: round(down, 100%, 1lh);
+  font-size: clamp(16px, calc(var(--pw) * .039), 20px);
+  line-height: 1.55;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.liseur .liseur-page-texte {
+  padding-block: calc(var(--pw) * .065);
+  padding-inline: calc(var(--pw) * .095);
+}
+.liseur .liseur-garde-detail {
+  font-size: max(.9375rem, calc(var(--pw) * .035));
+  color: #e2d0b0;
+}
+.liseur .liseur-garde-sur-titre, .liseur .liseur-garde-mention,
+.liseur .liseur-couverture-mention, .liseur .liseur-couverture-compte {
+  font-size: max(.75rem, calc(var(--pw) * .028));
+  letter-spacing: .06em;
+  color: #d6b77e;
+}
+.liseur .liseur-garde-titre { font-size: max(1.25rem, calc(var(--pw) * .06)); }
+.liseur .liseur-couverture-titre { font-size: calc(var(--pw) * .081); }
+.liseur .liseur-vignette { height: calc(var(--pw) * .735); }
+.liseur .liseur-colophon-corps { padding: calc(var(--pw) * .08); }
+.liseur .liseur-colophon-detail, .liseur .liseur-colophon-suite, .liseur .liseur-fin {
+  font-size: max(.8125rem, calc(var(--pw) * .028));
+  line-height: 1.5;
+}
+.liseur .liseur-lieu, .liseur .liseur-folio, .liseur .liseur-folio-image {
+  font-size: max(.75rem, calc(var(--pw) * .025));
+  letter-spacing: .04em;
+}
+.liseur .liseur-lieu, .liseur .liseur-titre {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.liseur .liseur-lieu {
+  -webkit-line-clamp: 1;
+  text-transform: none;
+}
+.liseur .liseur-folio {
+  margin-top: .25rem;
+}
+.liseur .liseur-suite {
+  position: relative;
+  z-index: 26;
+  flex: none;
+  min-height: 44px;
+  border-top: 1px solid #d5c9b8;
+  color: #842317;
+  font: 600 .875rem/1.3 "Inter Variable", sans-serif;
+}
+.liseur .liseur-suite:hover { text-decoration: underline; }
+.liseur-commandes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem .8rem;
+  max-width: 64rem;
+  margin: 1rem auto 0;
+  font-size: .875rem;
+}
+.liseur-commandes button {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: .5rem;
+  border-radius: .6rem;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+}
+.liseur-commandes + .liseur-cadre { margin-top: 1rem; }
+.liseur-commandes:first-child { margin-top: 0; }
+.liseur-commandes button:hover:not(:disabled),
+.liseur-commandes button[aria-pressed=true],
+.liseur-commandes button[aria-expanded=true] { background-color: #334155; }
+.liseur-commandes button:disabled { opacity: .4; }
+.liseur-commandes .liseur-lire {
+  color: #e0e7ff;
+  background-color: #312e81;
+  border-color: #818cf8;
+  font-weight: 600;
+}
+.liseur:fullscreen {
+  padding: .6rem;
+  gap: .25rem;
+  overflow-y: auto;
+  justify-content: flex-start;
+}
+.liseur:fullscreen .liseur-cadre { min-height: min(45dvh, 300px); }
+@media (max-width: 599px) {
+  .liseur-commandes { gap: .4rem; }
+  .liseur-commandes > p { width: 100%; text-align: center; }
+  .liseur-commandes button { font-size: .8125rem; }
+}

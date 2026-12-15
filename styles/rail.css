@@ -344,10 +344,9 @@
 .actions-projet-mobile { display: none; }
 
 @media (max-width: 900px) {
-  .coquille { --espace-action-mobile: 0px; --espace-rejeu-mobile: 0px; display: block; }
+  .coquille { --espace-action-mobile: 0px; display: block; }
   .coquille--action-mobile { --espace-action-mobile: calc(4rem + env(safe-area-inset-bottom, 0px)); }
-  .coquille--demonstration { --espace-rejeu-mobile: 6rem; }
-  .coquille__contenu { padding-bottom: calc(var(--espace-action-mobile) + var(--espace-rejeu-mobile)); }
+  .coquille__contenu { padding-bottom: var(--espace-action-mobile); }
   .actions-projet-mobile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; padding-block: .15rem; }
   .actions-projet-mobile button { max-width: 100%; min-height: 44px; text-align: left; overflow-wrap: anywhere; color: #b6c4df; font-size: .8rem; }
   .actions-projet-mobile button:first-child { display: flex; align-items: center; gap: .45rem; flex: 1 1 8rem; min-width: 0; }
@@ -389,7 +388,6 @@
   .coquille--accueil .assistant-flottant { position: absolute; top: clamp(1rem, 2.2vw, 2rem); }
   .coquille .assistant-panneau { top: 3.8rem; bottom: auto; max-height: calc(100dvh - 5rem - var(--espace-action-mobile) - var(--espace-rejeu-mobile)); }
   .coquille .conseil-flottant { position: static; inset: auto; z-index: auto; width: 100%; margin: 0 auto 1rem; animation: none; }
-  .coquille .demo-bandeau { bottom: calc(.5rem + var(--espace-action-mobile)); }
 }
 
 /* =========================================================================
@@ -449,44 +447,15 @@
 .accueil__bouton--secondaire { color: #d7deef; border-color: var(--accueil-trait); background: rgba(255, 255, 255, 0.045); }
 .accueil__bouton--secondaire:hover { color: #fff; border-color: rgba(148, 178, 235, 0.32); background: rgba(255, 255, 255, 0.085); }
 
-/*
-  Bouton de la demonstration.
-
-  Ambre, seule teinte chaude d'une interface qui est violette de bout en bout.
-  Ce n'est pas de la decoration : ce bouton doit se distinguer de « Nouveau
-  recit », qui est l'action de quelqu'un qui sait deja ce qu'il fait, alors que
-  celui-ci s'adresse a quelqu'un qui ne sait pas encore. Deux boutons violets
-  cote a cote se seraient lus comme deux variantes de la meme chose.
-
-  La duree est un second niveau de lecture, pas une etiquette a part : elle
-  repond a « combien de temps ca me coute », question qu'on se pose avant de
-  cliquer et non apres.
-*/
-.accueil__bouton--demo { color: #2a1c05; background: linear-gradient(135deg, #fbbf24, #f59e0b); box-shadow: 0 12px 26px -12px rgba(251, 191, 36, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
-.accueil__bouton--demo:hover { background: linear-gradient(135deg, #fcd34d, #f59e0b); box-shadow: 0 16px 30px -12px rgba(251, 191, 36, 0.95); }
-.accueil__bouton--demo i { font-size: 0.9rem; }
-.accueil__bouton-duree { margin-left: 0.4rem; padding: 0.1rem 0.4rem; border-radius: 0.3rem; background: rgba(42, 28, 5, 0.16); font-size: 0.72rem; font-weight: 700; }
-
-/*
-  Bandeau de la demonstration en cours.
-
-  Fixe en bas et non en haut : le rejeu remplit le haut de l'ecran, c'est la
-  qu'il faut regarder. Il occupe la place du guide d'accueil, qui se tait
-  pendant ce temps.
-*/
-.demo-bandeau { position: fixed; left: 50%; bottom: 1.1rem; z-index: 60; display: flex; align-items: center; gap: 0.7rem; max-width: calc(100vw - 2rem); padding: 0.6rem 0.7rem 0.6rem 1rem; border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 999px; background: rgba(17, 15, 26, 0.92); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9); backdrop-filter: blur(8px); transform: translateX(-50%); }
-.demo-bandeau__texte { display: inline-flex; align-items: center; gap: 0.5rem; color: #f4e7c8; font-size: 0.8rem; font-weight: 640; white-space: nowrap; }
-.demo-bandeau__texte i { color: #fbbf24; }
-.demo-bandeau__bouton { min-height: 2.1rem; padding: 0 0.85rem; border: 0; border-radius: 999px; color: #2a1c05; background: #fbbf24; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background-color 0.16s ease-out, color 0.16s ease-out; }
-.demo-bandeau__bouton:hover { background: #fcd34d; }
-.demo-bandeau__bouton--discret { color: #cfd3e4; background: transparent; }
-.demo-bandeau__bouton--discret:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
-
-/* Sous 30rem, les deux boutons et le texte ne tiennent plus sur une ligne. */
-@media (max-width: 30rem) {
-  .demo-bandeau { flex-wrap: wrap; justify-content: center; border-radius: 1rem; }
-  .demo-bandeau__texte { white-space: normal; }
-}
+.accueil__bouton--tutoriel { color: #2a1c05; background: #fbbf24; box-shadow: 0 12px 26px -12px #fbbf24a6; }
+.accueil__bouton--tutoriel:hover { background: #fcd34d; }
+.accueil__invitation, .accueil__decouverte { padding: .9rem 1rem; border: 1px solid #6f5630; border-radius: .8rem; background: #211e28; }
+.accueil__invitation { margin-top: 1.15rem; }
+.accueil__invitation h2, .accueil__decouverte h2 { color: #fff3cc; font-weight: 690; }
+.accueil__invitation p, .accueil__decouverte p { margin-top: .2rem; color: #d3cad0; font-size: .85rem; }
+.accueil__invitation button { margin-top: .65rem; }
+.accueil__decouverte { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.accueil__decouverte a, .accueil__apercu a { text-align: center; }
 .accueil__aide, .accueil__lien-aide { display: inline-flex; align-items: center; gap: 0.45rem; border: 0; color: #aab5ca; background: transparent; font: inherit; font-size: 0.78rem; font-weight: 640; cursor: pointer; transition: color 0.16s ease-out; }
 .accueil__aide { min-height: 2.75rem; padding: 0 0.7rem; border-radius: 0.58rem; }
 .accueil__aide:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
@@ -559,6 +528,7 @@
   .accueil__vide { grid-template-columns: minmax(0, 1fr); }
   .accueil__vide h1 { max-width: 16ch; }
   .accueil__vide .accueil__bouton { width: 100%; }
+  .accueil__apercu { display: flex; flex-direction: column-reverse; }
   .accueil--vide > .accueil__repere .accueil__parcours { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) { .accueil__entete .accueil__bouton { padding-right: 0.75rem; padding-left: 0.75rem; } .accueil__entete .accueil__bouton span { display: none; } .accueil__introduction, .accueil__pied { align-items: flex-start; flex-direction: column; } .accueil__recit-principal { grid-template-columns: 1fr; } .accueil__image-principale { min-height: 12rem; } .accueil__grille { grid-template-columns: 1fr; } .accueil__carte-ouverture, .accueil__carte-image { min-height: 5.5rem; } .accueil__pied-actions { width: 100%; } }

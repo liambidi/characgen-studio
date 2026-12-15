@@ -5,7 +5,8 @@ interface AnalysisConfigModalProps {
   type: 'character' | 'scene';
   /** Longueur du récit importé, en caractères. Sert à proposer un nombre de scènes. */
   longueurRecit?: number;
-  onConfirm: (count: number | null) => void;
+  version?: string;
+  onConfirm: (count: number | null, nomVersion?: string) => void;
   onCancel: () => void;
 }
 
@@ -29,7 +30,7 @@ const CARACTERES_PAR_SCENE = 7_000;
 const nombreInitialDeScenes = (longueur: number) =>
   Math.max(4, Math.min(QUANTITE_MAX, Math.round(longueur / CARACTERES_PAR_SCENE)));
 
-const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueurRecit, onConfirm, onCancel }) => {
+const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, version, longueurRecit, onConfirm, onCancel }) => {
   const pourScenes = type === 'scene';
   const longueur = longueurRecit ?? 0;
   const connaitLeRecit = pourScenes && longueur > 0;
@@ -39,33 +40,26 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
     type === 'character' ? 5 : connaitLeRecit ? nombreInitialDeScenes(longueur) : 10
   );
 
-  const boutonRef = useRef<HTMLButtonElement>(null);
-
-  // La touche Échap annule, et le focus arrive sur le bouton principal. Cette
-  // fenêtre était la seule modale de l'application à ne rien faire des deux :
-  // au clavier, on ne pouvait ni en sortir ni y entrer.
+  const [nom, setNom] = useState('');
+  const dialogue = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    boutonRef.current?.focus();
-    const auClavier = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
-    window.addEventListener('keydown', auClavier);
-    return () => window.removeEventListener('keydown', auClavier);
-  }, [onCancel]);
+    const element = dialogue.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
 
   const borner = (valeur: number) => Math.min(QUANTITE_MAX, Math.max(QUANTITE_MIN, valeur));
 
   const handleConfirm = () => {
-      if (mode === 'manual') return onConfirm(borner(count));
-
-      onConfirm(null);
+      onConfirm(mode === 'manual' ? borner(count) : null, nom);
   };
 
   const titre = type === 'character' ? t("Analyse des personnages") : t("Analyse des scènes");
 
   return (
-    <div
-      className="fixed inset-0 bg-dark/90 backdrop-blur-sm z-[110] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
+    <dialog ref={dialogue}
+      className="m-auto w-[94vw] max-w-md max-h-[90dvh] rounded-2xl bg-surface text-slate-100 backdrop:bg-black/80"
+      onCancel={event => {event.preventDefault(); onCancel();}}
       aria-labelledby="titre-analyse"
     >
       <div className="bg-surface border border-slate-700 rounded-2xl w-full max-w-md shadow-2xl animate-bounce-short overflow-hidden">
@@ -179,21 +173,25 @@ const AnalysisConfigModal: React.FC<AnalysisConfigModalProps> = ({ type, longueu
             </div>
         </fieldset>
 
-        <div className="p-4 bg-dark/30 border-t border-slate-700 flex justify-end gap-3">
+        {version && <label className="block px-6 pb-4 text-sm">
+          {t("Nom de la version")} · {version}
+          <input className="mt-2 block w-full min-h-11 rounded-lg bg-slate-950 px-3 text-base" value={nom}
+            maxLength={100} onChange={event => setNom(event.target.value)} placeholder={t("Avant le nouveau découpage")} />
+        </label>}
+        <div className="p-4 bg-dark/30 border-t border-slate-700 flex flex-wrap justify-end gap-3">
             <button onClick={onCancel} className="px-4 py-2.5 min-h-[44px] text-slate-300 hover:text-white text-sm">
                 {t("Annuler")}
             </button>
             <button
-                ref={boutonRef}
                 onClick={handleConfirm}
-                className="px-6 py-2.5 min-h-[44px] bg-primary hover:bg-primary-hover text-white rounded-lg font-bold shadow-lg flex items-center gap-2"
+                className="action-principale px-6 py-2.5 min-h-[44px] bg-primary hover:bg-primary-hover text-white rounded-lg font-bold shadow-lg flex items-center gap-2"
             >
-                {type === 'character' ? t("Lancer le casting") : t("Lancer le storyboard")}
+                {type === 'character' ? t("Lancer le casting") : t("Lancer le découpage")}
                 <i className="fas fa-arrow-right" aria-hidden="true"></i>
             </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };
 
