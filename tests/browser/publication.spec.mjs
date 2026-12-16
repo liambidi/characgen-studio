@@ -65,7 +65,8 @@ test('importe un manuscrit et lit le texte extrait sans IA', async ({ page, orig
   const texte = 'À l’aube, le facteur aperçut une lumière derrière la verrière.';
   await page.goto(origine);
   const choix = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
+  await page.getByRole('button', { name: 'Importer', exact: true }).click();
   await (await choix).setFiles({ name: 'verriere.txt', mimeType: 'text/plain', buffer: Buffer.from(texte) });
   await expect(page.getByRole('dialog')).toContainText('Fournisseur et type d’accès à choisir');
   await expect(page.getByRole('dialog')).toContainText(texte);
@@ -155,8 +156,8 @@ test('enregistre puis applique une seed visuelle dans un autre récit du compte'
     await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect.poll(() => projetSauve('Le deuxième port')).toBeTruthy();
     await page.reload();
-    await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Le deuxième port' }) })
-      .getByRole('button', { name: 'Reprendre le récit', exact: true }).click();
+    await expect(page.locator('.reprise')).toContainText('Le deuxième port');
+    await page.getByRole('button', { name: 'Reprendre le récit', exact: true }).click();
     panneau = await ouvrir();
     await expect(panneau.getByText('Style actif · Le premier port')).toBeVisible();
     await expect(panneau.getByLabel('Enregistrer depuis ce projet').getByRole('option', { name: 'Personnage · Nora' })).toHaveCount(1);
@@ -176,7 +177,7 @@ test('enregistre puis applique une seed visuelle dans un autre récit du compte'
 test('préserve les accents et la ponctuation des manuscrits Windows-1252 et UTF-16', async ({ page, origine }) => {
   const texte = 'À l’aube, Zoë ouvre la fenêtre.';
   await page.goto(origine);
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
   const fichier = page.locator('#file-upload');
   for (const [name, buffer] of [
     ['windows.txt', Buffer.from(texte.replace('’', '\x92'), 'latin1')],
@@ -204,7 +205,7 @@ test('lit un PDF par colonne et signale une page dont l’ordre reste ambigu', a
     document.text(`B${rang} Le village apparaît plus loin.`, 108, 30 + rang * 8);
   }
   await page.goto(origine);
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
   await page.locator('#file-upload').setInputFiles({
     name: 'colonnes.pdf', mimeType: 'application/pdf', buffer: Buffer.from(document.output('arraybuffer')),
   });
@@ -273,7 +274,7 @@ test('transforme un PDF bref sans personnage en livre', async ({ page, origine }
 
   const bouton = name => page.getByRole('button', { name, exact: typeof name === 'string' });
   await page.goto(origine);
-  await bouton('Créer mon livre').click();
+  await bouton('Importer mon texte').click();
   await page.locator('#file-upload').setInputFiles({
     name: 'lune.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf.output('arraybuffer')),
   });
@@ -287,7 +288,7 @@ test('transforme un PDF bref sans personnage en livre', async ({ page, origine }
   await bouton(/Générer le Storyboard/).click();
   await bouton('Valider la planche').click();
   await expect(page.getByText('Illustration validée')).toBeVisible();
-  await bouton('Voir le livre').click();
+  await page.locator('.prochaine').click();
   await bouton('Exporter le livre').click();
   const telechargement = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: /^Web/ }).click();
@@ -308,7 +309,7 @@ test('change la langue sans perdre le manuscrit et mémorise le choix', async ({
   await expect(page).toHaveURL(/\?lang=en$/);
   await expect(page.getByRole('button', { name: 'Switch the site to French' })).toBeFocused();
 
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.locator('.menu-accueil').getByRole('button', { name: 'Help', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Help center');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -318,7 +319,8 @@ test('change la langue sans perdre le manuscrit et mémorise le choix', async ({
   await page.goto(origine);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const choix = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Create my book' }).click();
+  await page.getByRole('button', { name: 'Import my text' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
   await (await choix).setFiles({ name: 'verriere.txt', mimeType: 'text/plain', buffer: Buffer.from(texte) });
   await expect(page.getByRole('dialog')).toContainText(texte);
   await page.keyboard.press('Escape');
@@ -348,6 +350,7 @@ async function ouvrirProjetIllustre(page, libelleOuvrir) {
     delete element.fichierImage;
   }
   const choix = page.waitForEvent('filechooser');
+  if (!await page.locator('.ouvrir-copie').isVisible()) await page.locator('.menu-accueil summary').click();
   await page.getByRole('button', { name: libelleOuvrir, exact: true }).click();
   await (await choix).setFiles({
     name: 'récit-illustré.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exemple)),
@@ -376,7 +379,7 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
     localStorage.setItem('characgen_densite_storyboard', 'planches');
   });
   await page.goto(origine);
-  const lancement = page.getByRole('button', { name: 'Essayer avec Gaston' });
+  const lancement = page.getByRole('button', { name: 'Suivre le tutoriel avec Gaston' });
   const ouvrirRecueil = async (entree) => {
     const lien = entree.getByRole('link', { name: /^Ouvrir le recueil · PDF de 119 pages/ });
     await expect(lien).toHaveAttribute('href', cheminPdf);
@@ -389,9 +392,11 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
     expect(sortie.isNavigationRequest()).toBe(true);
     await onglet.close();
   };
-  await expect(lancement).toBeInViewport();
+  await expect(page.getByRole('button', {name:'Essayer avec un exemple'})).toBeInViewport();
+  await expect(lancement).toBeVisible();
   await expect(page.getByRole('button', { name: /Voir un exemple/ })).toHaveCount(0);
   await ouvrirRecueil(page);
+  const avantTutoriel = fichiers.length;
   await lancement.click();
   const guide = page.getByRole('dialog', { name: 'Tutoriel · Gaston le Gibbon' });
   const verifierEtape = async (numero) => {
@@ -522,7 +527,7 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
   await expect(retour).toContainText('Planche ouverte · Sa propre cadence');
   await expect(guide.locator('.liseur-scene')).toHaveAttribute('aria-label', /Planche 7 sur 7$/);
   await expect(guide.getByRole('button', { name: 'Exporter le livre' })).toHaveCount(0);
-  expect(fichiers.filter(chemin => chemin.startsWith('/images-demonstration/'))).toHaveLength(11);
+  expect(fichiers.slice(avantTutoriel).filter(chemin => chemin.startsWith('/images-demonstration/'))).toHaveLength(11);
   expect(fichiers).not.toContain(cheminPdf);
 
   await ouvrirRecueil(guide);
@@ -536,7 +541,7 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
   await expect(importer).toBeInViewport();
   await importer.click();
   await expect(guide).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Importez votre Histoire' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Importer le manuscrit' })).toBeVisible();
   const choix = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Importer', exact: true }).click();
   await (await choix).setFiles({
@@ -545,12 +550,12 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
   await expect(page.getByRole('dialog')).toContainText('Un manuscrit personnel à relire.');
   await page.keyboard.press('Escape');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Reprendre votre récit' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /mon manuscrit/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reprendre le récit' })).toBeVisible();
+  await expect(page.locator('.reprise strong').filter({ hasText: /mon manuscrit/i })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Gaston le Gibbon', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('characgen_densite_casting'))).toBe('liste');
   await page.locator('.menu-accueil summary').click();
-  await page.getByRole('button', { name: 'Aide', exact: true }).click();
+  await page.locator('.menu-accueil').getByRole('button', { name: 'Aide', exact: true }).click();
   await page.getByRole('dialog', { name: 'Centre d’aide' })
     .getByRole('button', { name: 'Suivre le tutoriel avec Gaston' }).click();
   await verifierEtape(1);
@@ -558,7 +563,7 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
   await expect(guide.getByRole('button', { name: 'Importer', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
-  await page.getByRole('button', { name: 'Essayer avec Gaston', exact: true }).click();
+  await page.getByRole('button', { name: 'Suivre le tutoriel avec Gaston', exact: true }).click();
   await verifierEtape(1);
   await suivant.click();
   await verifierEtape(2);
@@ -569,7 +574,7 @@ test('guide Gaston avec sept exercices et ouvre le PDF exact du recueil', async 
 test('préserve le récit ouvert en passant du tutoriel à un nouvel import', async ({ page, origine }) => {
   const texte = 'Au bout du sentier, le jardinier a trouvé un carnet orange.';
   await page.goto(origine);
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
   await page.locator('#file-upload').setInputFiles({
     name: 'Carnet du jardinier.txt', mimeType: 'text/plain', buffer: Buffer.from(texte),
   });
@@ -586,9 +591,9 @@ test('préserve le récit ouvert en passant du tutoriel à un nouvel import', as
     await guide.getByRole('button', { name: /^(Suivant|Passer cet exercice)/ }).click();
   }
   await guide.getByRole('button', { name: 'Importer mon manuscrit' }).click();
-  await expect(page.getByRole('heading', { name: 'Importez votre Histoire' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Importer le manuscrit' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Carnet du jardinier', exact: true })).toBeVisible();
+  await expect(page.locator('.reprise strong')).toHaveText('Carnet du jardinier');
   await page.getByRole('button', { name: 'Reprendre le récit', exact: true }).click();
   await page.getByRole('button', { name: 'Vérifier et analyser' }).click();
   await expect(page.getByRole('dialog')).toContainText(texte);
@@ -596,7 +601,7 @@ test('préserve le récit ouvert en passant du tutoriel à un nouvel import', as
 
 test('importe un projet illustré, feuillette et télécharge les trois formats', async ({ page, origine }) => {
   await page.goto(origine);
-  await expect(page.getByRole('heading', { name: 'Les Récits du Grand Baobab' })).toBeVisible();
+  await expect(page.locator('.demo-livre')).toContainText('Extrait du Grand Baobab');
   await ouvrirProjetIllustre(page, 'Ouvrir une sauvegarde');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -657,7 +662,7 @@ test('mesure le chargement à froid sur un réseau mobile simulé', async ({ pag
     if (['stylesheet', 'script'].includes(reponse.request().resourceType())) ressources.push(reponse);
   });
   await page.goto(origine, { waitUntil: 'networkidle' });
-  await expect(page.getByRole('button', { name: 'Essayer avec Gaston' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Suivre le tutoriel avec Gaston' })).toBeVisible();
   const tailles = await Promise.all(ressources.map(async (reponse) => {
     const corps = await reponse.body();
     return { bruts: corps.length, gzip: gzipSync(corps).length };
@@ -673,7 +678,7 @@ test('mesure le chargement à froid sur un réseau mobile simulé', async ({ pag
     if (/\/(?:demonstration\.json$|images-demonstration\/)/.test(new URL(reponse.url()).pathname)) demo.push(reponse);
   });
   const debut = Date.now();
-  await page.getByRole('button', { name: 'Essayer avec Gaston' }).click();
+  await page.getByRole('button', { name: 'Suivre le tutoriel avec Gaston' }).click();
   const guide = page.getByRole('dialog', { name: 'Tutoriel · Gaston le Gibbon' });
   await expect(guide.getByText('Étape 1 sur 7 · Le texte')).toBeVisible();
   const duree = Date.now() - debut;
@@ -695,7 +700,7 @@ test('mesure le chargement à froid sur un réseau mobile simulé', async ({ pag
 
 test('signale un fichier vide et un PDF sans couche texte, puis affiche un manuscrit multilingue', async ({ page, origine }) => {
   await page.goto(origine);
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
   const fichier = page.locator('#file-upload');
   const pdf = new jsPDF();
   pdf.rect(40, 40, 60, 60, 'F');
@@ -924,10 +929,10 @@ test('demande confirmation puis marque la version de travail dans les trois form
       const menuMobile = page.locator('.rail__etapes-mobile');
       if (await menuMobile.isVisible()) await menuMobile.click();
       const navigation = page.getByRole('navigation', { name: 'Étapes du projet' });
-      await navigation.getByRole('button', { name: /^Storyboard,/ }).click();
+      await navigation.getByRole('button', { name: /^Illustrations,/ }).click();
       await page.getByRole('button', { name: 'Valider la planche', exact: true }).click();
       await expect(page.getByText('Illustration validée')).toBeVisible();
-      await page.getByRole('button', { name: 'Voir le livre', exact: true }).click();
+      await page.locator('.prochaine').click();
     }
 
     for (const format of formats) {
@@ -1006,7 +1011,8 @@ test('garde le périmètre d’un PDF mixte après réouverture et laisse le bou
   }
   await page.goto(origine);
   const choix = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Créer mon livre' }).click();
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
+  await page.getByRole('button', { name: 'Importer', exact: true }).click();
   await (await choix).setFiles({
     name: 'mixte.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf.output('arraybuffer')),
   });
@@ -1080,18 +1086,20 @@ test('restaure une version illustrée dans une copie puis récupère le récit s
   await expect(page.getByRole('img', {name:'Illustration de la scène Sous les arbres'}).first()).toHaveAttribute('src', imageUrl);
   await expect(page.locator('.entete-atelier')).toContainText('Enregistré dans ce navigateur');
   await page.reload();
-  await expect(page.getByRole('heading', {name:'Les bois', exact:true})).toBeVisible();
-  const recent = page.locator('.accueil__recit-principal');
+  await page.locator('.voir-recits').click();
+  await expect(page.locator('.ouvrir-recit strong').filter({hasText:/^Les bois$/})).toBeVisible();
+  const recent = page.locator('.bibliotheque li').first();
   await recent.locator('summary').click();
   await bouton('Supprimer ce récit', recent).click();
   await bouton('Supprimer', dialogue).click();
-  await expect(recent.locator('h2')).toHaveText('Les bois');
+  await expect(recent.locator('strong')).toHaveText('Les bois');
+  await page.locator('.fermer-recits').click();
   await page.locator('.menu-accueil summary').click();
   await bouton('Corbeille et versions').click();
   await bouton('Restaurer une copie', dialogue).click();
   await expect(page.getByText('Illustration à corriger', {exact:true})).toBeVisible();
   if (isMobile) await page.locator('.rail__etapes-mobile').click();
-  await page.getByRole('button', {name:/^Le texte, etape/}).click();
+  await page.getByRole('button', {name:/^Manuscrit, etape/}).click();
   await bouton('Vérifier et analyser').click();
   await expect(dialogue).toContainText(histoire);
 });
@@ -1100,9 +1108,9 @@ test('colle un texte et configure l’accès sans lancement implicite', async ({
   if (isMobile) await page.setViewportSize({width:320,height:640});
   const bouton = name => page.getByRole('button', {name, exact:true});
   await page.goto(origine);
-  await expect(bouton('Créer mon livre')).toBeVisible();
+  await expect(bouton('Importer mon texte')).toBeVisible();
   await page.screenshot({path: infos.outputPath('accueil.png')});
-  await bouton('Créer mon livre').click();
+  await bouton('Importer mon texte').click();
   await bouton('Coller du texte').click();
   await page.getByLabel('Texte du récit').fill('Une marmotte attend devant la porte.');
   await bouton('Vérifier le texte').click();
@@ -1117,7 +1125,7 @@ test('colle un texte et configure l’accès sans lancement implicite', async ({
   await expect(bouton('Importer')).toHaveCount(0);
   await expect(page.locator('.texte-importe')).toContainText('Une marmotte');
   await page.reload();
-  await expect(page.locator('.extrait-accueil')).toContainText('Une marmotte');
+  await expect(page.locator('.reprise .couverture-texte')).toContainText('Une marmotte');
   await expect(bouton('Reprendre le récit')).toBeInViewport({ratio: 1});
 });
 
@@ -1125,7 +1133,7 @@ test('colle un texte et configure l’accès sans lancement implicite', async ({
 test('garde la sauvegarde accessible dans la navigation repliée et le menu mobile', async ({page, origine, isMobile}, infos) => {
   await page.setViewportSize(isMobile ? {width:390,height:844} : {width:1366,height:768});
   await page.goto(origine);
-  await page.getByRole('button', {name:'Créer mon livre'}).click();
+  await page.getByRole('button', {name:'Importer mon texte'}).click();
   await page.locator('#file-upload').setInputFiles({
     name: 'papier.txt', mimeType:'text/plain', buffer:Buffer.from('Une histoire à conserver.'),
   });
@@ -1148,4 +1156,65 @@ test('garde la sauvegarde accessible dans la navigation repliée et le menu mobi
   const fichier = await attente;
   const json = JSON.parse(await readFile(await fichier.path(),'utf8'));
   expect(LZString.decompressFromBase64(json.project.fullText)).toBe('Une histoire à conserver.');
+});
+
+test('conserve le même accueil et reprend le dernier récit ouvert avec sa propre couverture', async ({page, origine, isMobile}, infos) => {
+  await page.setViewportSize(isMobile ? {width:390, height:844} : {width:1557, height:930});
+  await page.goto(origine);
+  const reprise = page.getByRole('button', { name: 'Reprendre le récit', exact: true });
+  const retour = page.locator(isMobile ? '.retour-recits' : '.rail__projet');
+  const accueil = async () => {
+    await expect(page.locator('#accueil-titre')).toBeVisible();
+    await expect(page.locator('.demo-livre img')).toBeVisible();
+    await expect(page.locator('.parcours-toggle')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    return page.locator('#accueil-titre,.depart').evaluateAll(elements => elements.map(el => Math.round(el.getBoundingClientRect().top)));
+  };
+  const initial = await accueil();
+  await expect(reprise).toHaveCount(0);
+  await page.getByRole('button', { name: 'Essayer avec un exemple' }).click();
+  await expect(page.locator('.texte-importe')).toContainText('Gaston');
+  await retour.click();
+  await expect(reprise).toContainText('Les Récits du Grand Baobab');
+  await expect(reprise).toContainText('Étape 1 / 7');
+  await expect(reprise).toBeInViewport({ratio: 1});
+  await expect.poll(() => reprise.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  expect(await accueil()).toEqual(initial);
+  await page.screenshot({path:infos.outputPath('accueil-reprise.png'), scale:'css'});
+  await reprise.click();
+  await page.locator('.prochaine').click();
+  await expect(page.locator('#intitule-etape')).toContainText('Personnages');
+  await retour.click();
+  await page.reload();
+  await expect(reprise).toContainText('Étape 2 / 7');
+  await page.getByRole('button', { name: 'Importer mon texte' }).click();
+  await page.getByRole('button', { name: 'Coller du texte' }).click();
+  await page.getByLabel('Texte du récit').fill('Au loin, une barque revient au port.');
+  await page.getByRole('button', { name: 'Vérifier le texte' }).click();
+  await expect(page.getByRole('dialog')).toContainText('une barque');
+  await page.keyboard.press('Escape');
+  await retour.click();
+  await expect(reprise.locator('.couverture-texte')).toContainText('une barque');
+  await page.locator('.voir-recits').click();
+  await expect(page.locator('.ouvrir-recit')).toHaveCount(2);
+  await page.locator('.ouvrir-recit').filter({ hasText: 'Grand Baobab' }).click();
+  await expect(page.locator('#intitule-etape')).toContainText('Personnages');
+  await retour.click();
+  await page.reload();
+  await expect(reprise).toContainText('Grand Baobab');
+  await expect(reprise.locator('img')).toBeVisible();
+  expect(await accueil()).toEqual(initial);
+  await page.locator('.parcours-toggle').click();
+  await page.locator('.sommaire-guide button').nth(5).click();
+  await page.locator('.ouvrir-etape').click();
+  await expect(page.locator('.storyboard__detail-entete h3')).toContainText('panier');
+  await page.locator('.retour-guide').click();
+  await expect(page.locator('.sommaire-guide button').nth(5)).toHaveAttribute('aria-current','step');
+  await page.reload();
+  await page.locator('.voir-recits').click();
+  await expect(page.locator('.ouvrir-recit')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.voir-recits')).toBeFocused();
+  await reprise.click();
+  await expect(page.locator('.storyboard__detail-entete h3')).toContainText('panier');
 });

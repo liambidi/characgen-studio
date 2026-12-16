@@ -80,7 +80,7 @@ test('la scène, sa citation, ses références et son état restent associés en
   await bouton('Confirmer cette description').click();
   await bouton('Voir la planche').click();
   await expect(page.locator('.storyboard__detail-entete h3')).toHaveText(scenes[0].title);
-  await expect(page.locator(isMobile ? '.storyboard-citation-mobile' : '.storyboard-citation')).toHaveText(texte);
+  await expect(page.locator(isMobile ? '.storyboard-citation-mobile' : '.source-livre mark')).toHaveText(texte);
   await bouton('Marquer à corriger').click();
   await expect(page.locator('.storyboard__entete')).toContainText('1 à corriger');
   await expect(page.locator('.storyboard__scene').first().locator('.fa-check')).toHaveCount(0);
@@ -93,15 +93,17 @@ test('la scène, sa citation, ses références et son état restent associés en
   await expect(lignes.first()).toBeFocused();
   await lignes.first().click();
   await bouton('Voir la planche').click();
+  await page.locator('.decisions > summary').click();
   await bouton('À corriger 1').click();
   await expect(page.locator('.storyboard__scene')).toHaveCount(1);
+  await page.locator('.decisions > summary').click();
   await bouton('Prochaine planche à revoir').click();
   await expect(page.locator('.storyboard__detail-entete h3')).toHaveText(scenes[3].title);
   if (isMobile) await page.locator('.rail__etapes-mobile').click();
-  await page.getByRole('button', {name:/^Découpage en scènes, etape/}).click();
+  await page.getByRole('button', {name:/^Scènes, etape/}).click();
   await expect(page.getByRole('textbox', {name:'Titre de la scène 4', exact:true})).toHaveValue(scenes[3].title);
   if (isMobile) await page.locator('.rail__etapes-mobile').click();
-  await page.getByRole('button', {name:/^Storyboard, etape/}).click();
+  await page.getByRole('button', {name:/^Illustrations, etape/}).click();
   await expect(page.locator('.storyboard__detail-entete h3')).toHaveText(scenes[3].title);
   expect(erreurs).toEqual([]);
 });

@@ -72,7 +72,7 @@ function FiltreImportance<T extends { importance?: Importance }>({
   };
 
   return (
-    <div className="flex items-center gap-2 flex-wrap" role="group" aria-label={t("Filtrer par importance")}>
+    <div className="importance flex items-center gap-2 flex-wrap" role="group" aria-label={t("Filtrer par importance")}>
       <button
         type="button"
         onClick={() => onChange([])}

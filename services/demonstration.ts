@@ -13,11 +13,17 @@ export const chargerDemonstration = async (
   // `import.meta.env.BASE_URL` et non une adresse absolue : la copie servie par
   // le portfolio vit sous un sous-chemin, et `/demonstration.json` y viserait la
   // racine du portfolio, pas celle de CharacGen.
+  exempleCharge = await chargerRecueil(signal, true);
+  return exempleCharge;
+};
+
+export async function chargerRecueil(signal?: AbortSignal, gastonSeul = false): Promise<ProjetEnregistre> {
   const base = import.meta.env.BASE_URL;
   const reponse = await fetch(`${base}${ADRESSE_DEMONSTRATION}`, { signal });
   if (!reponse.ok) throw new Error(t("Démonstration introuvable ({0}).", reponse.status));
   const donnees = await reponse.json();
-  const projet = selectionnerGaston(projetDepuisJSON(donnees));
+  const recueil = projetDepuisJSON(donnees);
+  const projet = gastonSeul ? selectionnerGaston(recueil) : recueil;
 
   const elements = [...projet.characters, ...projet.environments, ...projet.scenes];
   await Promise.all(elements.map(async (element: typeof elements[number] & { fichierImage?: string }) => {
@@ -37,9 +43,8 @@ export const chargerDemonstration = async (
     delete element.fichierImage;
   }));
   signal?.throwIfAborted();
-  exempleCharge = projet;
   return projet;
-};
+}
 
 function selectionnerGaston(recueil: ProjetEnregistre): ProjetEnregistre {
   const scenes = recueil.scenes.slice(0, 7);

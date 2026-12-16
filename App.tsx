@@ -1,3 +1,5 @@
+import { lirePreference as lireChoix, ecrirePreference as choixLocal } from './services/dataService';
+import { BarreLecture, exemple, parcours, mots } from './components/Epreuves';
 import React, { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { v4 as uuidv4 } from 'uuid';
@@ -228,9 +230,17 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
 
   const listerRecits = useCallback(async () => masquerAncienneDemonstration(await listerProjets(), chargerProjet),
     [listerProjets, chargerProjet]);
-  const rafraichirFiches = useCallback(() => {
-    listerRecits().then((liste) => { setFiches(liste); setErreurListe(""); })
-      .catch(() => setErreurListe(t("Vos récits en ligne n’ont pas pu être chargés.")));
+  const revisionFiches = useRef(0);
+  const rafraichirFiches = useCallback(async () => {
+    const revision = ++revisionFiches.current;
+    try {
+      const liste = await listerRecits();
+      if(revision !== revisionFiches.current) return;
+      setFiches(liste);
+      setErreurListe("");
+    } catch {
+      if(revision === revisionFiches.current) setErreurListe(t("Vos récits en ligne n’ont pas pu être chargés."));
+    }
   }, [listerRecits]);
   const rafraichirBrouillons = useCallback(() => {
     if (compteId) void listerBrouillonsCompte(compteId)
@@ -325,6 +335,17 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
   // pendant les quinze minutes que dure une génération complète.
 
   const projetVide = step === AppStep.UPLOAD && !fullText && !styleVisuel && characters.length === 0 && environments.length === 0 && scenes.length === 0;
+
+  // Reprendre le dernier récit consulté sans toucher à sa date de modification.
+  const cleReprise = 'characgen-dernier-ouvert:' + (compteId || 'local');
+  const derniereLecture = useRef<{cle:string; id:string} | null>(null);
+  useLayoutEffect(() => {
+    if (ecran !== 'travail' || projetVide) return;
+    derniereLecture.current = {cle:cleReprise,id:projetId};
+    choixLocal(cleReprise,projetId);
+  },[cleReprise, ecran, projetId, projetVide]);
+  const dernierOuvert = derniereLecture.current?.cle === cleReprise
+    ? derniereLecture.current.id : lireChoix(cleReprise);
 
   // Photographie du projet, tenue à jour après chaque rendu. L'écriture s'en sert
   // au lieu de capturer les variables : elle repart ainsi toujours de l'état le
@@ -866,9 +887,13 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       return true;
   };
 
-  const revenirAccueil = async () => {
+  const [retourGuide,indiquerRetour]=useState<number|undefined>();
+  const [ouvrirBibliotheque,afficherBibliotheque]=useState(false);
+  const revenirAccueil = async (rang?:number, liste=false) => {
       if (!await sauvegarderAvantDeQuitter()) return;
-      rafraichirFiches();
+      indiquerRetour(rang);
+      afficherBibliotheque(liste);
+      await rafraichirFiches();
       rafraichirBrouillons();
       setEcran('accueil');
   };
@@ -986,6 +1011,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           return;
       }
       const liste = await listerRecits().catch(() => [] as FicheProjet[]);
+      ++revisionFiches.current;
       setFiches(liste);
       notifier(t("Récit supprimé."), 'info');
 
@@ -1694,16 +1720,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       return false;
   };
 
-  const navItems = [
-    { label: t("Le texte"), value: AppStep.UPLOAD, icon: "fa-file-lines" },
-    { label: "Casting", value: AppStep.REVIEW_CHARS, icon: "fa-users" },
-    { label: t("Décors"), value: AppStep.REVIEW_ENVIRONMENTS, icon: "fa-tree" },
-    { label: t("Galerie"), value: AppStep.GENERATION_HUB, icon: "fa-images" },
-    { label: t("Découpage en scènes"), value: AppStep.SCENE_REVIEW, icon: "fa-list-ol" },
-    { label: "Storyboard", value: AppStep.SCENE_GALLERY, icon: "fa-film" },
-    { label: t("Livre"), value: AppStep.FINAL_BOOK, icon: "fa-book-open" },
-  ];
-
+  const trajet = parcours();
+  const navItems = trajet.map((p,i)=>({label:p.nom,value:p.id,icon:['fa-file-lines','fa-users','fa-tree','fa-images','fa-list-ol','fa-film','fa-book-open'][i]}));
   const etapeRailCourante = step === AppStep.ANALYZING ? AppStep.UPLOAD
     : step === AppStep.EXTRACTING_SCENES ? AppStep.SCENE_REVIEW
     : step === AppStep.GENERATING_SCENES ? AppStep.SCENE_GALLERY : step;
@@ -1854,14 +1872,57 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       setShowSaveMenu(false);
       setHistorique(true);
     }}>{t("Versions du récit")}</button>;
+  const cleExemple = compteId ? 'parcours-exemple-id:' + compteId : 'parcours-exemple-id';
+  const exempleId = lireChoix(cleExemple);
+  const demonstration = projetId === exempleId;
+  const lancerExemple = async (rang = 0) => {
+    setLoading(true);
+    try {
+      const sauvegarde = lireChoix(cleExemple);
+      // Vérifier le projet lui-même, même si les fiches sont encore en cours de chargement.
+      const existant = sauvegarde ? await chargerProjet(sauvegarde) : null;
+      const data = existant ?? await exemple();
+      const id = existant && sauvegarde ? sauvegarde : creerIdProjet();
+      const destination = rang >= 4 && !data.scenes.length ? 0 : rang;
+      arreterGeneration();
+      brancheBrouillon.current = null;
+      choixLocal(cleExemple, id);
+      setProjetId(id);
+      appliquerProjet({ ...data, currentStep: trajet[destination].id });
+      if (destination === 5 && data.scenes[3]) setSceneCible(data.scenes[3].id);
+      setEcran('travail');
+    } catch (error) {
+      notifierErreur(t("Import impossible."), error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const [barreExport, setBarreExport] = useState<HTMLDivElement | null>(null);
+  const suivante = etapesRail[indexEtape + 1];
+  const precedente = etapesRail[indexEtape - 1];
+  // Quand une génération ou une validation est nécessaire, conserver la commande
+  // de l’étape avec ses contrôles et ses confirmations.
+  const voirSuite = suivante?.accessible && !generationEnCours &&
+    (demonstration || ![1, 2, 3, 4].includes(indexEtape));
+  const guidance = indexEtape !== 0 ? trajet[indexEtape]?.action
+    : !fullText ? mots('Choisissez un fichier ou collez votre texte.','Choose a file or paste your text.')
+    : demonstration ? mots('Le texte est déjà analysé. Relisez-le ou passez aux personnages.','The sample is already analysed. Read it or move on to the characters.')
+    : mots('Relisez le texte avant de préparer les personnages.','Review the manuscript before preparing the characters.');
+  React.useLayoutEffect(()=>{
+    document.title=(ecran==='travail' ? etapeCourante+' · '+(titre||mots('Nouveau récit','New story'))+' — ' : '')+'CharacGen Studio';
+  },[ecran,etapeCourante,titre]);
+  React.useLayoutEffect(()=>{
+    window.scrollTo({top:0,behavior:'instant'});
+    if(ecran==='travail')document.getElementById('intitule-etape')?.focus({preventScroll:true});
+  },[ecran,step]);
   const assistant = <ChatAssistant contexte={contexteAssistant} />;
   const reglerStyle = (style: string) => {
     if (style !== stylePrompt) setScenes(prev => prev.map(imageARevoir));
     setStylePrompt(style);
   };
   return (
-    <div className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}`}>
-      <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
+    <div data-suite={voirSuite?"oui":"non"} data-page={ecran==="travail"?indexEtape+1:0} className={`coquille bg-dark font-sans text-slate-200${ecran === 'accueil' ? ' coquille--accueil' : ''}${actionMobile ? ' coquille--action-mobile' : ''}`}>
+      <BarreLecture id={ecran+step}/><a href="#contenu-principal" className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2 focus:bg-primary focus:text-white focus:rounded-lg focus:font-bold">
         {t("Aller au contenu")}
       </a>
 
@@ -1929,8 +1990,8 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                          )}
                          {/* « Restaurer la sauvegarde » a disparu d'ici : il n'y a plus
                              une sauvegarde unique a restaurer mais une liste de recits,
-                             et elle a sa propre page. */}
-                         <button role="menuitem" onClick={() => { setShowSaveMenu(false); void revenirAccueil(); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
+                             et elle s’ouvre sur l’accueil. */}
+                         <button role="menuitem" onClick={() => { setShowSaveMenu(false); void revenirAccueil(undefined,true); }} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
                              <i className="fas fa-layer-group w-5" aria-hidden="true"></i>{" " + t("Tous mes récits")}
                          </button>
                          <button role="menuitem" onClick={handleExportJSON} className="w-full text-left px-4 py-3 min-h-[44px] hover:bg-white/10 flex items-center gap-3 text-sm text-slate-200 hover:text-white transition">
@@ -1993,15 +2054,14 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       <div className="coquille__contenu">
       <CentreNotifications />
       {ecran === 'accueil' ? (
-        <Accueil
+        <Accueil dernierOuvert={dernierOuvert} retour={retourGuide} listeOuverte={ouvrirBibliotheque} exempleId={exempleId} onExemple={lancerExemple}
           fiches={fiches}
           brouillons={brouillons}
           onRecupererBrouillon={recupererBrouillon}
           onSupprimerBrouillon={supprimerBrouillon}
           onOuvrir={ouvrirProjet}
           onNouveau={() => {
-            flushSync(nouveauProjet);
-            document.getElementById('file-upload')?.click();
+            nouveauProjet();
           }}
           assistant={assistant}
           onCorbeille={() => setHistorique(true)}
@@ -2020,11 +2080,11 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           nbEtapes={navItems.length}
         />
       ) : (
-      <main key={projetId} id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
+      <main tabIndex={-1} key={projetId} id="contenu-principal" className="flex-1 flex flex-col relative z-10 w-full max-w-[1400px] mx-auto px-5 sm:px-8">
           <header className="entete-atelier">
             <div className="min-w-0">
-              <button type="button" className="retour-recits" onClick={() => void revenirAccueil()}>← {t("Mes récits")}</button>
-              {step !== AppStep.FINAL_BOOK && <strong className="block truncate text-white" title={titre}>{titre || t("Nouveau récit")}</strong>}
+              <button type="button" className="retour-recits" onClick={() => void revenirAccueil()}>← {mots("Accueil","Home")}</button>
+              {step !== AppStep.FINAL_BOOK && <strong className="block truncate text-white" title={titre}>{demonstration&&<span className="exemple-indice">{mots("Exemple","Sample")} · </span>}{titre || t("Nouveau récit")}</strong>}
               {!projetVide && sauvegardeAuto !== 'echec' && <p className="text-sm text-slate-300">
                 {sauvegardeAuto === 'faite' ? <>
                   {espaceCompte ? t("Enregistré dans votre compte") : t("Enregistré dans ce navigateur")}
@@ -2033,10 +2093,13 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               </p>}
             </div>
             <div className="flex flex-wrap items-center gap-x-4">
-              <div hidden={step === AppStep.FINAL_BOOK}>{assistant}</div>
+              {demonstration && <button className="retour-guide" onClick={()=>void revenirAccueil(indexEtape)}><i className="fas fa-book-open" aria-hidden="true"/> {mots("Guide","Guide")}</button>}
+              {!demonstration && step !== AppStep.FINAL_BOOK && <OnboardingTour key={step} step={step} />}
+              <div hidden={step === AppStep.FINAL_BOOK || demonstration}>{assistant}</div>
               <details className="outils-mobile" key={projetId}>
-                <summary>{t("Menu du récit")}</summary>
+                <summary><i className="fas fa-ellipsis" aria-hidden="true"/> {mots("Options","Options")}</summary>
                 <div>
+                  {demonstration && <p className="px-3 py-2 text-sm text-indigo-200">{mots("Récit d’exemple","Sample story")} · {titre}</p>}
                   {accesVersions}
                   <button type="button" disabled={projetVide} onClick={() => void handleExportJSON()}>{t("Télécharger une sauvegarde JSON")}</button>
                   <button type="button" onClick={handleImportClick}>{t("Ouvrir une sauvegarde")}</button>
@@ -2049,7 +2112,18 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
               </details>
             </div>
           </header>
-          {step !== AppStep.FINAL_BOOK && <OnboardingTour key={step} step={step} />}
+
+          <section className="fil-etape" aria-labelledby="intitule-etape">
+            <div className="situation">
+              <h1 id="intitule-etape" tabIndex={-1}><span>{mots('Étape','Step')} {indexEtape+1} / 7</span>{etapeCourante}</h1>
+              <p>{guidance}</p>
+            </div>
+            <div className="trajet">
+            {precedente?.accessible && <button type="button" className="precedente" aria-label={mots('Revenir à ','Back to ')+precedente.label} title={precedente.label} onClick={()=>changerEtapeDepuisNavigation(precedente.value)}><i className="fas fa-arrow-left"/></button>}
+            {voirSuite && <button type="button" className="action-principale prochaine" onClick={()=>changerEtapeDepuisNavigation(suivante.value)}>{suivante.label} <i className="fas fa-arrow-right"/></button>}
+            {indexEtape === 6 && <div ref={setBarreExport} />}
+            </div>
+          </section>
           {retourExport && <button type="button" className="action-principale self-start my-2" onClick={() => {
             setOuvrirExport(true);
             changerEtapeDepuisNavigation(AppStep.FINAL_BOOK);
@@ -2193,18 +2267,19 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           )}
 
           {step === AppStep.UPLOAD || step === AppStep.ANALYZING ? (
-            <div className="flex flex-col items-center gap-4 py-6">
+            <div className="depot flex flex-col items-center gap-4 py-6">
               {fullText && <section className="texte-importe">
+                {scenes.find(s=>s.imageUrl) && <img className="initiale" src={scenes.find(s=>s.imageUrl)?.imageUrl} alt=""/>}
                 <p className="text-emerald-300"><i className="fas fa-check mr-2" />{t("Texte importé")}</p>
                 <h1 className="font-heading text-2xl font-bold break-words">{titre}</h1>
                 <p>{t(motsRecit === 1 ? "{0} mot" : "{0} mots", motsRecit)}</p>
                 <blockquote className="line-clamp-4 break-words">{fullText.slice(0, 360)}</blockquote>
                 <button type="button" aria-haspopup="dialog" className="action-principale" onClick={() => setLectureDocumentOuverte(true)}>
-                  {t("Vérifier et analyser")}
+                  {demonstration ? mots("Lire le manuscrit","Read manuscript") : t("Vérifier et analyser")}
                 </button>
               </section>}
-              <FileUpload key={projetId + Boolean(fullText)} remplacement={Boolean(fullText)}
-                onFileSelect={handleFileSelect} isLoading={chargementInterface || generationEnCours || Boolean(analyse.travail)} progression={analyse.progression} />
+              {(!demonstration||!fullText)&&<FileUpload key={projetId + Boolean(fullText)} remplacement={Boolean(fullText)}
+                onFileSelect={handleFileSelect} isLoading={chargementInterface || generationEnCours || Boolean(analyse.travail)} progression={analyse.progression} />}
             </div>
           ) : step === AppStep.REVIEW_CHARS ? (
             <div className="py-8">
@@ -2286,7 +2361,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
                           </>
                         )}
                         {fullText.trim() && !propositionDecoupage && (
-                          <details className="mb-2 text-sm text-slate-300">
+                          <details className="reglage-decoupe text-sm text-slate-300">
                             <summary className="cursor-pointer py-3">{t("Options de découpage")}</summary>
                             <p>{t("Une version locale sera enregistrée avant la nouvelle analyse. Le remplacement reste à confirmer.")}</p>
                             <p>{bilanVersion(scenes.length, scenesFaites)}</p>
@@ -2365,6 +2440,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
           ) : step === AppStep.FINAL_BOOK ? (
              <div className="py-4 sm:py-8">
                 <BookViewer
+                  barreExport={barreExport}
                     ouvrirExport={ouvrirExport} onExportOuvert={() => setOuvrirExport(false)}
                     onRevoirScene={(id, destination) => {
                       setRetourExport(true);
@@ -2447,7 +2523,7 @@ const App: React.FC<Props> = ({ etatCompte, lienCompte, onConsommerLien, onChang
       </Suspense>}
       {ecran === 'travail' && lectureDocumentOuverte && fullText.trim() && (
         <LectureDocument titre={titre} texte={fullText} pdf={perimetrePdf} onFermer={() => setLectureDocumentOuverte(false)}
-          avantAnalyse={(step === AppStep.UPLOAD || Boolean(suiviInventaire)) && !loading && !generationEnCours && !analyse.travail
+          avantAnalyse={(!demonstration && step === AppStep.UPLOAD || Boolean(suiviInventaire)) && !loading && !generationEnCours && !analyse.travail
             ? { acces: libelleAccesAnalyse(), lancer: () => { void handleStartAnalysis(null); } } : undefined} />
       )}
       {showSceneAnalysisConfig && <AnalysisConfigModal type="scene" longueurRecit={fullText.length} version={scenes.length ? bilanVersion(scenes.length, scenesFaites) : undefined}

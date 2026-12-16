@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Scene } from '../types';
 import { notifier, notifierErreur } from '../services/notifications';
@@ -10,6 +11,7 @@ import { bilanPdf, pdfPartiel, type PerimetrePdf } from '../services/perimetreRe
 import { illustrationAValider, planAConfirmer } from '../services/validationIllustration';
 
 interface BookViewerProps {
+  barreExport: HTMLDivElement | null;
   scenes: Scene[];
   fullText: string;
   pdf?: PerimetrePdf;
@@ -23,7 +25,7 @@ interface BookViewerProps {
 
 /** Le liseur et les cinq sorties du livre. Les fichiers sont composés dans services/exports.ts. */
 const BookViewer: React.FC<BookViewerProps> = ({
-  scenes, fullText, pdf, titre, onTitreChange, onRevoirScene, ouvrirExport, onExportOuvert,
+  barreExport, scenes, fullText, pdf, titre, onTitreChange, onRevoirScene, ouvrirExport, onExportOuvert,
 }) => {
   const completedScenes = scenes.filter(aUnePlanche);
   const sansPlanche = scenes.length - completedScenes.length;
@@ -185,7 +187,7 @@ const BookViewer: React.FC<BookViewerProps> = ({
   }
 
   return (
-    <div className="w-full pb-16">
+    <div className="livre-final w-full pb-16">
 
       {/* --- En-tête ---------------------------------------------------- */}
 
@@ -222,20 +224,15 @@ const BookViewer: React.FC<BookViewerProps> = ({
           </p>
         </div>
 
-        <div>
-          <button
-            type="button"
-            data-repere="export-livre"
-            onClick={ouvrirDialogue}
-            aria-haspopup="dialog"
-            disabled={exportEnCours}
-            className="action-principale min-h-11 rounded-lg bg-primary-hover px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary/20 transition hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-75"
-          >
-            <i className={`fas mr-2 ${exportEnCours ? 'fa-circle-notch fa-spin' : 'fa-download'}`} aria-hidden="true"></i>
-            {exportEnCours ? (progression > 0 ? t("Export en cours · {0} %", progression) : t("Export en cours")) : t("Exporter le livre")}
+        {barreExport && createPortal(<>
+          <button type="button" className="action-principale export-rapide" data-repere="export-livre"
+            aria-label={t("Exporter le livre")} aria-haspopup="dialog" disabled={exportEnCours}
+            onClick={ouvrirDialogue}>
+            <i aria-hidden="true" className={exportEnCours ? 'fas fa-circle-notch fa-spin' : 'fas fa-download'} />
+            {exportEnCours ? (progression > 0 ? t("Export en cours · {0} %", progression) : t("Export en cours")) : t("Exporter")}
           </button>
           <span className="sr-only" role="status">{exportEnCours ? t("Préparation du livre en cours.") : ''}</span>
-        </div>
+        </>, barreExport)}
       </div>
 
       <dialog ref={dialogueExport} onClose={event => { if (!event.currentTarget.open) setDialogueOuvert(false); }}

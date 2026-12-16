@@ -7,6 +7,9 @@ import { lireCompte, type EtatCompte } from './services/compteService';
 import { setCompteGemini } from './services/accesGemini';
 import { ecrirePreference, lirePreference } from './services/dataService';
 import './index.css';
+import './styles/epreuves.css';
+import './styles/parcours.css';
+import './styles/reprise.css';
 import { appliquerLangueAuDocument, chargerTraductions, langueCourante, suivreLangue, t } from './services/langue';
 
 const extraireLien = (): LienCompte | null => {

@@ -12,7 +12,7 @@ interface OnboardingTourProps {
 const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: string; stepNumber: number }> = {
   [AppStep.UPLOAD]: {
     title: "Bienvenue dans le Studio",
-    content: "Relisez le texte extrait, puis lancez l’inventaire des personnages et des lieux.",
+    content: "Importez ou collez votre texte, puis relisez-le avant de lancer l’inventaire.",
     icon: "fa-file-import",
     stepNumber: 1
   },
@@ -57,10 +57,10 @@ const TUTORIAL_CONTENT: Record<number, { title: string; content: string; icon: s
 const OnboardingTour: React.FC<OnboardingTourProps> = ({ step }) => {
   const contenu = TUTORIAL_CONTENT[step];
   const cle = `characgen_tuto_step_${step}`;
-  const [ouvert, changer] = useState(() => step === AppStep.UPLOAD && !window.matchMedia('(max-width: 900px)').matches && !lirePreference(cle));
+  const [ouvert, changer] = useState(false);
   if (!contenu) return null;
   return <details className="conseil-etape" open={ouvert} onToggle={event => changer(event.currentTarget.open)}>
-    <summary><i className="fas fa-lightbulb mr-2" aria-hidden="true" />{t(contenu.title)}</summary>
+    <summary><i className="fas fa-lightbulb mr-2" aria-hidden="true" />{t("Conseil")}</summary>
     <div className="flex flex-wrap items-center gap-x-4">
       <p className="flex-1 basis-64">{t(contenu.content, FORMAT_LIVRE.dimensions)}</p>
       <button type="button" className="min-h-11 underline" onClick={() => {

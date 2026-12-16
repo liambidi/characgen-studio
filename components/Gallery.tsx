@@ -129,9 +129,9 @@ const Gallery: React.FC<GalleryProps> = ({
   const enErreur = characters.filter(c => c.status === 'error').length + environments.filter(e => e.status === 'error').length;
 
   return (
-    <div className="w-full space-y-8 animate-fade-in pb-20">
+    <div className="collection w-full space-y-8 animate-fade-in pb-20">
 
-      <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 border-b border-white/5">
+      <div className="actions-images flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 border-b border-white/5">
         <div>
           <h2 className="text-3xl font-heading font-bold text-white mb-2">{t("Galerie de production")}</h2>
           <p className="text-slate-300 max-w-xl">
@@ -189,7 +189,7 @@ const Gallery: React.FC<GalleryProps> = ({
           {allCompleted && (
             <button
               onClick={onNextStep}
-              className="action-principale px-5 py-2.5 min-h-11 bg-indigo-600 text-white rounded-xl text-sm font-bold flex items-center gap-2"
+              className="suite-originale action-principale px-5 py-2.5 min-h-11 bg-indigo-600 text-white rounded-xl text-sm font-bold flex items-center gap-2"
             >
               {scenesExistantes ? t('Revoir les scènes') : t('Découper le récit en scènes')}<i className="fas fa-arrow-right" aria-hidden="true"></i>
             </button>
@@ -236,7 +236,7 @@ const Gallery: React.FC<GalleryProps> = ({
       ) : currentItems.length === 0 ? (
         <p className="text-slate-400 text-center py-16">{t("Rien ne correspond à cette recherche.")}</p>
       ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+      <div className="planches-ref grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
         {currentItems.map((item: any) => (
           <div
             key={item.id}
@@ -286,10 +286,10 @@ const Gallery: React.FC<GalleryProps> = ({
               <div className="flex flex-wrap gap-2">
                 {item.imageUrl ? (
                   <>
-                    <button type="button" className="min-h-11 flex-1 px-2 rounded-lg text-sm text-white bg-white/10 hover:bg-white/20"
+                    <button type="button" className="agrandir-ref min-h-11 flex-1 px-2 rounded-lg text-sm text-white bg-white/10 hover:bg-white/20"
                       onClick={() => setSelectedImage({ url: item.imageUrl, nom: item.name })}
                       aria-label={t("Agrandir l'image de {0}", item.name)}>
-                      <i className="fas fa-expand mr-2" aria-hidden="true" />{t('Agrandir')}
+                      <i className="fas fa-expand mr-2" aria-hidden="true" /><span>{t('Agrandir')}</span>
                     </button>
                     <button type="button" className="min-h-11 flex-1 px-2 rounded-lg text-sm text-slate-100 border border-white/20 hover:bg-white/10"
                       onClick={() => ouvrirActions(item)} aria-label={t('Actions pour {0}', item.name)}>

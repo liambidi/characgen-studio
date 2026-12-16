@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AppStep } from '../types';
 import { lirePreference, ecrirePreference } from '../services/dataService';
 import '../styles/rail.css';
-import { t } from '../services/langue';
+import { langueCourante,t } from '../services/langue';
 
 /**
  * La navigation du projet, en colonne.
@@ -140,12 +140,12 @@ const Rail: React.FC<RailProps> = ({
         aria-label={t("CharacGen Studio, enregistrer et revenir a l'accueil")}
         title={t("Enregistrer et revenir a l'accueil")}
       >
-        <span className="rail__sceau" aria-hidden="true"><i className="fas fa-feather-pointed"></i></span>
+        <span className="rail__sceau" aria-hidden="true"><i className="fas fa-book-open"></i></span>
         <span className="rail__nom">CharacGen <span>Studio</span></span>
       </button>
 
-      <button type="button" className="rail__projet" onClick={onAccueil} title={t("Revenir a la liste des projets")}>
-        <span className="text-indigo-200 text-sm">← {t("Mes récits")}</span>
+      <button type="button" className="rail__projet" onClick={onAccueil} title={t("Enregistrer et revenir a l’accueil")}>
+        <span className="text-indigo-200 text-sm">← {langueCourante()==="fr"?"Accueil":"Home"}</span>
         <b>{titreProjet || t("Recit sans titre")}</b>
         <small>{sousTitre}</small>
       </button>
@@ -170,6 +170,7 @@ const Rail: React.FC<RailProps> = ({
             : etape.faite ? t(", terminee") : '';
           return (
             <React.Fragment key={etape.value}>
+              {[0,3,6].includes(i) && <span className="phase">{(langueCourante()==='fr'?['Préparer','Illustrer','Publier']:['Prepare','Illustrate','Publish'])[i/3]}</span>}
               <button
                 type="button"
                 className={`rail__etape${courant ? ' est-courante' : ''}${etape.faite && !courant ? ' est-faite' : ''}`}
@@ -185,14 +186,10 @@ const Rail: React.FC<RailProps> = ({
                 <span className="rail__rang" aria-hidden="true">
                   {replie
                     ? <i className={`fas ${etape.accessible ? etape.icon : 'fa-lock'}`}></i>
-                    : !etape.accessible
-                      ? <i className="fas fa-lock"></i>
-                      : etape.faite && !courant
-                        ? <i className="fas fa-check"></i>
-                        : String(i + 1).padStart(2, '0')}
+                    : String(i + 1).padStart(2, '0')}
                 </span>
                 <span className="rail__libelle">{etape.label}</span>
-                {etape.compte && <span className="rail__compte">{etape.compte}</span>}
+                <span className="rail__compte">{!etape.accessible ? <i className="fas fa-lock" aria-hidden="true"/> : etape.compte || (etape.faite ? <i className="fas fa-check" aria-hidden="true"/> : '')}</span>
               </button>
 
               {courant && sousActions && sousActions.length > 0 && (

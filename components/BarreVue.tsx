@@ -93,7 +93,7 @@ const BarreVue: React.FC<BarreVueProps> = ({
       </label>
 
       {!sansEtat && (
-        <div className="barre-vue__groupe" role="group" aria-label={t("Filtrer par etat")}>
+        <details className="filtrer-etat"><summary><i className="fas fa-filter"/> {t('Filtres')}{etat!=='tous'?' · '+compteDe(etat):''}</summary><div className="barre-vue__groupe" role="group" aria-label={t("Filtrer par etat")}>
           {ETATS.map((choix) => {
             const compte = compteDe(choix.valeur);
             return (
@@ -105,13 +105,13 @@ const BarreVue: React.FC<BarreVueProps> = ({
                 /* Un filtre qui ouvre une liste vide n'apprend rien : il se
                    desactive plutot que de laisser cliquer dans le vide. */
                 disabled={compte === 0 && choix.valeur !== 'tous'}
-                onClick={() => onEtat(choix.valeur)}
+                onClick={e => {onEtat(choix.valeur);const d=e.currentTarget.closest('details');if(d){d.open=false;d.querySelector('summary')?.focus()}}}
               >
                  {choix.valeur === 'faits' && nom === t("scène") ? t("Illustrées") : t(choix.libelle)}{' '}<b>{compte}</b>
               </button>
             );
           })}
-        </div>
+        </div></details>
       )}
 
       <label className="choix-vue-mobile">{t("Vue")}
@@ -144,7 +144,7 @@ const BarreVue: React.FC<BarreVueProps> = ({
 
       {/* L'annonce du resultat est en aria-live : sans elle, taper dans le champ
           ne produit aucun retour audible, la liste change en silence. */}
-      <p className={masquerTotal && !filtre ? 'sr-only' : 'barre-vue__resultat'} aria-live="polite">
+      <p className={masquerTotal && !filtre ? 'sr-only' : filtre ? 'barre-vue__resultat' : 'barre-vue__resultat stat-globale'} aria-live="polite">
         {filtre
           ? t("{0} {1} sur {2}", visibles, nom + (visibles > 1 ? 's' : ''), comptes.total)
           : `${comptes.total} ${nom}${comptes.total > 1 ? 's' : ''}`}

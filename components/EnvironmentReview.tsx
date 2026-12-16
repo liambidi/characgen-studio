@@ -96,21 +96,18 @@ const EnvironmentReview: React.FC<EnvironmentReviewProps> = ({
   const aGenerer = characters.filter(aProduire).length + environments.filter(aProduire).length;
 
   return (
-    <div className="w-full space-y-5 animate-fade-in pb-16">
-      <ReglagesReferences {...reglages} />
-      <div className="flex flex-col lg:flex-row justify-between items-start gap-4 border-b border-white/10 pb-4">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-heading font-bold text-white mb-2">
-            {t('Lieux & Décors')} <span className="text-lg text-slate-300 font-normal">({environments.length})</span>
-          </h2>
+    <div className="collection w-full space-y-5 animate-fade-in pb-16">
+      <div className="outils-fiches">
+        <details className="preferences-fiches"><summary><i aria-hidden="true" className="fas fa-sliders"/> Style · {reglages.resolution}</summary>
+          <ReglagesReferences {...reglages} />
           <BilanReferences elements={environments} />
-          <FiltreImportance elements={environments} actives={importances} onChange={setImportances} />
-        </div>
+        </details>
         <button type="button" onClick={() => ouvrir()}
           className="min-h-11 shrink-0 px-4 py-2 bg-surface-highlight hover:bg-white/10 text-white rounded-xl text-sm font-semibold border border-white/10">
           <i className="fas fa-plus mr-2" aria-hidden="true" />{t('Ajouter un décor')}
         </button>
       </div>
+      <FiltreImportance elements={environments} actives={importances} onChange={setImportances} />
       {/* Recherche, filtre d'état et densité. Voir components/BarreVue.tsx. */}
        <BarreVue
          recherche={vue.recherche}
@@ -136,7 +133,8 @@ const EnvironmentReview: React.FC<EnvironmentReviewProps> = ({
            vide={t("Aucun décor ne correspond à cette recherche.")}
          />
        ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+        <div className="planches-ref grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+          {!visibles.length&&<p className="vide-collection" role="status">{t("Aucun décor ne correspond à cette recherche.")}</p>}
           {visibles.map(env => (
             <article key={env.id} id={ancre('decor', env.id)} className="min-w-0 bg-surface/75 border border-white/10 rounded-2xl p-4">
               <FicheDecor env={env} avecImage />
@@ -164,7 +162,7 @@ const EnvironmentReview: React.FC<EnvironmentReviewProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col items-center text-center gap-3 pt-4">
+      <div className="suite-originale flex flex-col items-center text-center gap-3 pt-4">
         {aGenerer > 0 && (
           <p className="text-sm text-slate-200">
             {aGenerer === 1

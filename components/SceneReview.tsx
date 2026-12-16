@@ -46,7 +46,7 @@ interface SceneReviewProps {
   onMoveScene: (id: string, direction: 'up' | 'down') => void;
   onAutoSort: () => void;
   // New props for environment editing
-  onAddEnvironment: (data: any) => Promise<string>; 
+  onAddEnvironment: (data: any) => Promise<string>;
   onUpdateEnvironment: (id: string, data: Partial<Environment>) => void;
   /**
    * Le bloc de réglage du format, fourni tel quel par l'application.
@@ -86,7 +86,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
   const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
   const [addMethod, setAddMethod] = useState<'manual' | 'ai' | 'scan'>('ai');
   const [isProcessing, setIsProcessing] = useState(false);
-  
+
   const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
   const [insertIndex, setInsertIndex] = useState<number | undefined>(undefined);
 
@@ -121,11 +121,11 @@ const SceneReview: React.FC<SceneReviewProps> = ({
   const [scanHints, setScanHints] = useState<string>('');
 
   const [manualForm, setManualForm] = useState<{
-    title: string, 
+    title: string,
     location: string,
-    environmentId?: string, 
-    environmentDetail: string, 
-    description: string, 
+    environmentId?: string,
+    environmentDetail: string,
+    description: string,
     originalTextExcerpt: string,
     charactersPresent: string[],
     customVisualPrompt: string
@@ -232,13 +232,13 @@ const SceneReview: React.FC<SceneReviewProps> = ({
       setModalMode('add');
       setAddMethod(methode);
       setInsertIndex(index);
-      setManualForm({ 
-        title: '', 
-        location: '', 
+      setManualForm({
+        title: '',
+        location: '',
         environmentId: undefined,
-        environmentDetail: '', 
-        description: '', 
-        originalTextExcerpt: '', 
+        environmentDetail: '',
+        description: '',
+        originalTextExcerpt: '',
         charactersPresent: [],
         customVisualPrompt: ''
       });
@@ -301,7 +301,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
         const exists = prev.charactersPresent.includes(charName);
         return {
             ...prev,
-            charactersPresent: exists 
+            charactersPresent: exists
                 ? prev.charactersPresent.filter(c => c !== charName)
                 : [...prev.charactersPresent, charName]
         };
@@ -313,7 +313,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
           .filter(name => typeof name === 'string')
           .map(name => personnageDuCasting(name, allCharacters)?.name || name);
       const exists = safeChars.includes(charName);
-      const newChars = exists 
+      const newChars = exists
           ? safeChars.filter(c => c !== charName)
           : [...safeChars, charName];
       onUpdateScene(scene.id, { charactersPresent: newChars });
@@ -359,6 +359,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
           {aGenerer.length || !groupes.produites.length ? t("Générer le Storyboard") : t("Voir le storyboard")}
         </button>
       </header>
+      <details className="details-scenes"><summary>{t("Bilan et outils des scènes")} <span>{t("Texte couvert · {0} %", bilan.couverture)}</span></summary>
       <section aria-label={t("Bilan du storyboard")} className="scene-bilan">
         {recit.trim() && <>
           {choisirGroupe('retrouves', t("Texte couvert · {0} %", bilan.couverture))}
@@ -394,6 +395,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
         </button>
       </div>
 
+      </details>
       {enCours && (
         <div
             className="flex items-center gap-3 p-4 rounded-xl bg-primary/10 border border-primary/40"
@@ -428,13 +430,13 @@ const SceneReview: React.FC<SceneReviewProps> = ({
         comptes={comptes}
         visibles={visibles.length}
         nom={t("scène")}
-        exemple={t("Rechercher une scène")}
+        exemple={t("Titre, lieu ou personnage")}
         libelleRecherche={t("Rechercher une scène")}
         planchesPossibles={scenes.some((s) => Boolean(s.imageUrl))}
         sansEtat={comptes.faits === 0 && comptes.erreurs === 0}
       />
 
-      <p className="text-sm text-slate-300">{t("Titre, lieu ou personnage")}</p>
+
       {(vue.filtre || vue.recherche || vue.etat !== 'tous') && (
         <button type="button" className="scene-reference" onClick={() => { vue.effacer(); vue.setSelection(undefined); }}>
           {t("Toutes les scènes")} · {scenes.length}
@@ -602,25 +604,25 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                                             aria-label={t("Décor décrit dans la scène {0}", index + 1)}
                                         />
                                     </label>
-                                    
+
                                     {/* Characters Inline Toggle */}
                                     <div>
                                         <div className="flex justify-between items-center mb-2">
                                             <span className="text-sm font-bold text-slate-300">{t("Personnages présents")}</span>
-                                            <button 
-                                                onClick={() => setInlineCharEditId(isEditingChars ? null : scene.id)} 
+                                            <button
+                                                onClick={() => setInlineCharEditId(isEditingChars ? null : scene.id)}
                                                 className={`text-sm min-h-11 font-bold transition px-2 py-0.5 rounded ${isEditingChars ? 'bg-primary text-white' : 'text-indigo-200 hover:bg-primary/10'}`}
                                             >
                                                 {isEditingChars ? <><i className="fas fa-check mr-1" aria-hidden="true"></i>{" " + t("Terminé")}</> : <><i className="fas fa-user-plus mr-1" aria-hidden="true"></i>{" " + t("Modifier")}</>}
                                             </button>
                                         </div>
-                                        
+
                                         {isEditingChars ? (
                                             <div className="flex flex-wrap gap-2 bg-black/40 p-3 rounded-lg border border-primary/30 animate-fade-in">
                                                  {allCharacters.map(char => {
                                                      const isPresent = matchedChars.includes(char);
                                                      return (
-                                                        <button 
+                                                        <button
                                                             key={char.id}
                                                             onClick={() => toggleCharInScene(scene, char.name)} aria-pressed={isPresent}
                                                             className={`px-3 py-1.5 text-sm min-h-11 rounded-full border transition-all flex items-center gap-2 ${isPresent ? 'bg-primary border-primary text-white shadow-lg shadow-primary/20' : 'bg-transparent border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-300'}`}
@@ -754,7 +756,7 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                             <div>
                                 <label htmlFor="lieu-scene" className="text-sm font-bold text-slate-300 mb-1 block">{t("Lieu / Décor")}</label>
                                 <div className="flex gap-2">
-                                     <select 
+                                     <select
                                         className="bg-dark border border-white/10 rounded-lg p-3 text-white text-sm w-full"
                                         id="lieu-scene" value={manualForm.environmentId || ''}
                                         onChange={e => {
@@ -767,8 +769,8 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                                             <option key={env.id} value={env.id}>{env.name}</option>
                                         ))}
                                      </select>
-                                     <button 
-                                        onClick={openEnvModal} 
+                                     <button
+                                        onClick={openEnvModal}
                                         className="bg-surface-highlight border border-white/10 rounded-lg w-12 flex items-center justify-center hover:bg-white/10 text-white transition"
                                         title={manualForm.environmentId ? t("Modifier ce décor") : t("Créer un nouveau décor")}
                                      >
@@ -780,13 +782,13 @@ const SceneReview: React.FC<SceneReviewProps> = ({
                                 )}
                             </div>
                         </div>
-                        
+
                         <div>
                             <label className="text-sm font-bold text-slate-400 uppercase mb-1 block">{t("Personnages présents")}</label>
                             <div className="flex gap-2 flex-wrap pb-2 bg-dark/30 p-2 rounded-lg border border-white/5">
                             {allCharacters.map(char => (
-                                <button 
-                                    key={char.id} 
+                                <button
+                                    key={char.id}
                                     onClick={() => toggleCharInManual(char.name)} aria-pressed={manualForm.charactersPresent.includes(char.name)}
                                     className={`px-3 py-1.5 text-sm min-h-11 rounded-full border transition-all ${manualForm.charactersPresent.includes(char.name) ? 'bg-primary text-white border-primary' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white'}`}
                                 >

@@ -313,7 +313,7 @@ const Liseur: React.FC<LiseurProps> = ({
         const pourOccuperLaLargeur = cadre.clientWidth / proportionCadre;
         const restant = window.innerHeight - hautDansLeDocument - RESERVE_BARRE;
         const plafond = double
-          ? Math.max(restant, window.innerHeight * 0.58)
+          ? Math.max(restant, window.innerHeight * 0.51)
           : window.innerHeight * 0.72;
 
         setHauteurCadre(Math.round(Math.min(pourOccuperLaLargeur, Math.max(plafond, 300), 900)));
@@ -324,7 +324,7 @@ const Liseur: React.FC<LiseurProps> = ({
       const boite = cadre.getBoundingClientRect();
       if (boite.width <= 0 || boite.height <= 0) return;
       const proportion = double ? RATIO_DOUBLE_PAGE : RATIO_DOUBLE_PAGE / 2;
-      const largeur = Math.min(boite.width, boite.height * proportion);
+      const largeur = Math.min(boite.width - (double ? 8 : 0), boite.height * proportion);
       setTaille({ largeur: Math.round(largeur), hauteur: Math.round(largeur / proportion) });
     };
 
