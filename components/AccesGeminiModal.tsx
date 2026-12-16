@@ -124,7 +124,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
               setUsagePayant(suivant === "gemini" && cleEnregistree === "gemini" && etat.images === true);
               setErreur("");
             }}
-            className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-sky-300 focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-indigo-300 focus:outline-none"
           >
             <option value="gemini">Gemini</option>
             <option value="openai">OpenAI</option>
@@ -142,7 +142,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
             </label>
             <input ref={champ} id="secret-ia" key={mode} type="password" autoComplete="off" autoCapitalize="off"
               spellCheck={false} maxLength={512} required readOnly={verification}
-              className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-sky-300 focus:outline-none" />
+              className="min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white focus:border-indigo-300 focus:outline-none" />
           </div>
         )}
 
@@ -153,7 +153,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
           <>
             <label className="flex items-start gap-2 text-sm text-slate-200">
               <input type="checkbox" checked={usagePayant} disabled={verification} required={images || mode === "openai"}
-                onChange={(event) => setUsagePayant(event.target.checked)} className="mt-1 accent-sky-400" />
+                onChange={(event) => setUsagePayant(event.target.checked)} className="mt-1 accent-indigo-400" />
               <span>{mode === "openai" ? t("Autoriser les appels facturés à mon projet OpenAI") : t("Autoriser les modèles payants, y compris pour les illustrations")}</span>
             </label>
             {mode === "gemini" && images && (
@@ -163,7 +163,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
               <p className="text-sm text-slate-400">{t("Le quota gratuit s’applique aux projets Google sans facturation activée.")}</p>
             )}
             <a href={mode === "openai" ? "https://platform.openai.com/api-keys" : "https://aistudio.google.com/apikey"}
-              target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-sky-300 underline underline-offset-2">
+              target="_blank" rel="noopener noreferrer" className="inline-block text-sm text-indigo-200 underline underline-offset-2">
               {mode === "openai" ? t("Créer une clé sur la plateforme OpenAI") : t("Créer une clé dans Google AI Studio")}
             </a>
           </>
@@ -179,7 +179,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
           </p>
         )}
         {!etat.compte && personnel && onOuvrirCompte && (
-          <button type="button" className="text-sm text-sky-300 underline" disabled={verification} onClick={() => { annuler(); onOuvrirCompte(); }}>
+          <button type="button" className="text-sm text-indigo-200 underline" disabled={verification} onClick={() => { annuler(); onOuvrirCompte(); }}>
             {t("Se connecter pour garder ma clé")}
           </button>
         )}
@@ -202,7 +202,7 @@ function FormulaireAcces({ images, message, etat, onChangerCompte, onOuvrirCompt
             </button>
           )}
           <button type="button" className="min-h-11 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-800" onClick={annuler}>{t("Annuler")}</button>
-          <button type="submit" disabled={verification} className="min-h-11 rounded-lg bg-sky-300 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60">
+          <button type="submit" disabled={verification} className="min-h-11 rounded-lg confirmation-atelier px-4 text-sm font-semibold text-white disabled:opacity-60">
             {verification ? t("Vérification…") : etat.compte && personnel ? t("Vérifier et enregistrer") : t("Vérifier et continuer")}
           </button>
         </div>

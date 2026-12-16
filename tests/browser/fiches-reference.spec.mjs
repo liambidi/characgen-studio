@@ -43,6 +43,7 @@ test('modifie les références après défilement, conserve les saisies et confi
   };
   await page.goto(origine);
   const ouverture = page.waitForEvent('filechooser');
+  if (!await page.locator('.ouvrir-copie').isVisible()) await page.locator('.menu-accueil summary').click();
   await bouton('Ouvrir une sauvegarde').click();
   await (await ouverture).setFiles({ name: 'gaston.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(projet)) });
 
@@ -89,7 +90,7 @@ test('modifie les références après défilement, conserve les saisies et confi
       await capture(type + '-edition-390');
       await page.keyboard.press('Escape');
       await expect(commande).toBeFocused();
-      const reglage = page.locator('summary').filter({ hasText: 'Style et qualité du livre' });
+      const reglage = page.locator('.preferences-fiches > summary');
       await reglage.click();
       const style = page.getByRole('textbox', { name: 'Direction Artistique' });
       await expect(style).toBeVisible();

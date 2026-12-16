@@ -4,6 +4,12 @@ import { traductionsScenes } from './traductionsScenes.ts';
 
 // Libellés de l’interface. Les repères {0}, {1}... sont remplacés à l’affichage.
 export const anglais: Record<string, string> = {
+  "Réduire":"Show less",
+  "Lire la suite":"Read more",
+  "Filtres":"Filters",
+  "Bilan et outils des scènes": "Scene summary and tools",
+  "Exporter": "Export", "Importer le manuscrit":"Import manuscript", "Conseil":"Guidance",
+  "Importez ou collez votre texte, puis relisez-le avant de lancer l’inventaire.":"Import or paste your text and review it before starting the inventory.",
   "Pages PDF lues · {0} sur {1}": "PDF pages read · {0} of {1}",
   "Ce PDF compte {0} pages : seules les {1} premières ont été lues. Découpez le document pour analyser la suite.": "This PDF has {0} pages. The first {1} were read. Split the document to analyse the remaining pages.",
   "Pages sans texte extrait · {0}. Si elles contiennent du texte scanné, utilisez la reconnaissance de caractères.": "Pages without extracted text · {0}. Use optical character recognition if these pages contain scanned text.",

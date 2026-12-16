@@ -104,27 +104,24 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
   };
 
   return (
-    <div className="w-full space-y-5 animate-fade-in pb-16">
-      <ReglagesReferences {...reglages} />
+    <div className="collection w-full space-y-5 animate-fade-in pb-16">
       {relecture && characters.some(c => c.id === relecture.id) && (
         <button type="button" className="min-h-11 rounded-lg border border-sky-300/40 px-4 text-sky-200"
           onClick={() => ouvrir(characters.find(c => c.id === relecture.id), relecture.proposition)}>
           {t('Vérifier la fiche proposée par la relecture')}
         </button>
       )}
-      <div className="flex flex-col lg:flex-row justify-between items-start gap-4 border-b border-white/10 pb-4">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-heading font-bold text-white mb-2">
-            {t('Casting')} <span className="text-lg text-slate-300 font-normal">({characters.length})</span>
-          </h2>
+      <div className="outils-fiches">
+        <details className="preferences-fiches"><summary><i aria-hidden="true" className="fas fa-sliders"/> Style · {reglages.resolution}</summary>
+          <ReglagesReferences {...reglages} />
           <BilanReferences elements={characters} />
-          <FiltreImportance elements={characters} actives={importances} onChange={setImportances} />
-        </div>
+        </details>
         <button type="button" onClick={() => ouvrir()}
           className="min-h-11 shrink-0 px-4 py-2 bg-surface-highlight hover:bg-white/10 text-white rounded-xl text-sm font-semibold border border-white/10">
           <i className="fas fa-plus mr-2" aria-hidden="true" />{t('Ajouter un personnage')}
         </button>
       </div>
+      <FiltreImportance elements={characters} actives={importances} onChange={setImportances} />
       {/* Recherche, filtre d'état et densité. Voir components/BarreVue.tsx. */}
       <BarreVue
         recherche={vue.recherche}
@@ -150,7 +147,8 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
           vide={t("Aucun personnage ne correspond à cette recherche.")}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+        <div className="planches-ref grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+          {!visibles.length&&<p className="vide-collection" role="status">{t("Aucun personnage ne correspond à cette recherche.")}</p>}
           {visibles.map(char => (
             <article key={char.id} id={ancre('perso', char.id)} className="min-w-0 bg-surface/75 border border-white/10 rounded-2xl p-4">
               <FichePersonnage char={char} avecImage />
@@ -178,7 +176,7 @@ const CharacterReview: React.FC<CharacterReviewProps> = ({
         </div>
       )}
 
-      <div className="flex flex-col items-center text-center gap-3 pt-4">
+      <div className="suite-originale flex flex-col items-center text-center gap-3 pt-4">
         <button type="button" onClick={onGenerate}
           className="action-principale min-h-11 rounded-xl bg-indigo-600 px-6 py-3 text-white font-semibold">
           {t('Passer aux décors')}<i className="fas fa-arrow-right ml-2" aria-hidden="true" />

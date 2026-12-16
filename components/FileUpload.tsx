@@ -96,14 +96,15 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, 
       </button>
         <input ref={champFichier} type="file" id="file-upload" className="hidden" accept={EXTENSIONS_RECIT.join(',')} onClick={e => e.stopPropagation()} onChange={handleChange} />
       </> : <div
+        onClick={e=>{if(!occupe&&!(e.target as HTMLElement).closest('button,input')){if(onOuvrirExemple)onOuvrirExemple();else champFichier.current?.click()}}}
         onDragEnter={handleDrag}
         onDragLeave={handleDrag}
         onDragOver={handleDrag}
         onDrop={handleDrop}
         className={`
-          relative group cursor-pointer overflow-hidden rounded-3xl transition-all duration-500 ease-out
-          ${isDragging 
-            ? 'bg-primary/5 ring-2 ring-primary scale-[1.02]' 
+          zone-depot relative group cursor-pointer overflow-hidden rounded-3xl transition-all duration-500 ease-out
+          ${isDragging
+            ? 'bg-primary/5 ring-2 ring-primary scale-[1.02]'
             : 'bg-surface-highlight/30 hover:bg-surface-highlight/50 ring-1 ring-white/10 hover:ring-white/20'}
           ${occupe ? 'opacity-50 pointer-events-none' : ''}
         `}
@@ -119,12 +120,12 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, 
         />
 
         {/* Decorative Grid Background */}
-        <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none" 
+        <div className="absolute inset-0 z-0 opacity-[0.03] pointer-events-none"
              style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '24px 24px' }}>
         </div>
-        
+
         <div className={`relative z-10 flex flex-col items-center justify-center text-center ${onOuvrirExemple ? 'px-4 py-8' : 'px-4 py-6 sm:py-12'}`}>
-          
+
           {/* Icon Container with Glow */}
           <div className={`
              relative ${onOuvrirExemple ? 'w-14 h-14 mb-4' : 'w-24 h-24 mb-8'} rounded-full flex items-center justify-center transition-all duration-500
@@ -134,11 +135,11 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, 
                <div className="absolute inset-0 rounded-full border-t-2 border-primary animate-spin"></div>
             ) : null}
 
-            <i className={`fas fa-file-import text-4xl transition-colors duration-300 ${isDragging || occupe ? 'text-primary' : 'text-slate-400 group-hover:text-white'}`} aria-hidden="true"></i>
+            <i className={`fas fa-file-lines text-4xl transition-colors duration-300 ${isDragging || occupe ? 'text-primary' : 'text-slate-400 group-hover:text-white'}`} aria-hidden="true"></i>
           </div>
 
           <h2 className="text-3xl font-heading font-bold text-white mb-3 tracking-tight">
-            {isLoading ? t("Analyse en cours...") : lectureEnCours ? t("Lecture du fichier...") : onOuvrirExemple ? "Gaston le Gibbon" : t("Importez votre Histoire")}
+            {isLoading ? t("Analyse en cours...") : lectureEnCours ? t("Lecture du fichier...") : onOuvrirExemple ? "Gaston le Gibbon" : t("Importer le manuscrit")}
           </h2>
 
           <p className="text-slate-400 max-w-sm mx-auto text-base leading-relaxed mb-8">
@@ -150,7 +151,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, 
               : <>{t("Glissez-déposez votre récit ici.") + " "}<br/>{t(LIBELLE_FORMATS_RECIT)}.<br/>
                 {t("PDF avec texte sélectionnable · {0} premières pages.", PAGES_MAX_PDF)}</>}
           </p>
-          
+
           <button
             type="button"
             data-repere="importer"
@@ -163,7 +164,7 @@ const FileUpload: React.FC<FileUploadProps> = ({ onFileSelect, onOuvrirExemple, 
           </button>
         </div>
       </div>}
-      {!onOuvrirExemple && <div className="mt-2 text-center">
+      {!onOuvrirExemple && <div className="collage mt-2 text-center">
         <button type="button" aria-expanded={coller} className="min-h-11 underline" disabled={occupe}
           onClick={() => setColler(!coller)}>{t("Coller du texte")}</button>
         {coller && <div className="space-y-2">

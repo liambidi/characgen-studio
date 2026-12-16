@@ -14,8 +14,8 @@ type Position = {
   yListe: number;
 };
 
-// La recherche peut contenir du texte du récit. Ne rien écrire sur disque
-// à part la densité choisie explicitement. Retenir seulement le projet actif.
+// La recherche peut contenir du texte du récit. Elle reste en mémoire pour le projet actif.
+// La densité est une préférence durable. La scène est mémorisée dans cet onglet seulement.
 const dernier: Partial<Record<Ecran, Position>> = {};
 export function sceneActive(ecran: Ecran, projetId: string) {
   const etat = dernier[ecran];
@@ -35,7 +35,23 @@ export function useVueScenes<F extends string>(
   const [recherche, setRecherche] = useState(precedent?.recherche ?? '');
   const [etat, setEtat] = useState<EtatVue>(precedent?.etat ?? 'tous');
   const [filtre, setFiltre] = useState((precedent?.filtre ?? '') as F | '');
-  const [selection, setSelection] = useState(cible || precedent?.selection);
+  // Seul le repère de scène survit à un rechargement du même onglet.
+  // Les recherches et les extraits ne sont jamais inscrits dans ce repère.
+  const marquePage=projetId ? 'characgen-scene:'+ecran+':'+projetId : null;
+  const [selection, setSelection] = useState<string|undefined>(() => {
+    if (cible || precedent || !marquePage) return cible || precedent?.selection;
+    try {
+      const id=sessionStorage.getItem(marquePage);
+      return scenes.find(s=>s.id===id)?.id;
+    } catch { return undefined }
+  });
+  useLayoutEffect(()=>{
+    if(!marquePage) return;
+    try {
+      if(selection) sessionStorage.setItem(marquePage,selection);
+      else sessionStorage.removeItem(marquePage);
+    } catch { /* La lecture reste possible même si le stockage est interdit. */ }
+  },[marquePage,selection]);
   const [preference, choisir] = useState(() => lirePreference(cle));
   const images = scenes.some(s => s.imageUrl);
   const densite: Densite = preference === 'planches' ? (images ? 'planches' : 'liste')

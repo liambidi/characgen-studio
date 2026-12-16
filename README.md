@@ -76,7 +76,7 @@ Les consignes d’analyse et les modèles Gemini vivent dans
 
 ## Comptes et récits privés
 
-Depuis l’accueil, choisissez « Connexion » puis « Créer un compte ».
+Dans le menu de l’accueil, choisissez « Connexion » puis « Créer un compte ».
 Confirmez votre adresse e-mail et connectez-vous. Les récits ouverts dans le
 compte se synchronisent automatiquement sur vos appareils. « Mon compte » →
 « Copier mes récits locaux » permet de transférer les récits de cet appareil
@@ -186,14 +186,23 @@ associé à la clé.
 
 ## Le parcours en sept étapes
 
+« Importer mon texte » permet de choisir un fichier ou de coller un manuscrit.
+« Essayer avec un exemple » ouvre le Grand Baobab à la première étape.
+Les sept étapes se déplient sur l’accueil. On peut parcourir le guide avec
+les flèches ou par balayage, puis ouvrir directement une étape de l’exemple.
+
+Une fois un récit enregistré, « Reprendre le récit » affiche son visuel, son titre
+et l’étape enregistrée. Le dernier récit ouvert est proposé en premier.
+« Mes récits » ouvre la bibliothèque par-dessus le même accueil.
+
 | Étape | Ce qui se passe |
 |---|---|
-| Importer | Extraction du texte depuis un PDF, un fichier Word (.docx), LibreOffice (.odt), texte (.txt, .text) ou Markdown (.md, .markdown), puis analyse du récit |
-| Casting | Révision des personnages détectés, choix du style artistique |
+| Manuscrit | Extraction du texte depuis un PDF, un fichier Word (.docx), LibreOffice (.odt), texte (.txt, .text) ou Markdown (.md, .markdown), puis analyse du récit |
+| Personnages | Révision des personnages détectés, choix du style artistique |
 | Décors | Révision des lieux détectés |
-| Galerie | Génération des fiches personnages et des décors |
-| Script | Découpage et révision des scènes |
-| Storyboard | Génération des illustrations de chaque scène |
+| Références | Génération des fiches personnages et des décors |
+| Scènes | Découpage et révision des scènes |
+| Illustrations | Génération des illustrations de chaque scène |
 | Livre | Feuilletage et exports PDF (16 x 24 cm), EPUB ou archive Web |
 
 Le projet s’enregistre automatiquement dans le compte connecté ou, en mode

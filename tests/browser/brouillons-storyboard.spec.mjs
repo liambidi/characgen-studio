@@ -369,10 +369,10 @@ test('préserve le storyboard pendant un échec puis demande de valider la propo
   await expect(page.getByText('Proposition partielle', { exact: true })).toBeVisible();
   const etapesMobile = page.locator('.rail__etapes-mobile');
   if (await etapesMobile.isVisible()) await etapesMobile.click();
-  await page.getByRole('button', { name: /^Storyboard, etape/ }).click();
+  await page.getByRole('button', { name: /^Illustrations, etape/ }).click();
   await expect(page.locator('.storyboard__illustration img')).toHaveAttribute('src', illustration);
   if (await etapesMobile.isVisible()) await etapesMobile.click();
-  await page.getByRole('button', { name: /^Découpage en scènes, etape/ }).click();
+  await page.getByRole('button', { name: /^Scènes, etape/ }).click();
   await corriger(page, 'Correction pendant le découpage');
   scenario.analyse = { etat: 'erreur', message: 'Échec de découpage simulé.' };
   await expect(page.getByText('Découpage interrompu. Les scènes reçues restent consultables.')).toBeVisible();
@@ -445,7 +445,7 @@ test('retrouve l’analyse du récit après rechargement et ignore un double cli
     },
   };
   await bouton(page, 'Reprendre le récit').click();
-  await expect(page.getByRole('heading', { name: /Casting/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Personnages/ })).toBeVisible();
   await expect.poll(() => scenario.distant.characters.length).toBe(1);
   expect(scenario.distant.characters[0].name).toBe('Lise');
   expect(scenario.lancements).toEqual([id]);
@@ -543,7 +543,7 @@ test('une fiche renommée reste la référence de sa scène et le manuscrit rest
   await bouton(page, 'Confirmer').click();
   await expect(bouton(page, 'Modifier la fiche de Mina')).toBeAttached();
   if (isMobile) await page.getByRole('button', { name: /Étape 2 sur 7/ }).click();
-  await page.getByRole('button', { name: /^Découpage en scènes(?:, etape|$)/ }).click();
+  await page.getByRole('button', { name: /^Scènes(?:, etape|$)/ }).click();
   await expect(page.getByRole('textbox', { name: 'Texte original de la scène 1' })).toHaveValue(narration);
   await page.getByRole('button', { name: /Générer le Storyboard|Voir le storyboard/ }).click();
   await expect.poll(() => rendus.length).toBe(1);
@@ -563,6 +563,7 @@ test('réordonne deux scènes qui commencent par le même refrain', async ({ pag
   await page.goto(origine);
   await bouton(page, 'Reprendre le récit').click();
   await expect(titreScene(page)).toHaveValue('Automne');
+  await page.locator('.details-scenes > summary').click();
   await bouton(page, 'Réordonner').click();
   await expect(titreScene(page)).toHaveValue('Printemps');
   await expect(page.getByRole('textbox', { name: 'Titre de la scène 2' })).toHaveValue('Automne');
@@ -628,6 +629,7 @@ test('confirme le script provisoire avant de lancer sa planche', async ({ page, 
 test('Ajouter et Scanner confine le clavier et rend le focus à son bouton', async ({ page, origine, scenario }) => {
   scenario.distant.scenes[0].status = 'pending';
   await ouvrir(page, origine);
+  await page.locator('.details-scenes > summary').click();
   const ouvrirScanner = bouton(page, 'Ajouter une scène');
   await ouvrirScanner.focus();
   await page.keyboard.press('Enter');
@@ -669,6 +671,7 @@ test('Scanner, scission et relecture concurrente conservent le bon moment jusqu�
     sceneDeTest('Le coffre', coffre, 'soulève le coffre noir', 'Lise hisse le coffre noir.'),
     sceneDeTest('Le retour', arrivee, 'compte trois verres', 'Lise compte trois verres.'),
   ] } };
+  await page.locator('.details-scenes > summary').click();
   await bouton(page, 'Rechercher dans le récit avec l’IA').click();
   const scanner = page.getByRole('dialog', { name: 'Ajouter une Scène' });
   await scanner.getByRole('tab', { name: 'Scanner', exact: true }).click();

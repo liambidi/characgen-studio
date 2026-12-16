@@ -49,10 +49,10 @@ export default function ReferencesScene({ scene, scenes, personnages, decors, on
     );
   }
   return (
-    <div className="flex flex-wrap gap-2">
-      {presents.map(personnage => bouton(personnage, 'fa-user'))}
+    <div className="references-liees flex flex-wrap gap-2">
+      <span>{t("Personnages")}</span><div>{presents.map(personnage => bouton(personnage, 'fa-user'))}
       {!presents.length && <span className="self-center text-sm text-slate-400">{t("Aucun personnage identifié")}</span>}
-      {decor && bouton(decor, 'fa-location-dot')}
+      </div>{decor && <><span>{t('Lieu')}</span><div>{bouton(decor, 'fa-location-dot')}</div></>}
       <dialog ref={dialogue} aria-labelledby={titre} className="scene-volet" onClose={() => choisir(undefined)}>
         <header className="sticky top-0 flex items-center justify-between gap-2 border-b border-white/10 bg-surface px-5 py-3">
           <h3 id={titre} className="text-xl font-bold">{fiche?.name}</h3>

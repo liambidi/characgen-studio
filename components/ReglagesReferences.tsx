@@ -25,7 +25,7 @@ const ART_STYLES = [
 
 export function ReglagesReferences({ stylePrompt, onStyleChange, ...format }: ReglagesReferencesProps) {
   return (
-    <details className="rounded-2xl border border-white/10 bg-surface/75 text-slate-200">
+    <details open className="rounded-2xl border border-white/10 bg-surface/75 text-slate-200">
       <summary className="cursor-pointer rounded-2xl px-4 py-3 hover:bg-white/5">
         <span className="font-heading text-base font-semibold text-white">{t('Style et qualité du livre')} · {format.resolution}</span>
         <span className="block truncate text-sm text-slate-300 mt-1">{stylePrompt || t('Style par défaut')}</span>

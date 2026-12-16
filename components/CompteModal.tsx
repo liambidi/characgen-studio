@@ -5,7 +5,7 @@ import { t } from '../services/langue';
 
 export type LienCompte = { action: "confirmation" | "nouveau-mot-de-passe"; token: string };
 const bouton = "min-h-11 rounded-lg border border-slate-600 px-3 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-60";
-const boutonPrincipal = "min-h-11 rounded-lg bg-sky-300 px-4 text-sm font-semibold text-slate-950 disabled:opacity-60";
+const boutonPrincipal = "min-h-11 rounded-lg confirmation-atelier px-4 text-sm font-semibold text-white disabled:opacity-60";
 const champ = "min-h-11 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 text-white";
 
 type ChampMotDePasseProps = {
@@ -150,7 +150,7 @@ export default function CompteModal({ etat, lien, depuisAccueil, onFermer, onCha
         <button type="button" className={bouton} onClick={onFermer} disabled={occupe}>{t("Fermer")}</button>
       </div>
       {dansCadre ? (
-        <p className="text-sm text-slate-300">{t("Les comptes sont disponibles dans l’application ouverte directement.") + " "}<a href={window.location.origin} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">{t("Ouvrir CharacGen")}</a></p>
+        <p className="text-sm text-slate-300">{t("Les comptes sont disponibles dans l’application ouverte directement.") + " "}<a href={window.location.origin} target="_blank" rel="noopener noreferrer" className="text-indigo-200 underline">{t("Ouvrir CharacGen")}</a></p>
       ) : mode === "gestion" && etat.compte ? (
         <div className="space-y-4">
           <div className="space-y-1 break-words text-sm text-slate-300">
